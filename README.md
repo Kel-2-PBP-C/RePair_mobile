@@ -44,6 +44,49 @@ Pada Re&Pair, seluruh transaksi akan dilaksanakan dalam bentuk barter/sukarela (
 1.  Halaman Login/Register dan Profil & Setting (PIC: Noe Andrew JM. Silalahi)
 Modul ini menangani pendaftaran, tampilan landing, login, Lengkapi Profil, dan Settings menyesuaikan layar mobile. Navbar bersama menampilkan Home, Cart, Posts, dan Settings; berada di bawah pada mobile.
 
+### a. Alur Pengguna
+1. Pengguna membuka aplikasi mobile dan melihat halaman landing yang menyediakan pilihan Login dan Register.
+2. Pengguna yang belum memiliki akun memilih Register, mengisi data pendaftaran, lalu mengirimkan formulir untuk membuat akun baru.
+3. Pengguna memilih Login dan memasukkan username serta password. Sistem memvalidasi kredensial dan membuat sesi pengguna jika autentikasi berhasil.
+4. Pengguna melengkapi profil, termasuk domisili dan informasi media sosial yang dapat dihubungi untuk keperluan barter.
+5. Pengguna mengakses halaman Home, Cart, Posts, dan Settings melalui navbar di bagian bawah layar mobile.
+6. Pengguna membuka Settings untuk melihat data profil, mengubah informasi yang diperlukan, lalu menyimpan perubahan.
+7. Pengguna menekan tombol Logout untuk mengakhiri sesi dan kembali ke halaman Login.
+
+### b. Detail CRUD
+- **Create:** Membuat akun baru melalui halaman Register dan membuat sesi autentikasi melalui halaman Login. Pengguna juga mengisi data profil awal melalui halaman Lengkapi Profil.
+- **Read:** Menampilkan data profil pengguna yang sedang login, termasuk identitas, domisili, dan informasi media sosial, melalui halaman Profil & Settings.
+- **Update:** Mengubah dan menyimpan data profil melalui halaman Lengkapi Profil atau Settings agar informasi pengguna tetap sesuai dengan kebutuhan barter.
+- **Delete:** Menghapus sesi autentikasi melalui tombol Logout sehingga pengguna perlu login kembali untuk mengakses fitur yang memerlukan autentikasi.
+
+### c. Rancangan Integrasi API
+Daftar berikut merupakan rancangan endpoint untuk integrasi modul mobile dengan backend. Implementasinya perlu disesuaikan dengan endpoint yang tersedia pada backend.
+
+**Login**
+
+Membuat sesi pengguna menggunakan *request* `POST /accounts/loginapp` untuk mengautentikasi username dan password yang diisi melalui halaman Login.
+
+**Register**
+
+Membuat akun baru menggunakan *request* `POST /accounts/registerapp` untuk mengirimkan data pendaftaran dari halaman Register ke backend.
+
+**Logout**
+
+Menggunakan *request* `POST /accounts/logoutapp` untuk mengakhiri sesi pengguna dan mengembalikan pengguna ke halaman Login.
+
+**Profil & Settings**
+
+- Menggunakan *request* `GET /accounts/profileapp` untuk mendapatkan data profil pengguna yang sedang login dan menampilkannya pada halaman Profil & Settings.
+- Menggunakan *request* `POST /accounts/profileapp` untuk mengirimkan data dari halaman Lengkapi Profil atau menyimpan perubahan profil melalui Settings, termasuk domisili dan informasi media sosial.
+
+### d. Implementasi Awal Mobile
+
+Modul berada di folder `lib/accounts/`, dengan halaman landing, Login, Register, Lengkapi Profil, serta Profil & Settings. Jalankan `flutter run` dari folder proyek, lalu tekan tombol **Akun** di halaman utama untuk membukanya.
+
+Versi awal menggunakan **demo lokal**: pengguna dapat mendaftar, login, mengisi dan mengedit profil, serta logout. Akun dan profil hanya tersimpan di memori selama aplikasi berjalan dan akan hilang setelah aplikasi dihentikan atau di-*hot restart*. Endpoint pada bagian c belum dipanggil; integrasi backend dan API eksternal masih menjadi tahap berikutnya.
+
+Akses **Akun** ditambahkan melalui `lib/main.dart`. Folder `lib/shared/` tetap utuh, sehingga kartu **Profile** pada navigasi bersama belum dihubungkan ke modul ini. Dokumentasi struktur dan cara mencoba modul tersedia di [README modul Accounts](lib/accounts/README.md).
+
 <hr>
 
 2. Modul Barter / Main Page (PIC: Aisha Ibnaty Zahira)
