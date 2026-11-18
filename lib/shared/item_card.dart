@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+import 'package:repair_mobile/shared/navi.dart';
+
+class ItemCard extends StatelessWidget {
+  final ItemHomepage item;
+
+  const ItemCard(this.item, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      // Menggunakan warna sekunder dari skema tema aplikasi.
+      color: Theme.of(context).colorScheme.secondary,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        // Aksi ketika kartu ditekan oleh pengguna.
+        onTap: () {
+          // Menampilkan SnackBar dengan pesan interaktif.
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text("Kamu telah menekan tombol ${item.name}!"),
+              ),
+            );
+
+          if (item.name == "Posts") {
+            //Navigator.push(context,
+            //MaterialPageRoute(builder: (context) => const <ISI INI SESUAI NAMA WIDGET>));
+            // Kalau udah ganti bagian <ISI INI SESUAI NAMA WIDGET>, ilangin komennya
+          }
+          if (item.name == "Detail Barter") {
+            //Navigator.push(context,
+            //MaterialPageRoute(builder: (context) => const <ISI INI SESUAI NAMA WIDGET>));
+            // Kalau udah ganti bagian <ISI INI SESUAI NAMA WIDGET>, ilangin komennya
+          }
+          if (item.name == "Keranjang") {
+            //Navigator.push(context,
+            //MaterialPageRoute(builder: (context) => const <ISI INI SESUAI NAMA WIDGET>));
+            // Kalau udah ganti bagian <ISI INI SESUAI NAMA WIDGET>, ilangin komennya
+          }
+          if (item.name == "Profile") {
+            //Navigator.push(context,
+            //MaterialPageRoute(builder: (context) => const <ISI INI SESUAI NAMA WIDGET>));
+            // Kalau udah ganti bagian <ISI INI SESUAI NAMA WIDGET>, ilangin komennya
+          }
+          if (item.name == "Barter") {
+            //Navigator.push(context,
+            //MaterialPageRoute(builder: (context) => const <ISI INI SESUAI NAMA WIDGET>));
+            // Kalau udah ganti bagian <ISI INI SESUAI NAMA WIDGET>, ilangin komennya
+          }
+        },
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(item.icon, color: Colors.white, size: 30.0),
+                const Padding(padding: EdgeInsets.all(3)),
+                Text(
+                  item.name,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
