@@ -57,7 +57,19 @@ Pada modul ini, user dapat melakukan business process utama untuk menukar barang
 <hr>
 
 4. Modul Keranjang (PIC: Naila Salsabila)
-Modul Keranjang memungkinkan pengguna menyimpan barang barter yang menarik agar dapat dilihat dan dipertimbangkan kembali sebelum mengajukan penawaran.
+### a. Alur Pengguna
+1. Pengguna menekan tombol Keranjang pada barang yang dipilih melalui aplikasi mobile.
+2. Sistem menyimpan barang ke dalam keranjang pengguna.
+3. Pengguna membuka halaman Keranjang melalui menu navigasi aplikasi.
+4. Pengguna dapat mencari barang berdasarkan nama dan lokasi.
+5. Pengguna dapat menandai atau membatalkan tanda favorit pada barang.
+6. Pengguna dapat melihat detail barang atau menghapus barang dari keranjang.
+
+### b. Detail CRUD
+- **Create:** Menambahkan barang barter ke dalam keranjang melalui aplikasi mobile. Sistem mencegah duplikasi barang dan pengguna tidak dapat menyimpan barang miliknya sendiri.
+- **Read:** Menampilkan daftar barang yang tersimpan dalam keranjang beserta foto, nama, deskripsi, kondisi, lokasi, dan status barang melalui tampilan mobile.
+- **Update:** Mengubah status favorit barang dengan menekan ikon favorit pada kartu barang.
+- **Delete:** Menghapus barang dari keranjang melalui tombol hapus yang disertai konfirmasi sebelum penghapusan dilakukan.
 
 <hr>
 
