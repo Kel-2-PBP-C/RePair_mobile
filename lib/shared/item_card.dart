@@ -57,7 +57,7 @@ class ItemCard extends StatelessWidget {
                 builder: (context) => const BarterPage(),
               ),
             );
-          }
+          q}
         child: Container(
           padding: const EdgeInsets.all(8),
           child: Center(
