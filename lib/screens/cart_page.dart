@@ -1,8 +1,39 @@
 
 import 'package:flutter/material.dart';
 
-class CartPage extends StatelessWidget {
+class CartPage extends StatefulWidget {
   const CartPage({super.key});
+
+  @override
+  State<CartPage> createState() => _CartPageState();
+}
+
+class _CartPageState extends State<CartPage> {
+  // Data contoh barang di keranjang
+  final List<Map<String, String>> cartItems = [
+    {
+      'name': 'Kemeja Flanel',
+      'location': 'Depok',
+      'category': 'Fashion',
+    },
+    {
+      'name': 'Buku Pemrograman',
+      'location': 'Jakarta',
+      'category': 'Buku',
+    },
+    {
+      'name': 'Tas Ransel',
+      'location': 'Bandung',
+      'category': 'Aksesoris',
+    },
+  ];
+
+  // Menghapus barang dari keranjang
+  void removeItem(int index) {
+    setState(() {
+      cartItems.removeAt(index);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -11,41 +42,47 @@ class CartPage extends StatelessWidget {
       appBar: AppBar(
         title: const Text(
           'My Cart',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
         elevation: 0,
       ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.shopping_cart_outlined,
-              size: 100,
-              color: Colors.grey,
+      body: cartItems.isEmpty
+          ? const Center(
+              child: Text('Your Cart is Empty'),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: cartItems.length,
+              itemBuilder: (context, index) {
+                final item = cartItems[index];
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      child: Icon(Icons.inventory_2_outlined),
+                    ),
+                    title: Text(
+                      item['name']!,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${item['category']} • ${item['location']}',
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: Colors.red,
+                      ),
+                      onPressed: () => removeItem(index),
+                    ),
+                  ),
+                );
+              },
             ),
-            const SizedBox(height: 20),
-            const Text(
-              'Your Cart is Empty',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'You have not added any items yet.',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
