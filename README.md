@@ -118,6 +118,40 @@ Pada modul ini, user dapat melakukan business process utama untuk menukar barang
 
 5. Modul Daftar Post (PIC: Hafizuddin Dzaki Azzam)
 Pada modul ini, user dapat melihat seluruh post yang pernah dibuat, menghapus post, dan melihat siapa saja yang membuat pengajuan dari barang tersebut beserta detail informasi (Nama User, Domisili, dan Barang yang  ditawarkan)
+
+### a. Alur Pengguna
+1. Pengguna membuka menu **Posts** untuk melihat daftar barang yang pernah diposting dari akunnya.
+2. Aplikasi meminta daftar post milik pengguna yang sedang masuk, lalu menampilkan foto, nama barang, deskripsi, lokasi, kondisi, status barter, dan jumlah pengajuan.
+3. Pengguna dapat mencari post berdasarkan kata kunci serta menyaring daftar berdasarkan lokasi, kondisi, atau status. Daftar ditampilkan per halaman.
+4. Pengguna membuka detail pengajuan pada salah satu post untuk melihat nama dan domisili penawar serta barang yang ditawarkan.
+5. Pengguna dapat menghapus post yang masih tersedia. Post yang sedang dinegosiasikan atau sudah dibarter tidak dapat dihapus.
+
+### b. Detail CRUD
+- **Create:** Membuat post barang dengan nama, deskripsi, foto, lokasi, kategori, kondisi, dan barang yang ingin didapatkan sebagai barter. Post baru menjadi milik pengguna yang sedang masuk dan berstatus tersedia.
+- **Read:** Mengambil daftar post milik pengguna yang sedang masuk, termasuk informasi barang, status, jumlah pengajuan, dan penanda halaman. Detail pengajuan diambil secara terpisah untuk post yang dipilih.
+- **Update:** Mengubah data post yang masih berstatus tersedia. Post dalam proses negosiasi atau sudah dibarter tidak dapat diubah.
+- **Delete:** Menghapus post yang masih berstatus tersedia. Penghapusan post juga menghapus pengajuan yang terkait. Post dalam proses negosiasi atau sudah dibarter tidak dapat dihapus.
+
+### c. Rancangan Integrasi API dengan Django REST Framework
+**Mengambil daftar post**
+
+- Menggunakan *request* ` GET /api/profile-post/posts/` untuk mengambil post dari database (akant menggunakan query tambahan untuk memfilter jenis post).
+
+**Membuat post**
+
+- Menggunakan *request* `POST /api/profile-post/posts/` untuk membuat post dan menyimpan dalam database.
+
+**Mengubah post**
+
+- Menggunakan *request* `PATCH /api/profile-post/posts/{post_id}/` untuk mengubah data post.
+
+**Menghapus post**
+
+- Menggunakan *request* `DELETE /api/profile-post/posts/{post_id}/` untuk menghapus post dari database.
+
+**Melihat pengajuan untuk sebuah post**
+
+- Menggunakan *request* `GET /api/profile-post/posts/{post_id}/offers/` untuk melihat pengajuan barter sebuah post.
   
 <hr>
 

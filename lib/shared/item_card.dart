@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/barter_details/menu.dart';
 import 'package:repair_mobile/shared/navi.dart';
+import 'package:repair_mobile/profile-post/post_page.dart';
 
 class ItemCard extends StatelessWidget {
   final ItemHomepage item;
@@ -26,9 +27,10 @@ class ItemCard extends StatelessWidget {
             );
 
           if (item.name == "Posts") {
-            //Navigator.push(context,
-            //MaterialPageRoute(builder: (context) => const <ISI INI SESUAI NAMA WIDGET>));
-            // Kalau udah ganti bagian <ISI INI SESUAI NAMA WIDGET>, ilangin komennya
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const PostPage()),
+            );
           }
           if (item.name == "Detail Barter") {
             Navigator.push(
