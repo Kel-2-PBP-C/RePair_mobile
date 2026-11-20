@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/shared/navi.dart' as navi;
+import 'package:repair_mobile/shared/item_card.dart' as shared;
 
 class BarterDetails extends StatelessWidget {
   BarterDetails({super.key});
@@ -72,6 +74,18 @@ class BarterDetails extends StatelessWidget {
                     shrinkWrap: true,
                     children: items.map((ItemBarterDetails item) {
                       return ItemCard(item);
+                    }).toList(),
+                  ),
+
+                  GridView.count(
+                    padding: const EdgeInsets.all(20),
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    crossAxisCount: 3,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: navi.items.map((navi.ItemHomepage item) {
+                      return shared.ItemCard(item);
                     }).toList(),
                   ),
                 ],
