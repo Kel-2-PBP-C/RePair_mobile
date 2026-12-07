@@ -145,8 +145,9 @@ class _PostThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 1.28,
+    return SizedBox(
+      height: 120,
+      width: double.infinity,
       child: Stack(
         fit: StackFit.expand,
         children: [
