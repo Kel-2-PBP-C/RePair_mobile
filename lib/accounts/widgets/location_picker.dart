@@ -15,6 +15,8 @@ class LocationPicker extends StatefulWidget {
     required this.controller,
     required this.onCodeChanged,
     this.validator,
+    this.decoration,
+    this.style,
   });
 
   final RegionService service;
@@ -25,6 +27,11 @@ class LocationPicker extends StatefulWidget {
   /// The chosen city code, or '' once the user types the location by hand.
   final ValueChanged<String> onCodeChanged;
   final FormFieldValidator<String>? validator;
+
+  /// Field look; defaults to Lengkapi Profil's `.brand-profile-field input`.
+  /// The chevron is added as its prefix icon.
+  final InputDecoration? decoration;
+  final TextStyle? style;
 
   @override
   State<LocationPicker> createState() => _LocationPickerState();
@@ -159,32 +166,39 @@ class _LocationPickerState extends State<LocationPicker> {
                 validator: widget.validator,
                 onChanged: _onTyped,
                 textInputAction: TextInputAction.next,
-                style: Brand.text(
-                  compact ? 13 : 14,
-                  FontWeight.w400,
-                  color: Brand.profileInk,
-                ),
-                cursorColor: Brand.greenDark,
-                decoration: Brand.profileInput(
-                  compact: compact,
-                  prefixIcon: IconButton(
-                    key: const ValueKey('location_toggle'),
-                    tooltip: _open
-                        ? 'Sembunyikan pilihan kota'
-                        : 'Tampilkan pilihan kota',
-                    onPressed: _toggle,
-                    icon: AnimatedRotation(
-                      turns: _open ? .5 : 0,
-                      duration: const Duration(milliseconds: 150),
-                      child: Image.asset(
-                        'assets/images/chevron_down.png',
-                        width: 24,
-                        height: 24,
-                        excludeFromSemantics: true,
-                      ),
+                style:
+                    widget.style ??
+                    Brand.text(
+                      compact ? 13 : 14,
+                      FontWeight.w400,
+                      color: Brand.profileInk,
                     ),
-                  ),
-                ),
+                cursorColor: Brand.greenDark,
+                decoration:
+                    (widget.decoration ?? Brand.profileInput(compact: compact))
+                        .copyWith(
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 38,
+                          ),
+                          prefixIcon: IconButton(
+                            key: const ValueKey('location_toggle'),
+                            tooltip: _open
+                                ? 'Sembunyikan pilihan kota'
+                                : 'Tampilkan pilihan kota',
+                            onPressed: _toggle,
+                            icon: AnimatedRotation(
+                              turns: _open ? .5 : 0,
+                              duration: const Duration(milliseconds: 150),
+                              child: Image.asset(
+                                'assets/images/chevron_down.png',
+                                width: 24,
+                                height: 24,
+                                excludeFromSemantics: true,
+                              ),
+                            ),
+                          ),
+                        ),
               ),
             );
           },

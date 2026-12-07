@@ -1,16 +1,27 @@
+import 'package:flutter/material.dart' as material;
 import 'package:material_ui/material_ui.dart';
-import 'package:repair_mobile/accounts/widgets/brand.dart';
+import 'package:repair_mobile/barter/barter_page.dart';
+import 'package:repair_mobile/cart/screens/cart_page.dart';
+import 'package:repair_mobile/profile-post/post_page.dart';
+import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/shared/repair_navbar.dart';
 
-/// The signed-in app: one page per navbar tab, with the shared navbar below.
+/// The signed-in app: one module page per navbar tab, like the web navbar.
 ///
-/// Home, Cart and Posts belong to the other modules; until they plug their
-/// pages in here, each tab shows a small placeholder.
+/// Home is Barter, Cart is Keranjang, Posts is Profile Post, and Settings is
+/// Profil & Pengaturan from the accounts module.
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, required this.settings});
+  const MainShell({
+    super.key,
+    required this.settings,
+    required this.postRepository,
+  });
 
-  /// Profil & Settings from the accounts module.
+  /// Profil & Pengaturan from the accounts module.
   final Widget settings;
+
+  /// Profile Post data, sent with the signed-in session.
+  final ProfilePostRepository postRepository;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -19,33 +30,55 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   RepairTab _tab = RepairTab.home;
 
+  void _select(RepairTab tab) => setState(() => _tab = tab);
+
   @override
   Widget build(BuildContext context) {
+    final page = switch (_tab) {
+      RepairTab.home => const _MaterialModule(child: BarterPage()),
+      RepairTab.cart => const _MaterialModule(child: CartPage()),
+      // Navbar Profile Post memakai tab yang sama, jadi pindah tab di sini.
+      RepairTab.posts => PostPage(
+        repository: widget.postRepository,
+        onNavTabSelected: (tab) => _select(RepairTab.values.byName(tab.name)),
+      ),
+      RepairTab.settings => widget.settings,
+    };
+
     return Scaffold(
       backgroundColor: Colors.white,
-      body: switch (_tab) {
-        RepairTab.settings => widget.settings,
-        _ => _PlaceholderPage(key: ValueKey('page_${_tab.name}')),
-      },
-      bottomNavigationBar: RepairNavbar(
-        key: const ValueKey('repair_navbar'),
-        current: _tab,
-        onSelect: (tab) => setState(() => _tab = tab),
-      ),
+      body: KeyedSubtree(key: ValueKey('page_${_tab.name}'), child: page),
+      // Profile Post sudah menggambar navbar yang sama di halamannya sendiri.
+      bottomNavigationBar: _tab == RepairTab.posts
+          ? null
+          : RepairNavbar(
+              key: const ValueKey('repair_navbar'),
+              current: _tab,
+              onSelect: _select,
+            ),
     );
   }
 }
 
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({super.key});
+/// Barter and Keranjang are built with `package:flutter/material`, so they get
+/// that package's theme (the app's purple seed) and a ScaffoldMessenger for
+/// their SnackBars.
+class _MaterialModule extends StatelessWidget {
+  const _MaterialModule({required this.child});
+
+  final Widget child;
+
+  static final _theme = material.ThemeData(
+    colorScheme: material.ColorScheme.fromSeed(
+      seedColor: material.Colors.deepPurple,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        'kerjain guys -noe',
-        style: Brand.text(12, FontWeight.w500, color: const Color(0xFF9CA3AF)),
-      ),
+    return material.Theme(
+      data: _theme,
+      child: material.ScaffoldMessenger(child: child),
     );
   }
 }
