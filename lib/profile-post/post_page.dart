@@ -20,11 +20,7 @@ import 'widgets/repair_toast.dart';
 
 /// Main Profile Post screen (`Unggahan Saya` / `Barang yang Anda Unggah`).
 class PostPage extends StatefulWidget {
-  const PostPage({
-    super.key,
-    this.repository,
-    this.onNavTabSelected,
-  });
+  const PostPage({super.key, this.repository, this.onNavTabSelected});
 
   /// Defaults to the live Django DRF client when not injected.
   final ProfilePostRepository? repository;
@@ -70,7 +66,7 @@ class _PostPageState extends State<PostPage> {
     super.initState();
     _ownsRepository = widget.repository == null;
     // LOCAL DEMO SWITCH (uncommitted): swap back to HttpProfilePostRepository() before PR.
-    _repository = widget.repository ?? DemoProfilePostRepository();
+    _repository = widget.repository ?? HttpProfilePostRepository();
     _scrollController.addListener(_onScroll);
     _loadInitial();
   }
@@ -84,7 +80,7 @@ class _PostPageState extends State<PostPage> {
         previous.dispose();
       }
       _ownsRepository = widget.repository == null;
-      _repository = widget.repository ?? DemoProfilePostRepository();
+      _repository = widget.repository ?? HttpProfilePostRepository();
       _posts.clear();
       _filter = const PostFilterQuery();
       _hasNextPage = false;
@@ -131,10 +127,7 @@ class _PostPageState extends State<PostPage> {
       // Keep fallback user summary if summary lookup fails.
     }
 
-    await Future.wait([
-      _loadStats(_selectedPeriod),
-      _loadPosts(reset: true),
-    ]);
+    await Future.wait([_loadStats(_selectedPeriod), _loadPosts(reset: true)]);
   }
 
   Future<void> _loadStats(StatsPeriod period) async {
@@ -236,9 +229,9 @@ class _PostPageState extends State<PostPage> {
           MaterialPageRoute(builder: (_) => const BarterPage()),
         );
       case RepairNavTab.cart:
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const CartPage()),
-        );
+        Navigator.of(
+          context,
+        ).pushReplacement(MaterialPageRoute(builder: (_) => const CartPage()));
       case RepairNavTab.settings:
         try {
           Navigator.of(context).pushNamed('/accounts');
@@ -255,22 +248,18 @@ class _PostPageState extends State<PostPage> {
   Future<void> _openCreatePost() async {
     final created = await Navigator.of(context).push<ProfilePost>(
       MaterialPageRoute(
-        builder: (_) => PostFormPage(
-          repository: _repository,
-          userSummary: _userSummary,
-        ),
+        builder: (_) =>
+            PostFormPage(repository: _repository, userSummary: _userSummary),
       ),
     );
     if (created != null && mounted) {
-      await Future.wait([
-        _loadStats(_selectedPeriod),
-        _loadPosts(reset: true),
-      ]);
+      await Future.wait([_loadStats(_selectedPeriod), _loadPosts(reset: true)]);
     }
   }
 
   Future<void> _openPostDetail(ProfilePost post) async {
     final changed = await Navigator.of(context).push<bool>(
+      // TODO: RASYA UBAH INI YA, sesuaiin sama route ke Detail Page
       MaterialPageRoute(
         builder: (_) => PostDetailPage(
           initialPost: post,
@@ -280,10 +269,7 @@ class _PostPageState extends State<PostPage> {
       ),
     );
     if (changed == true && mounted) {
-      await Future.wait([
-        _loadStats(_selectedPeriod),
-        _loadPosts(reset: true),
-      ]);
+      await Future.wait([_loadStats(_selectedPeriod), _loadPosts(reset: true)]);
     }
   }
 
@@ -293,9 +279,7 @@ class _PostPageState extends State<PostPage> {
       backgroundColor: ProfilePostColors.pageBackground,
       body: Column(
         children: [
-          RepairHeaderBar(
-            showBackButton: Navigator.canPop(context),
-          ),
+          RepairHeaderBar(showBackButton: Navigator.canPop(context)),
           Expanded(
             child: RefreshIndicator(
               color: ProfilePostColors.brandGreen,
@@ -370,8 +354,8 @@ class _PostPageState extends State<PostPage> {
                             },
                             onCycleSort: () {
                               final values = PostSortOrder.values;
-                              final nextSort = values[
-                                  (values.indexOf(_filter.sort) + 1) %
+                              final nextSort =
+                                  values[(values.indexOf(_filter.sort) + 1) %
                                       values.length];
                               setState(() {
                                 _filter = _filter.copyWith(
@@ -449,8 +433,9 @@ class _PostPageState extends State<PostPage> {
       ];
     }
 
-    final textScale =
-        MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
+    final textScale = MediaQuery.textScalerOf(context)
+        .scale(1.0)
+        .clamp(1.0, 1.5);
     final cardExtent = 120.0 + (164.0 * textScale);
 
     return [
@@ -463,16 +448,13 @@ class _PostPageState extends State<PostPage> {
             mainAxisSpacing: 12,
             mainAxisExtent: cardExtent,
           ),
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final post = _posts[index];
-              return ProfilePostCard(
-                post: post,
-                onTap: () => _openPostDetail(post),
-              );
-            },
-            childCount: _posts.length,
-          ),
+          delegate: SliverChildBuilderDelegate((context, index) {
+            final post = _posts[index];
+            return ProfilePostCard(
+              post: post,
+              onTap: () => _openPostDetail(post),
+            );
+          }, childCount: _posts.length),
         ),
       ),
       if (_isLoadingMore)
@@ -608,7 +590,10 @@ class _FilterChipsRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               onTap: onOpenFilter,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: ProfilePostColors.borderLight),
@@ -616,7 +601,11 @@ class _FilterChipsRow extends StatelessWidget {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.add_rounded, size: 16, color: ProfilePostColors.black),
+                    Icon(
+                      Icons.add_rounded,
+                      size: 16,
+                      color: ProfilePostColors.black,
+                    ),
                     SizedBox(width: 4),
                     Text(
                       'Filter',
@@ -639,10 +628,7 @@ class _FilterChipsRow extends StatelessWidget {
           ),
           if (filter.status != null) ...[
             const SizedBox(width: 8),
-            _YellowChip(
-              label: filter.status!.label,
-              onRemove: onClearStatus,
-            ),
+            _YellowChip(label: filter.status!.label, onRemove: onClearStatus),
           ],
           if (filter.condition != null) ...[
             const SizedBox(width: 8),

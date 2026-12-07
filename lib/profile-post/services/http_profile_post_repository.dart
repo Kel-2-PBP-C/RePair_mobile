@@ -17,14 +17,15 @@ class HttpProfilePostRepository implements ProfilePostRepository {
     http.Client? client,
     this.cookieProvider,
     ProfileUserSummary? fallbackUserSummary,
-  })  : _client = client ?? http.Client(),
-        _ownsClient = client == null,
-        _fallbackUserSummary = fallbackUserSummary ??
-            const ProfileUserSummary(
-              displayName: 'Pengguna RePair',
-              defaultLocationCode: '3276',
-              defaultLocationLabel: 'Kota Depok, Jawa Barat',
-            );
+  }) : _client = client ?? http.Client(),
+       _ownsClient = client == null,
+       _fallbackUserSummary =
+           fallbackUserSummary ??
+           const ProfileUserSummary(
+             displayName: 'Pengguna RePair',
+             defaultLocationCode: '3276',
+             defaultLocationLabel: 'Kota Depok, Jawa Barat',
+           );
 
   static const String defaultBaseUrl =
       'https://noe-andrew-repair.pws.cs.ui.ac.id';
@@ -52,7 +53,10 @@ class HttpProfilePostRepository implements ProfilePostRepository {
     return uri.replace(queryParameters: queryParams);
   }
 
-  Map<String, String> _headers({required bool includeCsrf, bool jsonBody = true}) {
+  Map<String, String> _headers({
+    required bool includeCsrf,
+    bool jsonBody = true,
+  }) {
     final mergedCookies = <String, String>{
       ..._cookies,
       ...?cookieProvider?.call(),
@@ -80,9 +84,8 @@ class HttpProfilePostRepository implements ProfilePostRepository {
     final setCookie = response.headers['set-cookie'];
     if (setCookie == null || setCookie.isEmpty) return;
     // Extract cookie name=value pairs from combined Set-Cookie header.
-    final matches = RegExp(
-      r'(?:^|,\s*)([A-Za-z0-9_.-]+)=([^;,\r\n]+)',
-    ).allMatches(setCookie);
+    final matches = RegExp(r'(?:^|,\s*)([A-Za-z0-9_.-]+)=([^;,\r\n]+)')
+        .allMatches(setCookie);
     for (final match in matches) {
       final name = match.group(1);
       final value = match.group(2);
@@ -180,12 +183,14 @@ class HttpProfilePostRepository implements ProfilePostRepository {
 
   @override
   Future<ProfileStats> fetchStats(StatsPeriod period) async {
-    final uri = _endpoint(
-      '/api/profile-post/posts/stats/',
-      {'period': period.code},
-    );
+    final uri = _endpoint('/api/profile-post/posts/stats/', {
+      'period': period.code,
+    });
     final response = await _send(
-      () => _client.get(uri, headers: _headers(includeCsrf: false, jsonBody: false)),
+      () => _client.get(
+        uri,
+        headers: _headers(includeCsrf: false, jsonBody: false),
+      ),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       _throwHttpError(response, fallback: 'Gagal memuat statistik');
@@ -201,7 +206,10 @@ class HttpProfilePostRepository implements ProfilePostRepository {
   Future<PostsPageResult> fetchPosts(PostFilterQuery query) async {
     final uri = _endpoint('/api/profile-post/posts/', query.toQueryParams());
     final response = await _send(
-      () => _client.get(uri, headers: _headers(includeCsrf: false, jsonBody: false)),
+      () => _client.get(
+        uri,
+        headers: _headers(includeCsrf: false, jsonBody: false),
+      ),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       _throwHttpError(response, fallback: 'Gagal memuat daftar post');
@@ -212,9 +220,9 @@ class HttpProfilePostRepository implements ProfilePostRepository {
       final rawResults = decoded['results'];
       final posts = rawResults is List
           ? rawResults
-              .whereType<Map<String, dynamic>>()
-              .map(ProfilePost.fromJson)
-              .toList()
+                .whereType<Map<String, dynamic>>()
+                .map(ProfilePost.fromJson)
+                .toList()
           : <ProfilePost>[];
       return PostsPageResult(
         count: (decoded['count'] as num?)?.toInt() ?? posts.length,
@@ -242,7 +250,10 @@ class HttpProfilePostRepository implements ProfilePostRepository {
   Future<ProfilePost> fetchPostDetail(String postId) async {
     final uri = _endpoint('/api/profile-post/posts/$postId/');
     final response = await _send(
-      () => _client.get(uri, headers: _headers(includeCsrf: false, jsonBody: false)),
+      () => _client.get(
+        uri,
+        headers: _headers(includeCsrf: false, jsonBody: false),
+      ),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       _throwHttpError(response, fallback: 'Gagal memuat detail post');
@@ -313,7 +324,10 @@ class HttpProfilePostRepository implements ProfilePostRepository {
   Future<List<BarterOffer>> fetchOffers(String postId) async {
     final uri = _endpoint('/api/profile-post/posts/$postId/offers/');
     final response = await _send(
-      () => _client.get(uri, headers: _headers(includeCsrf: false, jsonBody: false)),
+      () => _client.get(
+        uri,
+        headers: _headers(includeCsrf: false, jsonBody: false),
+      ),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       _throwHttpError(response, fallback: 'Gagal memuat daftar penawar');
@@ -347,7 +361,9 @@ class HttpProfilePostRepository implements ProfilePostRepository {
 
   @override
   Future<void> cancelNegotiation(String postId) async {
-    final uri = _endpoint('/api/profile-post/posts/$postId/cancel-negotiation/');
+    final uri = _endpoint(
+      '/api/profile-post/posts/$postId/cancel-negotiation/',
+    );
     final response = await _send(
       () => _client.post(uri, headers: _headers(includeCsrf: true)),
     );
@@ -378,10 +394,7 @@ class HttpProfilePostRepository implements ProfilePostRepository {
       () => _client.post(
         uri,
         headers: _headers(includeCsrf: true),
-        body: jsonEncode({
-          'rating': rating,
-          'comment': comment.trim(),
-        }),
+        body: jsonEncode({'rating': rating, 'comment': comment.trim()}),
       ),
     );
     if (response.statusCode != 200 && response.statusCode != 201) {
@@ -401,7 +414,10 @@ class HttpProfilePostRepository implements ProfilePostRepository {
       query.trim().isNotEmpty ? {'q': query.trim()} : null,
     );
     final response = await _send(
-      () => _client.get(uri, headers: _headers(includeCsrf: false, jsonBody: false)),
+      () => _client.get(
+        uri,
+        headers: _headers(includeCsrf: false, jsonBody: false),
+      ),
     );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       _throwHttpError(response, fallback: 'Gagal mengambil daftar wilayah');

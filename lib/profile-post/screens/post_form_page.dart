@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+//import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
 
 import '../models/profile_post_models.dart';
+//import '../services/http_profile_post_repository.dart';
 import '../services/profile_post_repository.dart';
 import '../theme/profile_post_theme.dart';
 import '../widgets/repair_header_bar.dart';
@@ -120,7 +122,8 @@ class _PostFormPageState extends State<PostFormPage> {
     if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) return;
 
-    final requiresCategory = !widget.isEdit ||
+    final requiresCategory =
+        !widget.isEdit ||
         (widget.initialPost?.categoryCode.isNotEmpty ?? false);
     if (requiresCategory && _selectedCategory == null) {
       showRepairToast(
@@ -174,17 +177,15 @@ class _PostFormPageState extends State<PostFormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final requiresCategory = !widget.isEdit ||
+    final requiresCategory =
+        !widget.isEdit ||
         (widget.initialPost?.categoryCode.isNotEmpty ?? false);
 
     return Scaffold(
       backgroundColor: ProfilePostColors.pageBackground,
       body: Column(
         children: [
-          const RepairHeaderBar(
-            showBackButton: true,
-            roundedBottom: true,
-          ),
+          const RepairHeaderBar(showBackButton: true, roundedBottom: true),
           Expanded(
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -211,8 +212,9 @@ class _PostFormPageState extends State<PostFormPage> {
                           borderRadius: BorderRadius.circular(18),
                           boxShadow: [
                             BoxShadow(
-                              color: ProfilePostColors.black
-                                  .withValues(alpha: 0.05),
+                              color: ProfilePostColors.black.withValues(
+                                alpha: 0.05,
+                              ),
                               blurRadius: 14,
                               offset: const Offset(0, 4),
                             ),
@@ -261,7 +263,8 @@ class _PostFormPageState extends State<PostFormPage> {
                               TextFormField(
                                 key: const ValueKey('post_form_title'),
                                 controller: _titleCtrl,
-                                textCapitalization: TextCapitalization.sentences,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
                                 textInputAction: TextInputAction.next,
                                 decoration: ProfilePostStyles.filledInput(
                                   hintText: 'Mis. Eiger Backpack 25L',
@@ -304,10 +307,10 @@ class _PostFormPageState extends State<PostFormPage> {
                                 controller: _descriptionCtrl,
                                 minLines: 3,
                                 maxLines: 5,
-                                textCapitalization: TextCapitalization.sentences,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
                                 decoration: ProfilePostStyles.filledInput(
-                                  hintText:
-                                      'Jelaskan kondisi detail dan kelengkapan barang',
+                                  hintText: 'Jelaskan kondisi detail dan kelengkapan barang',
                                 ),
                                 validator: (value) {
                                   if (value == null || value.trim().isEmpty) {
@@ -331,7 +334,9 @@ class _PostFormPageState extends State<PostFormPage> {
                                         value: category,
                                         child: Text(
                                           category.label,
-                                          style: const TextStyle(fontSize: 13.5),
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                          ),
                                         ),
                                       ),
                                     )
@@ -358,7 +363,9 @@ class _PostFormPageState extends State<PostFormPage> {
                                         value: condition,
                                         child: Text(
                                           condition.label,
-                                          style: const TextStyle(fontSize: 13.5),
+                                          style: const TextStyle(
+                                            fontSize: 13.5,
+                                          ),
                                         ),
                                       ),
                                     )
@@ -440,8 +447,9 @@ class _PostFormPageState extends State<PostFormPage> {
                               else if (_regionResults.isNotEmpty)
                                 Container(
                                   margin: const EdgeInsets.only(top: 6),
-                                  constraints:
-                                      const BoxConstraints(maxHeight: 150),
+                                  constraints: const BoxConstraints(
+                                    maxHeight: 150,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: ProfilePostColors.offWhite,
                                     borderRadius: BorderRadius.circular(10),
@@ -468,8 +476,9 @@ class _PostFormPageState extends State<PostFormPage> {
                                         ),
                                         title: Text(
                                           region.name,
-                                          style:
-                                              const TextStyle(fontSize: 12.5),
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                          ),
                                         ),
                                         onTap: () {
                                           setState(() {
