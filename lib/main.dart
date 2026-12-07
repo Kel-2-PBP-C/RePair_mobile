@@ -1,4 +1,7 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart'
+    as material
+    show DefaultMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/auth_gate.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
@@ -6,6 +9,8 @@ import 'package:repair_mobile/accounts/services/google_sign_in_client.dart';
 import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
 import 'package:repair_mobile/accounts/services/settings_service.dart';
+import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/shared/main_shell.dart';
 
 void main() {
@@ -21,12 +26,16 @@ class MyApp extends StatefulWidget {
     this.legalService,
     this.regionService,
     this.settingsService,
+    this.postRepository,
   });
 
   final AccountService? accountService;
   final LegalService? legalService;
   final RegionService? regionService;
   final SettingsService? settingsService;
+
+  /// Profile Post data for the Posts tab.
+  final ProfilePostRepository? postRepository;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -54,6 +63,20 @@ class _MyAppState extends State<MyApp> {
         _ => AccountApiService(),
       };
 
+  /// Profile Post talks to the same Django as the login and rides on its
+  /// session, so the Posts tab shows the signed-in user's posts.
+  late final ProfilePostRepository _postRepository =
+      widget.postRepository ??
+      switch (_accountService) {
+        final AccountApiService api => HttpProfilePostRepository(
+          baseUrl: api.baseUrl,
+          client: api.moduleClient(),
+        ),
+        _ => HttpProfilePostRepository(
+          baseUrl: AccountApiService.defaultBaseUrl,
+        ),
+      };
+
   @override
   void dispose() {
     if (widget.accountService == null) _accountService.close();
@@ -71,6 +94,10 @@ class _MyAppState extends State<MyApp> {
         settings is AccountApiService) {
       settings.close();
     }
+    final posts = _postRepository;
+    if (widget.postRepository == null && posts is HttpProfilePostRepository) {
+      posts.dispose();
+    }
     super.dispose();
   }
 
@@ -78,6 +105,11 @@ class _MyAppState extends State<MyApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Re&Pair',
+      // Barter dan Keranjang memakai package:flutter/material; dialog dan
+      // bottom sheet-nya butuh terjemahan Material dari package itu juga.
+      localizationsDelegates: const [
+        material.DefaultMaterialLocalizations.delegate,
+      ],
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
@@ -86,7 +118,8 @@ class _MyAppState extends State<MyApp> {
         legalService: _legalService,
         regionService: _regionService,
         settingsService: _settingsService,
-        mainBuilder: (context, settings) => MainShell(settings: settings),
+        mainBuilder: (context, settings) =>
+            MainShell(settings: settings, postRepository: _postRepository),
       ),
     );
   }

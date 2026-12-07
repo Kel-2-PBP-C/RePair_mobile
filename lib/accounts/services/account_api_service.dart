@@ -108,6 +108,11 @@ class AccountApiService
   /// where the browser attaches them automatically).
   Map<String, String> get sessionCookies => Map.unmodifiable(_cookies);
 
+  /// An HTTP client for the other modules' Django APIs (e.g. profile-post)
+  /// that rides on this login: it sends the session cookie, and every
+  /// POST/PUT/PATCH/DELETE carries the CSRF token Django gave this session.
+  http.Client moduleClient() => _ModuleClient(this);
+
   @override
   Future<AccountProfile?> getProfile() async {
     final response = await _send('GET', 'profile/');
@@ -389,7 +394,7 @@ class AccountApiService
     }
   }
 
-  void _storeCookies(http.Response response) {
+  void _storeCookies(http.BaseResponse response) {
     for (final header
         in response.headersSplitValues['set-cookie'] ?? const []) {
       final pair = header.split(';').first;
@@ -493,4 +498,44 @@ class AccountApiService
 
   static String _trimSlash(String url) =>
       url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+}
+
+/// See [AccountApiService.moduleClient].
+class _ModuleClient extends http.BaseClient {
+  _ModuleClient(this._accounts);
+
+  final AccountApiService _accounts;
+
+  static const _safeMethods = {'GET', 'HEAD', 'OPTIONS', 'TRACE'};
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final accounts = _accounts;
+    if (!_safeMethods.contains(request.method.toUpperCase())) {
+      await accounts._ensureCsrfToken();
+      final token = accounts._csrfToken;
+      if (token != null) request.headers['X-CSRFToken'] = token;
+    }
+    if (!kIsWeb && accounts._cookies.isNotEmpty) {
+      // Cookie milik modul tetap dikirim; cookie sesi akun yang berlaku.
+      final cookies = <String, String>{
+        for (final pair in (request.headers['Cookie'] ?? '').split(';'))
+          if (pair.indexOf('=') case final separator when separator > 0)
+            pair.substring(0, separator).trim(): pair
+                .substring(separator + 1)
+                .trim(),
+        ...accounts._cookies,
+      };
+      request.headers['Cookie'] = cookies.entries
+          .map((cookie) => '${cookie.key}=${cookie.value}')
+          .join('; ');
+    }
+    final response = await accounts._client.send(request);
+    accounts._storeCookies(response);
+    return response;
+  }
+
+  /// The connection belongs to [AccountApiService], which closes it.
+  @override
+  void close() {}
 }
