@@ -128,9 +128,9 @@ class AccountApiService implements AccountService {
 
   @override
   Future<AccountProfile?> loginWithGoogle() async {
-    final idToken = await _google.idToken();
-    if (idToken == null) return null;
-    final response = await _send('POST', 'google/', {'id_token': idToken});
+    final credential = await _google.signIn();
+    if (credential == null) return null;
+    final response = await _send('POST', 'google/', credential.toJson());
     final profile = _signedIn(_expectSuccess(response, 'Login Google gagal.'));
     _googleSession = true;
     return profile;
@@ -237,9 +237,7 @@ class AccountApiService implements AccountService {
         'Server tidak merespons. Silakan coba lagi.',
       );
     } on http.ClientException {
-      throw const AccountApiException(
-        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
-      );
+      throw AccountApiException(unreachableMessage(baseUrl));
     }
   }
 
@@ -316,6 +314,14 @@ class AccountApiService implements AccountService {
     }
     throw const AccountApiException('Format profil dari server tidak sesuai.');
   }
+
+  /// Saat debug, server yang tidak bisa dihubungi biasanya Django lokal yang
+  /// belum dijalankan, bukan koneksi internet pengguna.
+  static String unreachableMessage(String baseUrl) => kReleaseMode
+      ? 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.'
+      : 'Server RePair di $baseUrl belum bisa dihubungi. Pastikan Django '
+            'sudah berjalan (python manage.py runserver 0.0.0.0:8000), lalu '
+            'tekan Coba lagi.';
 
   static String _trimSlash(String url) =>
       url.endsWith('/') ? url.substring(0, url.length - 1) : url;
