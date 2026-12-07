@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:repair_mobile/accounts/widgets/account_page_layout.dart';
+import 'package:repair_mobile/accounts/widgets/brand.dart';
 
 /// Theme, Back handling, and the "processing" overlay shared by account screens.
 class AccountShell extends StatelessWidget {
@@ -20,10 +20,15 @@ class AccountShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Theme(
-      data: Theme.of(context).copyWith(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF176B57)),
+      data: theme.copyWith(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Brand.greenDark,
+          primary: Brand.greenDark,
+        ),
         scaffoldBackgroundColor: const Color(0xFFF6F8F5),
+        textTheme: theme.textTheme.apply(fontFamily: Brand.fontFamily),
         inputDecorationTheme: const InputDecorationTheme(
           border: OutlineInputBorder(),
         ),
@@ -40,6 +45,7 @@ class AccountShell extends StatelessWidget {
               const ModalBarrier(dismissible: false, color: Colors.black26),
               const Center(
                 child: CircularProgressIndicator(
+                  color: Brand.cream,
                   semanticsLabel: 'Memproses permintaan',
                 ),
               ),
@@ -56,10 +62,16 @@ class AccountLoadingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Re&Pair')),
-      body: const Center(
-        child: CircularProgressIndicator(semanticsLabel: 'Memuat akun'),
+    return const BrandBackdrop(
+      child: Column(
+        children: [
+          BrandHeader(),
+          SizedBox(height: 32),
+          CircularProgressIndicator(
+            color: Brand.cream,
+            semanticsLabel: 'Memuat akun',
+          ),
+        ],
       ),
     );
   }
@@ -77,10 +89,33 @@ class AccountUnavailablePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AccountPageLayout(
-      title: 'Akun belum dapat dimuat',
-      subtitle: message,
-      child: FilledButton(onPressed: onRetry, child: const Text('Coba lagi')),
+    return BrandBackdrop(
+      child: Column(
+        children: [
+          const BrandHeader(),
+          const SizedBox(height: 28),
+          BrandCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Akun belum dapat dimuat',
+                  textAlign: TextAlign.center,
+                  style: Brand.text(18, FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: Brand.text(13, FontWeight.w500, height: 1.5),
+                ),
+                const SizedBox(height: 20),
+                BrandButton(onPressed: onRetry, child: const Text('Coba lagi')),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

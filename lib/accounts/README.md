@@ -2,7 +2,7 @@
 
 PIC: Noe Andrew JM. Silalahi
 
-Aplikasi dibuka di halaman Login (`auth_gate.dart`). Setelah login atau register, pengguna langsung masuk ke halaman utama, walaupun profil belum lengkap (revisi dosen). Tombol **Akun** di halaman utama membuka Lengkapi Profil dan Profil & Settings (`accounts_module.dart`). Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
+Aplikasi dibuka di halaman Login (`auth_gate.dart`) dengan tampilan yang sama seperti halaman masuk web: latar, logo, tagline, font Plus Jakarta Sans, dan tombol hijau. Google tersedia sebagai pilihan di Login dan Register. Setelah login, register, atau masuk dengan Google, pengguna langsung masuk ke halaman utama, walaupun profil belum lengkap (revisi dosen). Tombol **Akun** di halaman utama membuka Lengkapi Profil dan Profil & Settings (`accounts_module.dart`). Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
 
 ## Terminal 1 — Django
 
@@ -43,6 +43,7 @@ Semua endpoint berada di bawah `/api/accounts/`.
 | Metode | Path | CRUD | Fungsi |
 | --- | --- | --- | --- |
 | GET | `csrf/` | - | Mengambil token CSRF untuk permintaan POST/PUT/PATCH. |
+| POST | `google/` | Create | Memverifikasi `id_token` Google lalu membuat sesi. Akun Google baru mendapat username dari email; email milik akun username/password ditolak (409). |
 | POST | `register/` | Create | Membuat akun dengan `username`, `email`, dan `password`, lalu langsung membuat sesi; mengembalikan `csrfToken` baru dan `profile`. |
 | POST | `login/` | Create | Membuat sesi dengan `username` (atau email) dan `password`; mengembalikan `csrfToken` baru dan `profile`. |
 | GET | `profile/` | Read | Membaca profil pengguna yang sedang login. `401` berarti belum login. |
@@ -57,6 +58,14 @@ Contoh `profile`:
 ```
 
 Klien memakai cookie sesi Django dan mengirim token melalui header `X-CSRFToken`. Di Android/iOS, `AccountApiService` menyimpan cookie sendiri; di Flutter Web, browser yang menyimpannya (CORS untuk `http://localhost:7357` sudah diizinkan saat `DEBUG`). Modul lain dapat memakai `AccountApiService.sessionCookies` sebagai `cookieProvider` agar request mereka ikut terautentikasi. Kode HTTP ada di `services/account_api_service.dart`. Alur Login/Register ada di `auth_gate.dart`; Lengkapi Profil dan Settings ada di `accounts_module.dart`; tampilan formulir ada di `screens/`.
+
+## Login Google
+
+Android memakai tombol RePair sendiri; di Chrome, Google mewajibkan tombol resminya. Keduanya mengirim ID token ke `POST /api/accounts/google/` dan Django memverifikasinya dengan `GOOGLE_CLIENT_ID` (client OAuth **Web** yang sama dengan situs). Client ID itu juga dipakai app (`services/google_sign_in_client.dart`); ganti dengan `--dart-define=GOOGLE_CLIENT_ID=...` bila perlu. Di Google Cloud Console:
+
+1. Pada client **Web application** yang sudah dipakai situs, tambahkan `http://localhost:7357` di *Authorized JavaScript origins* (untuk Chrome).
+2. Buat client baru bertipe **Android** dengan package `com.example.repair_mobile` dan SHA-1 debug keystore.
+3. Jika OAuth consent screen masih *Testing*, tambahkan akun Google penguji di *Test users*.
 
 Alamat server: build debug memakai `http://localhost:8000` (atau `http://10.0.2.2:8000` di Android), build release memakai `https://noe-andrew-repair.pws.cs.ui.ac.id`. Ganti dengan `--dart-define=API_BASE_URL=...`.
 

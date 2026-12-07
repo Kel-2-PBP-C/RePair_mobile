@@ -1,18 +1,21 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:repair_mobile/accounts/widgets/account_page_layout.dart';
+import 'package:repair_mobile/accounts/widgets/brand.dart';
+import 'package:repair_mobile/accounts/widgets/google_sign_in_button.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({
     super.key,
     required this.onSubmit,
+    required this.onGoogle,
     required this.onLogin,
-    required this.onBack,
   });
 
   final Future<String?> Function(String username, String email, String password)
   onSubmit;
+
+  /// Returns an error message, or null when signed in or the picker closed.
+  final Future<String?> Function() onGoogle;
   final VoidCallback onLogin;
-  final VoidCallback onBack;
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -50,150 +53,156 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
+  Future<void> _google() async {
+    FocusScope.of(context).unfocus();
+    final error = await widget.onGoogle();
+    if (mounted) setState(() => _error = error);
+  }
+
+  Widget _visibilityToggle(
+    String label,
+    bool obscured,
+    VoidCallback onPressed,
+  ) {
+    return IconButton(
+      tooltip: obscured ? 'Tampilkan $label' : 'Sembunyikan $label',
+      onPressed: onPressed,
+      color: Brand.placeholder,
+      icon: Icon(
+        obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AccountPageLayout(
-      title: 'Register',
-      subtitle: 'Buat akunmu dan mulai berbagi barang yang bermanfaat.',
-      onBack: widget.onBack,
-      child: Form(
-        key: _formKey,
-        onChanged: () {
-          if (_error != null) setState(() => _error = null);
-        },
-        child: AutofillGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                key: const ValueKey('register_username'),
-                controller: _username,
-                decoration: const InputDecoration(
-                  labelText: 'Username',
-                  prefixIcon: Icon(Icons.person_outline),
-                ),
-                autofillHints: const [AutofillHints.newUsername],
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Masukkan username.'
-                    : null,
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                key: const ValueKey('register_email'),
-                controller: _email,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email_outlined),
-                ),
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Masukkan email.';
-                  }
-                  if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                      .hasMatch(value.trim())) {
-                    return 'Masukkan alamat email yang valid.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                key: const ValueKey('register_password'),
-                controller: _password,
-                obscureText: _obscurePassword,
-                enableSuggestions: false,
-                autocorrect: false,
-                autofillHints: const [AutofillHints.newPassword],
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  helperText: 'Gunakan minimal 8 karakter.',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    tooltip: _obscurePassword
-                        ? 'Tampilkan password'
-                        : 'Sembunyikan password',
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+    final compact = Brand.isCompact(context);
+    final gap = SizedBox(height: compact ? 16 : 18);
+
+    return BrandBackdrop(
+      child: Column(
+        children: [
+          SizedBox(height: compact ? 32 : 48),
+          const BrandHeader(),
+          SizedBox(height: compact ? 28 : 36),
+          BrandCard(
+            child: Form(
+              key: _formKey,
+              onChanged: () {
+                if (_error != null) setState(() => _error = null);
+              },
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BrandTextField(
+                      fieldKey: const ValueKey('register_username'),
+                      label: 'Username',
+                      controller: _username,
+                      autofillHints: const [AutofillHints.newUsername],
+                      textInputAction: TextInputAction.next,
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Masukkan username.'
+                          : null,
                     ),
-                  ),
-                ),
-                validator: (value) => value == null || value.length < 8
-                    ? 'Password minimal 8 karakter.'
-                    : null,
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                key: const ValueKey('register_confirm_password'),
-                controller: _confirmPassword,
-                obscureText: _obscureConfirmation,
-                enableSuggestions: false,
-                autocorrect: false,
-                autofillHints: const [AutofillHints.newPassword],
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  labelText: 'Konfirmasi password',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    tooltip: _obscureConfirmation
-                        ? 'Tampilkan konfirmasi password'
-                        : 'Sembunyikan konfirmasi password',
-                    onPressed: () => setState(
-                      () => _obscureConfirmation = !_obscureConfirmation,
+                    gap,
+                    BrandTextField(
+                      fieldKey: const ValueKey('register_email'),
+                      label: 'Email',
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      textInputAction: TextInputAction.next,
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Masukkan email.';
+                        }
+                        if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                            .hasMatch(value.trim())) {
+                          return 'Masukkan alamat email yang valid.';
+                        }
+                        return null;
+                      },
                     ),
-                    icon: Icon(
-                      _obscureConfirmation
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+                    gap,
+                    BrandTextField(
+                      fieldKey: const ValueKey('register_password'),
+                      label: 'Password',
+                      controller: _password,
+                      obscureText: _obscurePassword,
+                      autofillHints: const [AutofillHints.newPassword],
+                      textInputAction: TextInputAction.next,
+                      suffixIcon: _visibilityToggle(
+                        'password',
+                        _obscurePassword,
+                        () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                      ),
+                      validator: (value) => value == null || value.length < 8
+                          ? 'Password minimal 8 karakter.'
+                          : null,
                     ),
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Ulangi password.';
-                  }
-                  return value != _password.text
-                      ? 'Konfirmasi password belum sama.'
-                      : null;
-                },
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                    gap,
+                    BrandTextField(
+                      fieldKey: const ValueKey('register_confirm_password'),
+                      label: 'Konfirmasi password',
+                      controller: _confirmPassword,
+                      obscureText: _obscureConfirmation,
+                      autofillHints: const [AutofillHints.newPassword],
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _submit(),
+                      suffixIcon: _visibilityToggle(
+                        'konfirmasi password',
+                        _obscureConfirmation,
+                        () => setState(
+                          () => _obscureConfirmation = !_obscureConfirmation,
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Ulangi password.';
+                        }
+                        return value != _password.text
+                            ? 'Konfirmasi password belum sama.'
+                            : null;
+                      },
                     ),
-                  ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      BrandFormError(_error!),
+                    ],
+                    SizedBox(height: compact ? 21 : 23),
+                    Center(
+                      child: FractionallySizedBox(
+                        widthFactor: .74,
+                        child: BrandButton(
+                          key: const ValueKey('register_submit'),
+                          onPressed: _submit,
+                          fontSize: compact ? 14 : 15,
+                          child: const Text('Register'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: BrandTextLink(
+                        label: 'Sudah punya akun? Login',
+                        onTap: widget.onLogin,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: 24),
-              FilledButton(
-                key: const ValueKey('register_submit'),
-                onPressed: _submit,
-                child: const Text('Register'),
               ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: widget.onLogin,
-                child: const Text('Sudah punya akun? Login'),
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(height: 20),
+          GoogleSignInButton(onPressed: _google),
+          const SizedBox(height: 14),
+          const BrandConsent(),
+          const SizedBox(height: 32),
+        ],
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/account_profile.dart';
+import 'google_sign_in_client.dart';
 import 'session_client.dart';
 
 class AccountApiException implements Exception {
@@ -35,6 +36,9 @@ abstract interface class AccountService {
     required String password,
   });
 
+  /// Signs in with the chosen Google account; null when the picker is closed.
+  Future<AccountProfile?> loginWithGoogle();
+
   Future<AccountProfile> updateProfile({
     required String fullName,
     required String domicile,
@@ -52,10 +56,14 @@ abstract interface class AccountService {
 /// class stores the cookies itself; on Flutter Web the browser does it. Every
 /// POST/PUT sends the CSRF token Django returned in JSON as `X-CSRFToken`.
 class AccountApiService implements AccountService {
-  AccountApiService({String? baseUrl, http.Client? client})
-    : baseUrl = _trimSlash(baseUrl ?? defaultBaseUrl),
-      _client = client ?? createSessionClient(),
-      _ownsClient = client == null;
+  AccountApiService({
+    String? baseUrl,
+    http.Client? client,
+    GoogleSignInClient? google,
+  }) : baseUrl = _trimSlash(baseUrl ?? defaultBaseUrl),
+       _client = client ?? createSessionClient(),
+       _ownsClient = client == null,
+       _google = google ?? deviceGoogleSignIn;
 
   static const String productionBaseUrl =
       'https://noe-andrew-repair.pws.cs.ui.ac.id';
@@ -77,7 +85,9 @@ class AccountApiService implements AccountService {
   final http.Client _client;
   final bool _ownsClient;
   final Map<String, String> _cookies = {};
+  final GoogleSignInClient _google;
   String? _csrfToken;
+  bool _googleSession = false;
 
   /// Session cookies for other modules' HTTP clients (empty on Flutter Web,
   /// where the browser attaches them automatically).
@@ -117,6 +127,16 @@ class AccountApiService implements AccountService {
   }
 
   @override
+  Future<AccountProfile?> loginWithGoogle() async {
+    final idToken = await _google.idToken();
+    if (idToken == null) return null;
+    final response = await _send('POST', 'google/', {'id_token': idToken});
+    final profile = _signedIn(_expectSuccess(response, 'Login Google gagal.'));
+    _googleSession = true;
+    return profile;
+  }
+
+  @override
   Future<AccountProfile> updateProfile({
     required String fullName,
     required String domicile,
@@ -138,6 +158,10 @@ class AccountApiService implements AccountService {
     _expectSuccess(response, 'Gagal mengakhiri sesi.');
     _cookies.clear();
     _csrfToken = null;
+    if (_googleSession) {
+      _googleSession = false;
+      await _google.signOut();
+    }
   }
 
   @override

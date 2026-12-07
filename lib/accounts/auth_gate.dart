@@ -54,12 +54,13 @@ class _AuthGateState extends State<AuthGate> {
     setState(() => _screen = screen);
   }
 
-  Future<String?> _signIn(Future<AccountProfile> Function() submit) async {
+  /// Runs [submit]; a null profile means the Google picker was closed.
+  Future<String?> _signIn(Future<AccountProfile?> Function() submit) async {
     if (_busy) return null;
     setState(() => _busy = true);
     try {
-      await submit();
-      if (mounted) _show(_GateScreen.signedIn);
+      final profile = await submit();
+      if (mounted && profile != null) _show(_GateScreen.signedIn);
       return null;
     } on AccountApiException catch (error) {
       return error.message;
@@ -80,6 +81,9 @@ class _AuthGateState extends State<AuthGate> {
           password: password,
         ),
       );
+
+  /// Revisi dosen: Google tetap tersedia sebagai pilihan dan langsung ke main.
+  Future<String?> _google() => _signIn(widget.service.loginWithGoogle);
 
   void _openAccount() {
     Navigator.of(context).push(
@@ -108,12 +112,13 @@ class _AuthGateState extends State<AuthGate> {
       ),
       _GateScreen.login => LoginPage(
         onSubmit: _login,
+        onGoogle: _google,
         onRegister: () => _show(_GateScreen.register),
       ),
       _GateScreen.register => RegisterPage(
         onSubmit: _register,
+        onGoogle: _google,
         onLogin: () => _show(_GateScreen.login),
-        onBack: () => _show(_GateScreen.login),
       ),
     };
     if (_screen == _GateScreen.signedIn) return page;
