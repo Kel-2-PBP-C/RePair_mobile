@@ -88,6 +88,17 @@ class _SignedOut implements AccountService {
   Future<void> logout() async {}
 
   @override
+  Future<AccountProfile> completeProfile({
+    required String username,
+    required String domicile,
+    required String domicileCode,
+    required List<String> categories,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<AccountProfile> skipProfileCompletion() => throw UnimplementedError();
+
+  @override
   void close() {}
 }
 

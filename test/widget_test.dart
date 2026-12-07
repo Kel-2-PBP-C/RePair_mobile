@@ -94,6 +94,27 @@ class _TestAccounts implements AccountService {
   }
 
   @override
+  Future<AccountProfile> completeProfile({
+    required String username,
+    required String domicile,
+    required String domicileCode,
+    required List<String> categories,
+  }) async => profile = AccountProfile(
+    username: username,
+    email: profile!.email,
+    domicile: domicile,
+    isComplete: true,
+  );
+
+  @override
+  Future<AccountProfile> skipProfileCompletion() async => profile =
+      AccountProfile(
+        username: profile!.username,
+        email: profile!.email,
+        isComplete: true,
+      );
+
+  @override
   void close() {}
 }
 
@@ -199,7 +220,7 @@ void main() {
       },
     );
 
-    testWidgets('Registering signs the user in and opens the main page', (
+    testWidgets('Registering signs the user in and opens Lengkapi Profil first', (
       tester,
     ) async {
       final service = _TestAccounts();
@@ -214,9 +235,14 @@ void main() {
 
       expect(service.registration?.username, 'baru');
       expect(service.registration?.email, 'baru@example.com');
-      expect(find.byType(Nav), findsOneWidget);
+      // Akun baru melengkapi profil dulu, seperti complete_profile di web.
+      expect(find.text('Lengkapi Profil'), findsOneWidget);
+      expect(find.byType(Nav), findsNothing);
       expect(_loginUsername, findsNothing);
       expect(find.byKey(const ValueKey('register_submit')), findsNothing);
+
+      await tapVisible(tester, find.byKey(const ValueKey('complete_skip')));
+      expect(find.byType(Nav), findsOneWidget);
     });
 
     testWidgets(
@@ -266,7 +292,7 @@ void main() {
         await tester.pumpAndSettle();
         await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
 
-        expect(find.byType(Nav), findsOneWidget);
+        expect(find.text('Lengkapi Profil'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -370,10 +396,13 @@ void main() {
 
   group('Google sebagai pilihan di Login dan Register', () {
     final googleButton = find.byKey(const ValueKey('google_sign_in'));
+    // Akun Google yang sudah pernah melengkapi profil; akun Google baru
+    // diuji di test/accounts/complete_profile_test.dart.
     const googleProfile = AccountProfile(
       username: 'noe.andrew',
       email: 'noe.andrew@gmail.com',
       fullName: 'Noe Andrew',
+      isComplete: true,
     );
 
     testWidgets('Login and Register both offer Google as an option', (
@@ -397,7 +426,7 @@ void main() {
 
       expect(service.googleAttempts, 1);
       expect(find.byType(Nav), findsOneWidget);
-      // Revisi: tidak ada langkah membuat username/password atau Lengkapi Profil.
+      // Revisi: tidak ada langkah membuat username/password.
       expect(_loginUsername, findsNothing);
       expect(find.text('Lengkapi Profil'), findsNothing);
     });
