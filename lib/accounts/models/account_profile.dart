@@ -6,30 +6,34 @@ class AccountProfile {
     this.fullName = '',
     this.domicile = '',
     this.socialContact = '',
+    this.isComplete = false,
   });
+
+  factory AccountProfile.fromJson(Map<String, dynamic> json) {
+    if (json case {
+      'username': String username,
+      'email': String email,
+      'full_name': String fullName,
+      'domicile': String domicile,
+      'social_contact': String socialContact,
+      'is_complete': bool isComplete,
+    }) {
+      return AccountProfile(
+        username: username,
+        email: email,
+        fullName: fullName,
+        domicile: domicile,
+        socialContact: socialContact,
+        isComplete: isComplete,
+      );
+    }
+    throw const FormatException('Format profil dari server tidak sesuai.');
+  }
 
   final String username;
   final String email;
   final String fullName;
   final String domicile;
   final String socialContact;
-
-  bool get isComplete =>
-      fullName.trim().isNotEmpty &&
-      domicile.trim().isNotEmpty &&
-      socialContact.trim().isNotEmpty;
-
-  AccountProfile copyWith({
-    String? fullName,
-    String? domicile,
-    String? socialContact,
-  }) {
-    return AccountProfile(
-      username: username,
-      email: email,
-      fullName: fullName ?? this.fullName,
-      domicile: domicile ?? this.domicile,
-      socialContact: socialContact ?? this.socialContact,
-    );
-  }
+  final bool isComplete;
 }

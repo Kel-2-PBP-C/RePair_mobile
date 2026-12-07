@@ -59,8 +59,9 @@ Modul ini menangani pendaftaran, tampilan landing, login, Lengkapi Profil, dan S
 - **Update:** Mengubah dan menyimpan data profil melalui halaman Lengkapi Profil atau Settings agar informasi pengguna tetap sesuai dengan kebutuhan barter.
 - **Delete:** Menghapus sesi autentikasi melalui tombol Logout sehingga pengguna perlu login kembali untuk mengakses fitur yang memerlukan autentikasi.
 
-### c. Rancangan Integrasi API
-Daftar berikut merupakan rancangan endpoint untuk integrasi modul mobile dengan backend. Implementasinya perlu disesuaikan dengan endpoint yang tersedia pada backend.
+### c. Integrasi API Django REST Framework
+
+Flutter menggunakan API `accounts` di situs Django Re&Pair. Saat membuka modul, aplikasi mengambil profil dari sesi Django yang aktif. Sebelum mengirim formulir, aplikasi mengambil token CSRF melalui `GET /api/accounts/csrf/` (Django REST Framework) dan mengirimkannya bersama cookie sesi.
 
 **Login**
 
@@ -79,13 +80,9 @@ Menggunakan *request* `POST /accounts/logoutapp` untuk mengakhiri sesi pengguna 
 - Menggunakan *request* `GET /accounts/profileapp` untuk mendapatkan data profil pengguna yang sedang login dan menampilkannya pada halaman Profil & Settings.
 - Menggunakan *request* `POST /accounts/profileapp` untuk mengirimkan data dari halaman Lengkapi Profil atau menyimpan perubahan profil melalui Settings, termasuk domisili dan informasi media sosial.
 
-### d. Implementasi Awal Mobile
+### d. Menjalankan modul Akun
 
-Modul berada di folder `lib/accounts/`, dengan halaman landing, Login, Register, Lengkapi Profil, serta Profil & Settings. Jalankan `flutter run` dari folder proyek, lalu tekan tombol **Akun** di halaman utama untuk membukanya.
-
-Versi awal menggunakan **demo lokal**: pengguna dapat mendaftar, login, mengisi dan mengedit profil, serta logout. Akun dan profil hanya tersimpan di memori selama aplikasi berjalan dan akan hilang setelah aplikasi dihentikan atau di-*hot restart*. Endpoint pada bagian c belum dipanggil; integrasi backend dan API eksternal masih menjadi tahap berikutnya.
-
-Akses **Akun** ditambahkan melalui `lib/main.dart`. Folder `lib/shared/` tetap utuh, sehingga kartu **Profile** pada navigasi bersama belum dihubungkan ke modul ini. Dokumentasi struktur dan cara mencoba modul tersedia di [README modul Accounts](lib/accounts/README.md).
+Jalankan server Django dan aplikasi Flutter, lalu tekan **Akun** di halaman utama. Akun yang dibuat di Flutter tersimpan di database situs dan dapat digunakan untuk login kembali. Perintah untuk kedua terminal dan cara menguji alur lengkap tersedia di [README modul Akun](lib/accounts/README.md).
 
 <hr>
 

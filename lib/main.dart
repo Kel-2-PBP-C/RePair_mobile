@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/accounts_module.dart';
-import 'package:repair_mobile/accounts/services/demo_account_store.dart';
+import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/shared/navi.dart';
 
 void main() {
@@ -8,15 +8,23 @@ void main() {
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.accountService});
+
+  final AccountService? accountService;
 
   @override
   State<MyApp> createState() => _MyAppState();
 }
 
 class _MyAppState extends State<MyApp> {
-  // Retain local demo accounts when the module is closed and reopened.
-  final _accountStore = DemoAccountStore();
+  late final AccountService _accountService =
+      widget.accountService ?? AccountApiService();
+
+  @override
+  void dispose() {
+    if (widget.accountService == null) _accountService.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +34,8 @@ class _MyAppState extends State<MyApp> {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
       routes: {
-        AccountsModule.routeName: (_) => AccountsModule(store: _accountStore),
+        AccountsModule.routeName: (_) =>
+            AccountsModule(service: _accountService),
       },
       home: const _HomePage(),
     );

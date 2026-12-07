@@ -2,55 +2,67 @@
 
 PIC: Noe Andrew JM. Silalahi
 
-Modul awal ini menyediakan halaman mobile dan alur akun yang dapat dicoba secara lokal. Akses melalui tombol **Akun** pada halaman utama aplikasi. Route `/accounts` terdaftar di `lib/main.dart`; widget masuk modul adalah `AccountsModule`.
+Tombol **Akun** di halaman utama membuka modul `lib/accounts/`. Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
 
-## Struktur
+## Terminal 1 — Django
 
-```text
-accounts/
-  accounts_module.dart          # Perpindahan halaman dan sesi modul
-  models/account_profile.dart  # Data profil pengguna
-  services/demo_account_store.dart
-  screens/
-    landing_page.dart
-    login_page.dart
-    register_page.dart
-    profile_form_page.dart     # Lengkapi Profil dan Edit Profil
-    settings_page.dart
-  widgets/account_page_layout.dart
+Buka PowerShell di folder proyek **web** (`re&pair`, yang berisi `manage.py`). API ada di `accounts/api_views.py`, `accounts/api_serializers.py`, dan `accounts/api_urls.py`, dibangun dengan Django REST Framework.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
 ```
 
-## Mencoba modul
+`0.0.0.0` diperlukan agar Android Emulator dapat menjangkau server melalui `10.0.2.2`. API login/register tidak bergantung pada `GOOGLE_ONLY_AUTH`, jadi akun Google yang sudah membuat username dan password RePair juga bisa login dari aplikasi. Untuk memeriksa API dari laptop, buka `http://localhost:8000/api/accounts/csrf/`. Respons JSON memuat field `csrfToken`.
 
-Dari folder `RePair_mobile`, jalankan:
+## Terminal 2 — Flutter
 
-```sh
+Buka terminal di folder **mobile** yang berisi `pubspec.yaml`. Untuk mencoba dengan Chrome di laptop:
+
+```powershell
 flutter pub get
-flutter run
+flutter run -d chrome --web-hostname=localhost --web-port=7357
 ```
 
-1. Tekan **Akun**, lalu **Register**.
-2. Isi username, email, password minimal 8 karakter, dan konfirmasi password.
-3. Login menggunakan akun yang baru dibuat.
-4. Lengkapi nama, domisili, dan kontak media sosial, lalu tekan **Simpan Profil**.
-5. Di **Profil & Settings**, gunakan **Edit Profil** untuk memperbarui data.
-6. Tekan **Logout** untuk mengakhiri sesi. Akun demo yang sama masih dapat dipakai untuk login kembali selama aplikasi tetap berjalan.
+Gunakan `http://localhost:7357` untuk Flutter Web agar origin sesuai dengan konfigurasi pengembangan Django dan cookie dikirim ke `http://localhost:8000`. Jika memakai Edge pada Windows, ganti `-d chrome` dengan `-d edge`.
 
-Formulir memvalidasi isian wajib, format email, dan konfirmasi password. Store menolak username duplikat serta kredensial login yang salah. Tombol Back atau Batal saat mengisi profil kembali ke Settings tanpa menyimpan perubahan. Profil yang belum lengkap ditandai dengan nilai **Belum diisi**.
+Untuk Android Emulator, nyalakan emulator, jalankan `flutter devices`, lalu `flutter run -d ID_EMULATOR` dengan ID yang ditampilkan. Flutter memakai `http://10.0.2.2:8000` untuk menjangkau Django di laptop. Untuk backend lain, tentukan alamatnya dengan `--dart-define=API_BASE_URL=https://alamat-backend`.
 
-## Status integrasi
+## Mencoba alur akun
 
-`DemoAccountStore` menyimpan akun, kredensial, dan profil hanya dalam memori untuk mencoba tampilan. Data hilang ketika aplikasi dihentikan atau di-*hot restart*. Ini belum merupakan autentikasi backend dan tidak boleh dipakai sebagai penyimpanan akun produksi.
+1. Tekan **Akun → Register**, isi username, email, dan password. Lanjutkan ke **Login** dengan akun tersebut. Akun situs yang memakai username dan password juga bisa langsung login.
+2. Lengkapi nama, domisili, dan kontak media sosial. Tekan **Simpan Profil**.
+3. Buka **Edit Profil**, ubah domisili, lalu simpan.
+4. Tekan **Logout**, masuk kembali dengan akun yang sama, dan periksa domisili. Untuk membandingkan hasilnya, login ke situs Django dengan akun tersebut.
 
-Endpoint `/accounts/loginapp`, `/accounts/registerapp`, `/accounts/logoutapp`, dan `/accounts/profileapp` pada README utama masih merupakan rancangan. Integrasi berikutnya memerlukan alamat backend, kontrak request/response, dan mekanisme sesi/CSRF yang sesuai dengan backend. Google OAuth dan pencarian wilayah juga belum dihubungkan.
+## Endpoint
 
-Folder `lib/shared/` tidak diubah. Tombol **Akun** dibuat pada app shell di `lib/main.dart`, sementara kartu **Profile** milik navigasi bersama menunggu integrasi oleh pengelola folder tersebut.
+Semua endpoint berada di bawah `/api/accounts/`.
 
-## Verifikasi
+| Metode | Path | CRUD | Fungsi |
+| --- | --- | --- | --- |
+| GET | `csrf/` | - | Mengambil token CSRF untuk permintaan POST/PUT/PATCH. |
+| POST | `register/` | Create | Membuat akun dengan `username`, `email`, dan `password`. |
+| POST | `login/` | Create | Membuat sesi dengan `username` (atau email) dan `password`; mengembalikan `csrfToken` baru dan `profile`. |
+| GET | `profile/` | Read | Membaca profil pengguna yang sedang login. `401` berarti belum login. |
+| PUT/PATCH | `profile/` | Update | Menyimpan `full_name`, `domicile`, dan `social_contact` (Lengkapi Profil dan Settings). |
+| POST | `logout/` | Delete | Menghapus sesi Django. |
+
+Contoh `profile`:
+
+```json
+{"username": "noe", "email": "noe@example.com", "full_name": "Noe Andrew",
+ "domicile": "Depok", "social_contact": "@noe", "is_complete": true}
+```
+
+Klien memakai cookie sesi Django dan mengirim token melalui header `X-CSRFToken`. Di Android/iOS, `AccountApiService` menyimpan cookie sendiri; di Flutter Web, browser yang menyimpannya (CORS untuk `http://localhost:7357` sudah diizinkan saat `DEBUG`). Modul lain dapat memakai `AccountApiService.sessionCookies` sebagai `cookieProvider` agar request mereka ikut terautentikasi. Kode HTTP ada di `services/account_api_service.dart`. Perpindahan layar dan pengisian formulir ditangani oleh `accounts_module.dart` dan `screens/`.
+
+Alamat server: build debug memakai `http://localhost:8000` (atau `http://10.0.2.2:8000` di Android), build release memakai `https://noe-andrew-repair.pws.cs.ui.ac.id`. Ganti dengan `--dart-define=API_BASE_URL=...`.
+
+## Verifikasi Flutter
 
 ```sh
 flutter analyze
 flutter test
 ```
-
-Tes memeriksa validasi dan pemisahan data akun, perubahan profil, alur layar, serta perilaku navigasi setelah logout.
