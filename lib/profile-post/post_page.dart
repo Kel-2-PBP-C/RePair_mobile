@@ -7,6 +7,7 @@ import 'package:repair_mobile/screens/cart_page.dart';
 import 'models/profile_post_models.dart';
 import 'screens/post_detail_page.dart';
 import 'screens/post_form_page.dart';
+import 'services/demo_profile_post_repository.dart';
 import 'services/http_profile_post_repository.dart';
 import 'services/profile_post_repository.dart';
 import 'theme/profile_post_theme.dart';
@@ -68,7 +69,8 @@ class _PostPageState extends State<PostPage> {
   void initState() {
     super.initState();
     _ownsRepository = widget.repository == null;
-    _repository = widget.repository ?? HttpProfilePostRepository();
+    // LOCAL DEMO SWITCH (uncommitted): swap back to HttpProfilePostRepository() before PR.
+    _repository = widget.repository ?? DemoProfilePostRepository();
     _scrollController.addListener(_onScroll);
     _loadInitial();
   }
@@ -82,7 +84,7 @@ class _PostPageState extends State<PostPage> {
         previous.dispose();
       }
       _ownsRepository = widget.repository == null;
-      _repository = widget.repository ?? HttpProfilePostRepository();
+      _repository = widget.repository ?? DemoProfilePostRepository();
       _posts.clear();
       _filter = const PostFilterQuery();
       _hasNextPage = false;
