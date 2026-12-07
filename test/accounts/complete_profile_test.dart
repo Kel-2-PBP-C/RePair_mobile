@@ -278,12 +278,12 @@ void main() {
       await _tap(tester, find.text('Hobi'));
       await _tap(tester, _save);
 
-      expect(accounts.completed, (
-        username: 'noe_andrew',
-        domicile: 'Kota Depok, Jawa Barat',
-        domicileCode: '32.76',
-        categories: ['buku', 'hobi'],
-      ));
+      // Record berisi List tidak sama lewat ==, jadi bandingkan per field.
+      final completed = accounts.completed!;
+      expect(completed.username, 'noe_andrew');
+      expect(completed.domicile, 'Kota Depok, Jawa Barat');
+      expect(completed.domicileCode, '32.76');
+      expect(completed.categories, ['buku', 'hobi']);
       expect(find.byType(Nav), findsOneWidget);
     },
   );

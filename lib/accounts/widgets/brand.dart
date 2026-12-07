@@ -21,6 +21,48 @@ abstract final class Brand {
   static bool isCompact(BuildContext context) =>
       MediaQuery.sizeOf(context).width < 768;
 
+  /// Ink, borders and selection colors of `.brand-profile-*` (Lengkapi Profil).
+  static const profileInk = Color(0xFF4C4541);
+  static const profileBorder = Color(0xFFC6C6C6);
+  static const profileError = Color(0xFFA52D22);
+  static const optionSelected = Color(0xFFE5F4E9);
+
+  /// White input with a grey border, as `.brand-profile-field input`.
+  static InputDecoration profileInput({
+    required bool compact,
+    Widget? prefixIcon,
+  }) {
+    OutlineInputBorder border(Color color) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(5),
+      borderSide: BorderSide(color: color),
+    );
+    return InputDecoration(
+      isDense: true,
+      filled: true,
+      fillColor: Colors.white,
+      hoverColor: Colors.transparent,
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: compact ? 11 : 13,
+      ),
+      prefixIcon: prefixIcon,
+      prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 38),
+      border: border(profileBorder),
+      enabledBorder: border(profileBorder),
+      focusedBorder: border(greenDark),
+      errorBorder: border(profileError),
+      focusedErrorBorder: border(profileError),
+      errorMaxLines: 3,
+      errorStyle: text(
+        12.5,
+        FontWeight.w700,
+        color: errorText,
+        letterSpacing: .4,
+        height: 1.5,
+      ),
+    );
+  }
+
   static TextStyle text(
     double size,
     FontWeight weight, {
