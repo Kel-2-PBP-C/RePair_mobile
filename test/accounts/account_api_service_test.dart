@@ -109,6 +109,25 @@ void main() {
     expect(requests.last.headers['X-CSRFToken'], 'token-2');
   });
 
+  test('an unreachable Django server says which address to start', () async {
+    final service = AccountApiService(
+      baseUrl: 'http://localhost:8000',
+      client: MockClient((_) async => throw http.ClientException('fetch')),
+    );
+
+    // Saat debug, pesan menyebut server lokal, bukan koneksi internet pengguna.
+    expect(
+      service.getProfile,
+      throwsA(
+        isA<AccountApiException>().having(
+          (e) => e.message,
+          'message',
+          allOf(contains('http://localhost:8000'), contains('runserver')),
+        ),
+      ),
+    );
+  });
+
   test('getProfile returns null when Django reports no session', () async {
     final service = serviceWith(
       (_) => _json({'detail': 'Authentication credentials were not provided.'},
