@@ -10,7 +10,11 @@ class LoginPage extends StatefulWidget {
     required this.onGoogle,
     required this.onRegister,
     required this.onOpenTerms,
+    this.notice,
   });
+
+  /// A message from the previous screen, e.g. after Hapus Akun.
+  final String? notice;
 
   final Future<String?> Function(String username, String password) onSubmit;
 
@@ -62,6 +66,11 @@ class _LoginPageState extends State<LoginPage> {
     return BrandBackdrop(
       child: Column(
         children: [
+          if (widget.notice != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: BrandMessage(widget.notice!),
+            ),
           SizedBox(height: screenHeight * (compact ? .07 : .1)),
           const BrandHeader(),
           SizedBox(height: compact ? 28 : 36),

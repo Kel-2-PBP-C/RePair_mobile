@@ -364,6 +364,39 @@ class BrandFormError extends StatelessWidget {
   }
 }
 
+/// `.brand-message`: a flash message above the login card.
+class BrandMessage extends StatelessWidget {
+  const BrandMessage(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xEDFAFAFA),
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x15005A32),
+              blurRadius: 12,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Text(
+          message,
+          style: Brand.text(13, FontWeight.w400, height: 1.6),
+        ),
+      ),
+    );
+  }
+}
+
 /// `.brand-text-button`: an underlined green text link.
 class BrandTextLink extends StatelessWidget {
   const BrandTextLink({super.key, required this.label, required this.onTap});

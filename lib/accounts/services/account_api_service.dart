@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/account_profile.dart';
+import '../models/account_settings.dart';
 import 'google_sign_in_client.dart';
 import 'region_service.dart';
 import 'session_client.dart';
+import 'settings_service.dart';
 
 class AccountApiException implements Exception {
   const AccountApiException(this.message, {this.sessionExpired = false});
@@ -67,7 +69,8 @@ abstract interface class AccountService {
 /// Django keeps the login in its session cookie. On Android/iOS/desktop this
 /// class stores the cookies itself; on Flutter Web the browser does it. Every
 /// POST/PUT sends the CSRF token Django returned in JSON as `X-CSRFToken`.
-class AccountApiService implements AccountService, RegionService {
+class AccountApiService
+    implements AccountService, RegionService, SettingsService {
   AccountApiService({
     String? baseUrl,
     http.Client? client,
@@ -207,9 +210,100 @@ class AccountApiService implements AccountService, RegionService {
   }
 
   @override
+  Future<AccountSettings> getSettings() async {
+    final response = await _send('GET', 'settings/');
+    return _settingsFrom(
+      _expectSuccess(response, 'Profil & Pengaturan belum dapat dimuat.'),
+    );
+  }
+
+  @override
+  Future<SettingsUpdate> saveProfile({
+    required String username,
+    required String fullName,
+    required String email,
+    required String domicile,
+    required String domicileCode,
+    required List<String> categories,
+    required String birthDate,
+    required String socialContact,
+  }) async {
+    final response = await _send('PUT', 'settings/profile/', {
+      'username': username,
+      'full_name': fullName,
+      'email': email,
+      'domicile': domicile,
+      'domicile_code': domicileCode,
+      'preferred_categories': categories,
+      'birth_date': birthDate,
+      'social_contact': socialContact,
+    });
+    return _settingsUpdate(response, 'Profil belum dapat disimpan.');
+  }
+
+  @override
+  Future<SettingsUpdate> savePreferences({
+    required bool emailNotifications,
+    required bool profileVisibility,
+    required String language,
+  }) async {
+    final response = await _send('PUT', 'settings/preferences/', {
+      'email_notifications': emailNotifications,
+      'profile_visibility': profileVisibility,
+      'language': language,
+    });
+    return _settingsUpdate(response, 'Preferensi belum dapat disimpan.');
+  }
+
+  @override
+  Future<SettingsUpdate> changePassword({
+    required String oldPassword,
+    required String newPassword,
+    required String confirmation,
+  }) async {
+    // Nama field mengikuti PasswordChangeForm Django.
+    final response = await _send('POST', 'settings/password/', {
+      'old_password': oldPassword,
+      'new_password1': newPassword,
+      'new_password2': confirmation,
+    });
+    return _settingsUpdate(response, 'Password belum dapat diubah.');
+  }
+
+  @override
+  Future<String?> deleteAccount({String? password}) async {
+    final Map<String, Object?> body;
+    if (password != null) {
+      body = {'password': password, 'confirm': true};
+    } else {
+      // Akun Google tanpa password memilih ulang akun Google yang sama.
+      final credential = await _google.signIn();
+      if (credential == null) return null;
+      _googleSession = true;
+      body = {'confirm': true, ...credential.toJson()};
+    }
+    final Object? detail;
+    try {
+      final response = await _send('POST', 'settings/delete/', body);
+      detail = _expectSuccess(response, 'Akun belum dapat dihapus.')['detail'];
+    } on AccountApiException {
+      // Akun Google yang salah dipilih: percobaan berikutnya membuka pemilih lagi.
+      if (password == null) await _google.signOut();
+      rethrow;
+    }
+    await _endSession();
+    return detail is String ? detail : 'Akun berhasil dihapus.';
+  }
+
+  @override
   Future<void> logout() async {
     final response = await _send('POST', 'logout/');
     _expectSuccess(response, 'Gagal mengakhiri sesi.');
+    await _endSession();
+  }
+
+  /// Forgets the Django session; the next POST asks for a new CSRF token.
+  Future<void> _endSession() async {
     _cookies.clear();
     _csrfToken = null;
     if (_googleSession) {
@@ -367,6 +461,26 @@ class AccountApiService implements AccountService, RegionService {
       // Ditangani di bawah dengan pesan yang sama.
     }
     throw const AccountApiException('Format profil dari server tidak sesuai.');
+  }
+
+  SettingsUpdate _settingsUpdate(http.Response response, String fallback) {
+    final body = _expectSuccess(response, fallback);
+    final detail = body['detail'];
+    return (
+      message: detail is String ? detail : 'Perubahan tersimpan.',
+      settings: _settingsFrom(body['settings']),
+    );
+  }
+
+  static AccountSettings _settingsFrom(Object? json) {
+    try {
+      if (json is Map<String, dynamic>) return AccountSettings.fromJson(json);
+    } on FormatException {
+      // Ditangani di bawah dengan pesan yang sama.
+    }
+    throw const AccountApiException(
+      'Format pengaturan dari server tidak sesuai.',
+    );
   }
 
   /// Saat debug, server yang tidak bisa dihubungi biasanya Django lokal yang

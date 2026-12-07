@@ -1,3 +1,12 @@
+/// `Profile.CATEGORY_CHOICES` in Django, in the same order.
+const profileCategories = [
+  ('elektronik', 'Elektronik'),
+  ('buku', 'Buku'),
+  ('pakaian', 'Pakaian'),
+  ('perabot', 'Perabot'),
+  ('hobi', 'Hobi'),
+];
+
 /// Profile information used by the accounts module.
 class AccountProfile {
   const AccountProfile({

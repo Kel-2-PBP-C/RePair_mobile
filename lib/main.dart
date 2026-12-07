@@ -5,6 +5,7 @@ import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/google_sign_in_client.dart';
 import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
+import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/shared/main_shell.dart';
 
 void main() {
@@ -19,11 +20,13 @@ class MyApp extends StatefulWidget {
     this.accountService,
     this.legalService,
     this.regionService,
+    this.settingsService,
   });
 
   final AccountService? accountService;
   final LegalService? legalService;
   final RegionService? regionService;
+  final SettingsService? settingsService;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -43,6 +46,14 @@ class _MyAppState extends State<MyApp> {
         _ => AccountApiService(),
       };
 
+  /// Profil & Pengaturan also needs the signed-in session.
+  late final SettingsService _settingsService =
+      widget.settingsService ??
+      switch (_accountService) {
+        final SettingsService settings => settings,
+        _ => AccountApiService(),
+      };
+
   @override
   void dispose() {
     if (widget.accountService == null) _accountService.close();
@@ -53,6 +64,12 @@ class _MyAppState extends State<MyApp> {
         !identical(regions, _accountService) &&
         regions is AccountApiService) {
       regions.close();
+    }
+    final settings = _settingsService;
+    if (widget.settingsService == null &&
+        !identical(settings, _accountService) &&
+        settings is AccountApiService) {
+      settings.close();
     }
     super.dispose();
   }
@@ -68,6 +85,7 @@ class _MyAppState extends State<MyApp> {
         service: _accountService,
         legalService: _legalService,
         regionService: _regionService,
+        settingsService: _settingsService,
         mainBuilder: (context, settings) => MainShell(settings: settings),
       ),
     );

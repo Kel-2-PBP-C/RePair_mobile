@@ -34,15 +34,6 @@ class CompleteProfilePage extends StatefulWidget {
 }
 
 class _CompleteProfilePageState extends State<CompleteProfilePage> {
-  /// `Profile.CATEGORY_CHOICES` in Django, in the same order.
-  static const _categories = [
-    ('elektronik', 'Elektronik'),
-    ('buku', 'Buku'),
-    ('pakaian', 'Pakaian'),
-    ('perabot', 'Perabot'),
-    ('hobi', 'Hobi'),
-  ];
-
   final _formKey = GlobalKey<FormState>();
   late final _username = TextEditingController(text: widget.profile.username);
   late final _location = TextEditingController(text: widget.profile.domicile);
@@ -65,7 +56,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
       _location.text.trim(),
       _domicileCode,
       [
-        for (final (value, _) in _categories)
+        for (final (value, _) in profileCategories)
           if (_chosen.contains(value)) value,
       ],
     );
@@ -149,7 +140,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      for (final (value, label) in _categories)
+                      for (final (value, label) in profileCategories)
                         _CategoryChip(
                           label: label,
                           selected: _chosen.contains(value),
