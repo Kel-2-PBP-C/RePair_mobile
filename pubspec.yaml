@@ -71,6 +71,7 @@ flutter:
     - assets/images/background_desktop.png
     - assets/images/tagline.png
     - assets/images/google_logo.png
+    - assets/images/chevron_down.png
 
   fonts:
     - family: PlusJakartaSans

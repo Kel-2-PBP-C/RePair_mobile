@@ -4,6 +4,7 @@ import 'package:repair_mobile/accounts/auth_gate.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/google_sign_in_client.dart';
 import 'package:repair_mobile/accounts/services/legal_service.dart';
+import 'package:repair_mobile/accounts/services/region_service.dart';
 import 'package:repair_mobile/shared/navi.dart';
 
 void main() {
@@ -13,10 +14,16 @@ void main() {
 }
 
 class MyApp extends StatefulWidget {
-  const MyApp({super.key, this.accountService, this.legalService});
+  const MyApp({
+    super.key,
+    this.accountService,
+    this.legalService,
+    this.regionService,
+  });
 
   final AccountService? accountService;
   final LegalService? legalService;
+  final RegionService? regionService;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -28,11 +35,25 @@ class _MyAppState extends State<MyApp> {
   late final LegalService _legalService =
       widget.legalService ?? LegalApiService();
 
+  /// Region search needs the signed-in session, so it shares the account API.
+  late final RegionService _regionService =
+      widget.regionService ??
+      switch (_accountService) {
+        final RegionService regions => regions,
+        _ => AccountApiService(),
+      };
+
   @override
   void dispose() {
     if (widget.accountService == null) _accountService.close();
     final legal = _legalService;
     if (legal is LegalApiService) legal.close();
+    final regions = _regionService;
+    if (widget.regionService == null &&
+        !identical(regions, _accountService) &&
+        regions is AccountApiService) {
+      regions.close();
+    }
     super.dispose();
   }
 
@@ -46,6 +67,7 @@ class _MyAppState extends State<MyApp> {
       home: AuthGate(
         service: _accountService,
         legalService: _legalService,
+        regionService: _regionService,
         mainBuilder: (context, openAccount) =>
             _HomePage(onOpenAccount: openAccount),
       ),

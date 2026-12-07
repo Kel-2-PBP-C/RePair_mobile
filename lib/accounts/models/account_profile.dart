@@ -5,7 +5,9 @@ class AccountProfile {
     required this.email,
     this.fullName = '',
     this.domicile = '',
+    this.domicileCode = '',
     this.socialContact = '',
+    this.preferredCategories = const [],
     this.isComplete = false,
   });
 
@@ -23,7 +25,18 @@ class AccountProfile {
         email: email,
         fullName: fullName,
         domicile: domicile,
+        // Server lama belum mengirim kode wilayah dan kategori.
+        domicileCode: json['domicile_code'] is String
+            ? json['domicile_code'] as String
+            : '',
         socialContact: socialContact,
+        preferredCategories: [
+          for (final category
+              in json['preferred_categories'] is List
+                  ? json['preferred_categories'] as List
+                  : const [])
+            if (category is String) category,
+        ],
         isComplete: isComplete,
       );
     }
@@ -34,6 +47,12 @@ class AccountProfile {
   final String email;
   final String fullName;
   final String domicile;
+
+  /// BogorTech city code such as `32.76`; empty when the location was typed.
+  final String domicileCode;
   final String socialContact;
+
+  /// Category values from Django, e.g. `buku` and `hobi`.
+  final List<String> preferredCategories;
   final bool isComplete;
 }
