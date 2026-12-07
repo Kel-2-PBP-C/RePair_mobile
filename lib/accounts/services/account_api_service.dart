@@ -23,7 +23,8 @@ class AccountApiException implements Exception {
 abstract interface class AccountService {
   Future<AccountProfile?> getProfile();
 
-  Future<void> register({
+  /// Creates the account and signs it in, like [login].
+  Future<AccountProfile> register({
     required String username,
     required String email,
     required String password,
@@ -90,7 +91,7 @@ class AccountApiService implements AccountService {
   }
 
   @override
-  Future<void> register({
+  Future<AccountProfile> register({
     required String username,
     required String email,
     required String password,
@@ -100,7 +101,7 @@ class AccountApiService implements AccountService {
       'email': email,
       'password': password,
     });
-    _expectSuccess(response, 'Akun belum dapat dibuat.');
+    return _signedIn(_expectSuccess(response, 'Akun belum dapat dibuat.'));
   }
 
   @override
@@ -112,10 +113,7 @@ class AccountApiService implements AccountService {
       'username': username,
       'password': password,
     });
-    final body = _expectSuccess(response, 'Login gagal.');
-    // Django mengganti token CSRF setiap kali login berhasil.
-    _csrfToken = body['csrfToken'] as String?;
-    return _profileFrom(body['profile']);
+    return _signedIn(_expectSuccess(response, 'Login gagal.'));
   }
 
   @override
@@ -129,7 +127,9 @@ class AccountApiService implements AccountService {
       'domicile': domicile,
       'social_contact': socialContact,
     });
-    return _profileFrom(_expectSuccess(response, 'Profil belum dapat disimpan.'));
+    return _profileFrom(
+      _expectSuccess(response, 'Profil belum dapat disimpan.'),
+    );
   }
 
   @override
@@ -162,11 +162,18 @@ class AccountApiService implements AccountService {
     return response;
   }
 
+  AccountProfile _signedIn(Map<String, dynamic> body) {
+    // Django mengganti token CSRF setiap kali sesi login dibuat.
+    _csrfToken = body['csrfToken'] as String?;
+    return _profileFrom(body['profile']);
+  }
+
   Future<void> _ensureCsrfToken() async {
     if (_csrfToken != null) return;
     final response = await _request('GET', 'csrf/');
-    _csrfToken = _expectSuccess(response, 'Token keamanan belum tersedia.')['csrfToken']
-        as String?;
+    _csrfToken =
+        _expectSuccess(response, 'Token keamanan belum tersedia.')['csrfToken']
+            as String?;
   }
 
   Future<http.Response> _request(
@@ -174,8 +181,10 @@ class AccountApiService implements AccountService {
     String path, [
     Map<String, Object?>? body,
   ]) async {
-    final request = http.Request(method, Uri.parse('$baseUrl/api/accounts/$path'))
-      ..headers['Accept'] = 'application/json';
+    final request = http.Request(
+      method,
+      Uri.parse('$baseUrl/api/accounts/$path'),
+    )..headers['Accept'] = 'application/json';
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
@@ -211,7 +220,8 @@ class AccountApiService implements AccountService {
   }
 
   void _storeCookies(http.Response response) {
-    for (final header in response.headersSplitValues['set-cookie'] ?? const []) {
+    for (final header
+        in response.headersSplitValues['set-cookie'] ?? const []) {
       final pair = header.split(';').first;
       final separator = pair.indexOf('=');
       if (separator <= 0) continue;

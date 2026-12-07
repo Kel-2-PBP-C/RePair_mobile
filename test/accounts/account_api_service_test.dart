@@ -76,6 +76,39 @@ void main() {
     expect(requests.last.headers['Cookie'], contains('sessionid=abc'));
   });
 
+  test('register signs in and uses the rotated CSRF token afterwards',
+      () async {
+    final service = serviceWith((request) {
+      switch (request.url.path) {
+        case '/api/accounts/csrf/':
+          return _json({'csrfToken': 'token-1'});
+        case '/api/accounts/register/':
+          return _json(
+            {'csrfToken': 'token-2', 'profile': _profile},
+            status: 201,
+            headers: {'set-cookie': 'sessionid=abc; HttpOnly; Path=/'},
+          );
+        default:
+          return _json(_profile);
+      }
+    });
+
+    await service.register(
+      username: 'noe',
+      email: 'noe@example.com',
+      password: 'rahasia',
+    );
+    expect(requests.last.headers['X-CSRFToken'], 'token-1');
+    expect(service.sessionCookies['sessionid'], 'abc');
+
+    await service.updateProfile(
+      fullName: 'Noe',
+      domicile: 'Bogor',
+      socialContact: '@noe',
+    );
+    expect(requests.last.headers['X-CSRFToken'], 'token-2');
+  });
+
   test('getProfile returns null when Django reports no session', () async {
     final service = serviceWith(
       (_) => _json({'detail': 'Authentication credentials were not provided.'},

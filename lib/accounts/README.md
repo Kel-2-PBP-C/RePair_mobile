@@ -2,7 +2,7 @@
 
 PIC: Noe Andrew JM. Silalahi
 
-Tombol **Akun** di halaman utama membuka modul `lib/accounts/`. Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
+Aplikasi dibuka di halaman Login (`auth_gate.dart`). Setelah login atau register, pengguna langsung masuk ke halaman utama, walaupun profil belum lengkap (revisi dosen). Tombol **Akun** di halaman utama membuka Lengkapi Profil dan Profil & Settings (`accounts_module.dart`). Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
 
 ## Terminal 1 — Django
 
@@ -31,10 +31,10 @@ Untuk Android Emulator, nyalakan emulator, jalankan `flutter devices`, lalu `flu
 
 ## Mencoba alur akun
 
-1. Tekan **Akun → Register**, isi username, email, dan password. Lanjutkan ke **Login** dengan akun tersebut. Akun situs yang memakai username dan password juga bisa langsung login.
-2. Lengkapi nama, domisili, dan kontak media sosial. Tekan **Simpan Profil**.
+1. Di halaman Login, tekan **Belum punya akun? Register**, lalu isi username, email, dan password. Aplikasi langsung membuka halaman utama. Akun situs yang memakai username dan password juga bisa langsung login.
+2. Tekan **Akun**, lengkapi nama, domisili, dan kontak media sosial, lalu tekan **Simpan Profil**.
 3. Buka **Edit Profil**, ubah domisili, lalu simpan.
-4. Tekan **Logout**, masuk kembali dengan akun yang sama, dan periksa domisili. Untuk membandingkan hasilnya, login ke situs Django dengan akun tersebut.
+4. Tekan **Logout**. Aplikasi kembali ke halaman Login. Masuk kembali dengan akun yang sama dan periksa domisili. Untuk membandingkan hasilnya, login ke situs Django dengan akun tersebut.
 
 ## Endpoint
 
@@ -43,7 +43,7 @@ Semua endpoint berada di bawah `/api/accounts/`.
 | Metode | Path | CRUD | Fungsi |
 | --- | --- | --- | --- |
 | GET | `csrf/` | - | Mengambil token CSRF untuk permintaan POST/PUT/PATCH. |
-| POST | `register/` | Create | Membuat akun dengan `username`, `email`, dan `password`. |
+| POST | `register/` | Create | Membuat akun dengan `username`, `email`, dan `password`, lalu langsung membuat sesi; mengembalikan `csrfToken` baru dan `profile`. |
 | POST | `login/` | Create | Membuat sesi dengan `username` (atau email) dan `password`; mengembalikan `csrfToken` baru dan `profile`. |
 | GET | `profile/` | Read | Membaca profil pengguna yang sedang login. `401` berarti belum login. |
 | PUT/PATCH | `profile/` | Update | Menyimpan `full_name`, `domicile`, dan `social_contact` (Lengkapi Profil dan Settings). |
@@ -56,7 +56,7 @@ Contoh `profile`:
  "domicile": "Depok", "social_contact": "@noe", "is_complete": true}
 ```
 
-Klien memakai cookie sesi Django dan mengirim token melalui header `X-CSRFToken`. Di Android/iOS, `AccountApiService` menyimpan cookie sendiri; di Flutter Web, browser yang menyimpannya (CORS untuk `http://localhost:7357` sudah diizinkan saat `DEBUG`). Modul lain dapat memakai `AccountApiService.sessionCookies` sebagai `cookieProvider` agar request mereka ikut terautentikasi. Kode HTTP ada di `services/account_api_service.dart`. Perpindahan layar dan pengisian formulir ditangani oleh `accounts_module.dart` dan `screens/`.
+Klien memakai cookie sesi Django dan mengirim token melalui header `X-CSRFToken`. Di Android/iOS, `AccountApiService` menyimpan cookie sendiri; di Flutter Web, browser yang menyimpannya (CORS untuk `http://localhost:7357` sudah diizinkan saat `DEBUG`). Modul lain dapat memakai `AccountApiService.sessionCookies` sebagai `cookieProvider` agar request mereka ikut terautentikasi. Kode HTTP ada di `services/account_api_service.dart`. Alur Login/Register ada di `auth_gate.dart`; Lengkapi Profil dan Settings ada di `accounts_module.dart`; tampilan formulir ada di `screens/`.
 
 Alamat server: build debug memakai `http://localhost:8000` (atau `http://10.0.2.2:8000` di Android), build release memakai `https://noe-andrew-repair.pws.cs.ui.ac.id`. Ganti dengan `--dart-define=API_BASE_URL=...`.
 
