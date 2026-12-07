@@ -5,7 +5,6 @@ import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
 import 'package:repair_mobile/main.dart';
-import 'package:repair_mobile/shared/navi.dart';
 
 typedef _Completion = ({
   String username,
@@ -172,6 +171,9 @@ Future<void> _register(WidgetTester tester, String username) async {
   await _tap(tester, find.byKey(const ValueKey('register_submit')));
 }
 
+/// The main page: the shell with the shared bottom navbar.
+final _main = find.byKey(const ValueKey('repair_navbar'));
+
 void main() {
   late _Accounts accounts;
   late _Regions regions;
@@ -188,7 +190,7 @@ void main() {
       await _register(tester, 'baru');
 
       expect(find.text('Lengkapi Profil'), findsOneWidget);
-      expect(find.byType(Nav), findsNothing);
+      expect(_main, findsNothing);
       for (final label in [
         'USERNAME',
         'LOCATION',
@@ -284,7 +286,7 @@ void main() {
       expect(completed.domicile, 'Kota Depok, Jawa Barat');
       expect(completed.domicileCode, '32.76');
       expect(completed.categories, ['buku', 'hobi']);
-      expect(find.byType(Nav), findsOneWidget);
+      expect(_main, findsOneWidget);
     },
   );
 
@@ -328,7 +330,7 @@ void main() {
       find.text('Username ini sudah digunakan oleh akun lain.'),
       findsOneWidget,
     );
-    expect(find.byType(Nav), findsNothing);
+    expect(_main, findsNothing);
   });
 
   testWidgets('Lewati Dulu skips without saving and opens main', (
@@ -342,7 +344,7 @@ void main() {
 
     expect(accounts.skipped, isTrue);
     expect(accounts.completed, isNull);
-    expect(find.byType(Nav), findsOneWidget);
+    expect(_main, findsOneWidget);
   });
 
   testWidgets('A new Google account completes its profile first', (
@@ -374,7 +376,7 @@ void main() {
     );
     await _tap(tester, find.byKey(const ValueKey('login_submit')));
 
-    expect(find.byType(Nav), findsOneWidget);
+    expect(_main, findsOneWidget);
     expect(find.text('Lengkapi Profil'), findsNothing);
   });
 }
