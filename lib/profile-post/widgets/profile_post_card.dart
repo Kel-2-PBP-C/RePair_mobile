@@ -83,43 +83,50 @@ class ProfilePostCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 7),
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: post.offersCount > 0
-                                ? ProfilePostColors.brandGreenSoft
-                                : ProfilePostColors.inputFill,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.local_offer_outlined,
-                                size: 11,
-                                color: post.offersCount > 0
-                                    ? ProfilePostColors.brandGreen
-                                    : ProfilePostColors.mutedGrey,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${post.offersCount} tawaran',
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: post.offersCount > 0
+                                  ? ProfilePostColors.brandGreenSoft
+                                  : ProfilePostColors.inputFill,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.local_offer_outlined,
+                                  size: 11,
                                   color: post.offersCount > 0
                                       ? ProfilePostColors.brandGreen
                                       : ProfilePostColors.mutedGrey,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    '${post.offersCount} tawaran',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: post.offersCount > 0
+                                          ? ProfilePostColors.brandGreen
+                                          : ProfilePostColors.mutedGrey,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 4),
                         const Icon(
                           Icons.chevron_right_rounded,
                           size: 16,

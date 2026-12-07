@@ -321,6 +321,7 @@ class _PostFormPageState extends State<PostFormPage> {
                               DropdownButtonFormField<PostCategory>(
                                 key: const ValueKey('post_form_category'),
                                 initialValue: _selectedCategory,
+                                isExpanded: true,
                                 decoration: ProfilePostStyles.filledInput(
                                   hintText: 'Pilih kategori',
                                 ),
@@ -349,6 +350,7 @@ class _PostFormPageState extends State<PostFormPage> {
                               DropdownButtonFormField<PostCondition>(
                                 key: const ValueKey('post_form_condition'),
                                 initialValue: _selectedCondition,
+                                isExpanded: true,
                                 decoration: ProfilePostStyles.filledInput(),
                                 items: PostCondition.values
                                     .map(
@@ -382,9 +384,11 @@ class _PostFormPageState extends State<PostFormPage> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const _FieldLabel(
-                                    'Lokasi barang',
-                                    bottomPadding: 0,
+                                  const Expanded(
+                                    child: _FieldLabel(
+                                      'Lokasi barang',
+                                      bottomPadding: 0,
+                                    ),
                                   ),
                                   TextButton(
                                     style: TextButton.styleFrom(

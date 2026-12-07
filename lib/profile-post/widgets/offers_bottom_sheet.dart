@@ -337,11 +337,15 @@ class _OfferMeta extends StatelessWidget {
       children: [
         Icon(icon, size: 13, color: ProfilePostColors.mutedGrey),
         const SizedBox(width: 4),
-        Text(
-          text,
-          style: const TextStyle(
-            fontSize: 11.5,
-            color: ProfilePostColors.textBody,
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: ProfilePostColors.textBody,
+            ),
           ),
         ),
       ],

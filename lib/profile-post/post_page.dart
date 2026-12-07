@@ -36,8 +36,8 @@ class PostPage extends StatefulWidget {
 }
 
 class _PostPageState extends State<PostPage> {
-  late final ProfilePostRepository _repository;
-  late final bool _ownsRepository;
+  late ProfilePostRepository _repository;
+  late bool _ownsRepository;
 
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
@@ -74,12 +74,32 @@ class _PostPageState extends State<PostPage> {
   }
 
   @override
+  void didUpdateWidget(covariant PostPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.repository != oldWidget.repository) {
+      final previous = _repository;
+      if (_ownsRepository && previous is HttpProfilePostRepository) {
+        previous.dispose();
+      }
+      _ownsRepository = widget.repository == null;
+      _repository = widget.repository ?? HttpProfilePostRepository();
+      _posts.clear();
+      _filter = const PostFilterQuery();
+      _hasNextPage = false;
+      _errorMessage = null;
+      _isAuthError = false;
+      _loadInitial();
+    }
+  }
+
+  @override
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
     _scrollController.dispose();
-    if (_ownsRepository && _repository is HttpProfilePostRepository) {
-      _repository.dispose();
+    final repository = _repository;
+    if (_ownsRepository && repository is HttpProfilePostRepository) {
+      repository.dispose();
     }
     super.dispose();
   }
@@ -427,15 +447,19 @@ class _PostPageState extends State<PostPage> {
       ];
     }
 
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.5);
+    final cardExtent = 120.0 + (164.0 * textScale);
+
     return [
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 274,
+            mainAxisExtent: cardExtent,
           ),
           delegate: SliverChildBuilderDelegate(
             (context, index) {

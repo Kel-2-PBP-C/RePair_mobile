@@ -469,24 +469,39 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: ProfilePostColors.brandGreen,
                     side: const BorderSide(color: ProfilePostColors.brandGreen),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 12,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
                   onPressed: _isBusy ? null : _openOffers,
                   icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                  label: const Text('Ubah Penawar'),
+                  label: const Text(
+                    'Ubah Penawar',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton.icon(
                   key: const ValueKey('detail_cancel_negotiation_btn'),
-                  style: ProfilePostStyles.dangerButton(),
+                  style: ProfilePostStyles.dangerButton().copyWith(
+                    padding: const WidgetStatePropertyAll(
+                      EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                    ),
+                  ),
                   onPressed: _isBusy ? null : _cancelNegotiation,
                   icon: const Icon(Icons.close_rounded, size: 18),
-                  label: const Text('Batalkan'),
+                  label: const Text(
+                    'Batalkan',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],

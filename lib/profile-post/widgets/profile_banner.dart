@@ -35,9 +35,10 @@ class ProfileBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               CircleAvatar(
-                radius: 30,
+                radius: 28,
                 backgroundColor: ProfilePostColors.white,
                 child: Text(
                   user.initials,
@@ -64,7 +65,10 @@ class ProfileBanner extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           '$postsCount posts',
@@ -74,26 +78,32 @@ class ProfileBanner extends StatelessWidget {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        if (stats.showDelta && stats.posts.diff != 0) ...[
-                          const SizedBox(width: 6),
+                        if (stats.showDelta && stats.posts.diff != 0)
                           _DeltaPill(metric: stats.posts, isFloat: false),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 5),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        for (int i = 0; i < 5; i++)
-                          Icon(
-                            i < filledStars
-                                ? Icons.star_rounded
-                                : Icons.star_outline_rounded,
-                            size: 16,
-                            color: i < filledStars
-                                ? ProfilePostColors.starAmber
-                                : ProfilePostColors.white.withValues(alpha: 0.45),
-                          ),
-                        const SizedBox(width: 6),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (int i = 0; i < 5; i++)
+                              Icon(
+                                i < filledStars
+                                    ? Icons.star_rounded
+                                    : Icons.star_outline_rounded,
+                                size: 16,
+                                color: i < filledStars
+                                    ? ProfilePostColors.starAmber
+                                    : ProfilePostColors.white
+                                        .withValues(alpha: 0.45),
+                              ),
+                          ],
+                        ),
                         Text(
                           '(${ratingValue.toStringAsFixed(1)})',
                           style: const TextStyle(
@@ -102,14 +112,45 @@ class ProfileBanner extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        if (stats.showDelta && stats.rating.diff != 0) ...[
-                          const SizedBox(width: 6),
+                        if (stats.showDelta && stats.rating.diff != 0)
                           _DeltaPill(metric: stats.rating, isFloat: true),
-                        ],
                       ],
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: user.defaultLocationLabel.isNotEmpty
+                    ? Row(
+                        children: [
+                          Icon(
+                            Icons.location_on_outlined,
+                            size: 13,
+                            color:
+                                ProfilePostColors.white.withValues(alpha: 0.9),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              user.defaultLocationLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: ProfilePostColors.white
+                                    .withValues(alpha: 0.9),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : const SizedBox.shrink(),
               ),
               const SizedBox(width: 8),
               _PeriodSelector(
@@ -118,31 +159,6 @@ class ProfileBanner extends StatelessWidget {
               ),
             ],
           ),
-          if (user.defaultLocationLabel.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(
-                  Icons.location_on_outlined,
-                  size: 13,
-                  color: ProfilePostColors.white.withValues(alpha: 0.9),
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    user.defaultLocationLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: ProfilePostColors.white.withValues(alpha: 0.9),
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
