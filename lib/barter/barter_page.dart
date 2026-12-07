@@ -14,6 +14,162 @@ class _BarterPageState extends State<BarterPage> {
   String searchQuery = '';
   String selectedFilter = 'Semua';
 
+  Future<void> showAddDialog() async {
+  final formKey = GlobalKey<FormState>();
+
+  String name = '';
+  String description = '';
+  String condition = '';
+  String year = '';
+  String thumbnail = '';
+  String replacement = '';
+  String location = '';
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text(
+          'Post Barang',
+          style: TextStyle(
+            color: primaryColor,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Barang',
+                    ),
+                    onChanged: (value) => name = value,
+                    validator: (value) =>
+                        value == null || value.trim().isEmpty
+                            ? 'Nama barang wajib diisi'
+                            : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    decoration: const InputDecoration(
+                      labelText: 'URL Foto Barang',
+                      prefixIcon: Icon(Icons.image_outlined),
+                    ),
+                    onChanged: (value) => thumbnail = value,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    decoration: const InputDecoration(
+                      labelText: 'Deskripsi Barang',
+                    ),
+                    maxLines: 3,
+                    onChanged: (value) => description = value,
+                    validator: (value) =>
+                        (value ?? '').trim().length < 15
+                            ? 'Minimal 15 karakter'
+                            : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    decoration: const InputDecoration(
+                      labelText: 'Tahun Barang',
+                    ),
+                    keyboardType: TextInputType.number,
+                    onChanged: (value) => year = value,
+                    validator: (value) {
+                      final number = int.tryParse(value ?? '');
+                      if (number == null || number <= 0) {
+                        return 'Masukkan tahun yang valid';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    decoration: const InputDecoration(
+                      labelText: 'Kondisi Barang (%)',
+                    ),
+                    keyboardType: TextInputType.number,
+                    onChanged: (value) => condition = value,
+                    validator: (value) {
+                      final number = int.tryParse(value ?? '');
+                      if (number == null ||
+                          number < 0 ||
+                          number > 100) {
+                        return 'Masukkan angka 0–100';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    decoration: const InputDecoration(
+                      labelText: 'Lokasi Barang',
+                      prefixIcon: Icon(Icons.location_on_outlined),
+                    ),
+                    onChanged: (value) => location = value,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    decoration: const InputDecoration(
+                      labelText: 'Barang yang Diinginkan',
+                    ),
+                    onChanged: (value) => replacement = value,
+                    validator: (value) =>
+                        value == null || value.trim().isEmpty
+                            ? 'Wajib diisi'
+                            : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              if (!formKey.currentState!.validate()) {
+                return;
+              }
+
+              setState(() {
+                items.add({
+                  'name': name.trim(),
+                  'description': description.trim(),
+                  'condition': int.parse(condition),
+                  'year': int.parse(year),
+                  'thumbnail': thumbnail.trim(),
+                  'replacement': replacement.trim(),
+                  'location': location.trim(),
+                });
+
+                selectedFilter = 'Semua';
+              });
+
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('Post Barang'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
   final List<Map<String, dynamic>> items = [
     {'name': 'Sepatu', 'condition': 90},
     {'name': 'Tas', 'condition': 75},
@@ -208,11 +364,28 @@ class _BarterPageState extends State<BarterPage> {
                                 top: Radius.circular(12),
                               ),
                             ),
-                            child: const Icon(
-                              Icons.image_outlined,
-                              size: 60,
-                              color: Colors.grey,
-                            ),
+                            child: (item['thumbnail'] ?? '').toString().isNotEmpty
+                              ? ClipRRect(
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(12),
+                                  ),
+                                  child: Image.network(
+                                    item['thumbnail'].toString(),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return const Icon(
+                                        Icons.broken_image_outlined,
+                                        size: 60,
+                                        color: Colors.grey,
+                                      );
+                                    },
+                                  ),
+                                  )
+                                  : const Icon(
+                                  Icons.image_outlined,
+                                  size: 60,
+                                  color: Colors.grey,
+                                ),
                           ),
                         ),
                         Padding(
@@ -260,12 +433,12 @@ class _BarterPageState extends State<BarterPage> {
       ),
 
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        onPressed: () {},
-        icon: const Icon(Icons.add),
-        label: const Text('Post Barang'),
-      ),
+      backgroundColor: primaryColor,
+      foregroundColor: Colors.white,
+      onPressed: showAddDialog,
+      icon: const Icon(Icons.add),
+      label: const Text('Post Barang'),
+    ),
     );
   }
 }
