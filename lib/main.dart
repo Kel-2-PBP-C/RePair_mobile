@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:repair_mobile/accounts/accounts_module.dart';
+import 'package:repair_mobile/accounts/auth_gate.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/shared/navi.dart';
 
@@ -33,17 +33,19 @@ class _MyAppState extends State<MyApp> {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
       ),
-      routes: {
-        AccountsModule.routeName: (_) =>
-            AccountsModule(service: _accountService),
-      },
-      home: const _HomePage(),
+      home: AuthGate(
+        service: _accountService,
+        mainBuilder: (context, openAccount) =>
+            _HomePage(onOpenAccount: openAccount),
+      ),
     );
   }
 }
 
 class _HomePage extends StatelessWidget {
-  const _HomePage();
+  const _HomePage({required this.onOpenAccount});
+
+  final VoidCallback onOpenAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +54,7 @@ class _HomePage extends StatelessWidget {
       body: const Nav(),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('account_entry'),
-        onPressed: () => Navigator.pushNamed(context, AccountsModule.routeName),
+        onPressed: onOpenAccount,
         icon: const Icon(Icons.person_outline),
         label: const Text('Akun'),
       ),

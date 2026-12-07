@@ -6,12 +6,12 @@ class LoginPage extends StatefulWidget {
     super.key,
     required this.onSubmit,
     required this.onRegister,
-    required this.onBack,
+    this.onBack,
   });
 
   final Future<String?> Function(String username, String password) onSubmit;
   final VoidCallback onRegister;
-  final VoidCallback onBack;
+  final VoidCallback? onBack;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
