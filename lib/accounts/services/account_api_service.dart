@@ -1,0 +1,288 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+
+import '../models/account_profile.dart';
+import 'session_client.dart';
+
+class AccountApiException implements Exception {
+  const AccountApiException(this.message, {this.sessionExpired = false});
+
+  final String message;
+
+  /// True when Django no longer recognises the session and the user must log in.
+  final bool sessionExpired;
+
+  @override
+  String toString() => message;
+}
+
+/// Operations the accounts screens need; tests replace it with a fake.
+abstract interface class AccountService {
+  Future<AccountProfile?> getProfile();
+
+  Future<void> register({
+    required String username,
+    required String email,
+    required String password,
+  });
+
+  Future<AccountProfile> login({
+    required String username,
+    required String password,
+  });
+
+  Future<AccountProfile> updateProfile({
+    required String fullName,
+    required String domicile,
+    required String socialContact,
+  });
+
+  Future<void> logout();
+
+  void close();
+}
+
+/// Django REST Framework client for `/api/accounts/`.
+///
+/// Django keeps the login in its session cookie. On Android/iOS/desktop this
+/// class stores the cookies itself; on Flutter Web the browser does it. Every
+/// POST/PUT sends the CSRF token Django returned in JSON as `X-CSRFToken`.
+class AccountApiService implements AccountService {
+  AccountApiService({String? baseUrl, http.Client? client})
+    : baseUrl = _trimSlash(baseUrl ?? defaultBaseUrl),
+      _client = client ?? createSessionClient(),
+      _ownsClient = client == null;
+
+  static const String productionBaseUrl =
+      'https://noe-andrew-repair.pws.cs.ui.ac.id';
+  static const Duration _timeout = Duration(seconds: 15);
+
+  /// `--dart-define=API_BASE_URL=...` wins; otherwise debug builds talk to
+  /// `runserver` on the laptop (10.0.2.2 from the Android emulator).
+  static String get defaultBaseUrl {
+    const fromEnvironment = String.fromEnvironment('API_BASE_URL');
+    if (fromEnvironment.isNotEmpty) return fromEnvironment;
+    if (kReleaseMode) return productionBaseUrl;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2:8000';
+    }
+    return 'http://localhost:8000';
+  }
+
+  final String baseUrl;
+  final http.Client _client;
+  final bool _ownsClient;
+  final Map<String, String> _cookies = {};
+  String? _csrfToken;
+
+  /// Session cookies for other modules' HTTP clients (empty on Flutter Web,
+  /// where the browser attaches them automatically).
+  Map<String, String> get sessionCookies => Map.unmodifiable(_cookies);
+
+  @override
+  Future<AccountProfile?> getProfile() async {
+    final response = await _send('GET', 'profile/');
+    if (response.statusCode == 401) return null;
+    return _profileFrom(_expectSuccess(response, 'Profil belum dapat dimuat.'));
+  }
+
+  @override
+  Future<void> register({
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    final response = await _send('POST', 'register/', {
+      'username': username,
+      'email': email,
+      'password': password,
+    });
+    _expectSuccess(response, 'Akun belum dapat dibuat.');
+  }
+
+  @override
+  Future<AccountProfile> login({
+    required String username,
+    required String password,
+  }) async {
+    final response = await _send('POST', 'login/', {
+      'username': username,
+      'password': password,
+    });
+    final body = _expectSuccess(response, 'Login gagal.');
+    // Django mengganti token CSRF setiap kali login berhasil.
+    _csrfToken = body['csrfToken'] as String?;
+    return _profileFrom(body['profile']);
+  }
+
+  @override
+  Future<AccountProfile> updateProfile({
+    required String fullName,
+    required String domicile,
+    required String socialContact,
+  }) async {
+    final response = await _send('PUT', 'profile/', {
+      'full_name': fullName,
+      'domicile': domicile,
+      'social_contact': socialContact,
+    });
+    return _profileFrom(_expectSuccess(response, 'Profil belum dapat disimpan.'));
+  }
+
+  @override
+  Future<void> logout() async {
+    final response = await _send('POST', 'logout/');
+    _expectSuccess(response, 'Gagal mengakhiri sesi.');
+    _cookies.clear();
+    _csrfToken = null;
+  }
+
+  @override
+  void close() {
+    if (_ownsClient) _client.close();
+  }
+
+  Future<http.Response> _send(
+    String method,
+    String path, [
+    Map<String, Object?>? body,
+  ]) async {
+    final unsafe = method != 'GET';
+    if (unsafe) await _ensureCsrfToken();
+    var response = await _request(method, path, body);
+    if (unsafe && response.statusCode == 403 && _isCsrfFailure(response)) {
+      // Token lama bisa hilang saat server dimulai ulang; ambil yang baru sekali.
+      _csrfToken = null;
+      await _ensureCsrfToken();
+      response = await _request(method, path, body);
+    }
+    return response;
+  }
+
+  Future<void> _ensureCsrfToken() async {
+    if (_csrfToken != null) return;
+    final response = await _request('GET', 'csrf/');
+    _csrfToken = _expectSuccess(response, 'Token keamanan belum tersedia.')['csrfToken']
+        as String?;
+  }
+
+  Future<http.Response> _request(
+    String method,
+    String path, [
+    Map<String, Object?>? body,
+  ]) async {
+    final request = http.Request(method, Uri.parse('$baseUrl/api/accounts/$path'))
+      ..headers['Accept'] = 'application/json';
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+    if (method != 'GET' && _csrfToken != null) {
+      request.headers['X-CSRFToken'] = _csrfToken!;
+    }
+    if (!kIsWeb) {
+      // Browser menolak header ini; di web cookie dan Origin diisi otomatis.
+      request.headers['Referer'] = '$baseUrl/';
+      if (_cookies.isNotEmpty) {
+        request.headers['Cookie'] = _cookies.entries
+            .map((cookie) => '${cookie.key}=${cookie.value}')
+            .join('; ');
+      }
+    }
+
+    try {
+      final response = await http.Response.fromStream(
+        await _client.send(request).timeout(_timeout),
+      ).timeout(_timeout);
+      _storeCookies(response);
+      return response;
+    } on TimeoutException {
+      throw const AccountApiException(
+        'Server tidak merespons. Silakan coba lagi.',
+      );
+    } on http.ClientException {
+      throw const AccountApiException(
+        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+      );
+    }
+  }
+
+  void _storeCookies(http.Response response) {
+    for (final header in response.headersSplitValues['set-cookie'] ?? const []) {
+      final pair = header.split(';').first;
+      final separator = pair.indexOf('=');
+      if (separator <= 0) continue;
+      final name = pair.substring(0, separator).trim();
+      final value = pair.substring(separator + 1).trim();
+      if (value.isEmpty || value == '""') {
+        _cookies.remove(name);
+      } else {
+        _cookies[name] = value;
+      }
+    }
+  }
+
+  Map<String, dynamic> _expectSuccess(http.Response response, String fallback) {
+    final body = _decode(response);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return body ?? const {};
+    }
+    if (response.statusCode == 401) {
+      _cookies.remove('sessionid');
+      throw const AccountApiException(
+        'Sesi berakhir. Silakan login kembali.',
+        sessionExpired: true,
+      );
+    }
+    final message = body == null ? '' : _errorMessage(body);
+    throw AccountApiException(
+      message.isNotEmpty ? message : '$fallback (kode ${response.statusCode})',
+    );
+  }
+
+  static Map<String, dynamic>? _decode(http.Response response) {
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// Flattens DRF errors (`detail`, `non_field_errors`, or per-field lists).
+  static String _errorMessage(Map<String, dynamic> body) {
+    final messages = <String>[];
+    void collect(Object? value) {
+      if (value is List) {
+        value.forEach(collect);
+      } else if (value is Map) {
+        value.values.forEach(collect);
+      } else if (value != null) {
+        messages.add(value.toString());
+      }
+    }
+
+    collect(body);
+    return messages.join('\n');
+  }
+
+  static bool _isCsrfFailure(http.Response response) {
+    final detail = _decode(response)?['detail'];
+    return detail is String && detail.startsWith('CSRF Failed');
+  }
+
+  static AccountProfile _profileFrom(Object? json) {
+    try {
+      if (json is Map<String, dynamic>) return AccountProfile.fromJson(json);
+    } on FormatException {
+      // Ditangani di bawah dengan pesan yang sama.
+    }
+    throw const AccountApiException('Format profil dari server tidak sesuai.');
+  }
+
+  static String _trimSlash(String url) =>
+      url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+}

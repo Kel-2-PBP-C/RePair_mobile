@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/models/account_profile.dart';
 import 'package:repair_mobile/accounts/widgets/account_page_layout.dart';
 
@@ -13,7 +13,11 @@ class ProfileFormPage extends StatefulWidget {
 
   final AccountProfile profile;
   final bool isCompleting;
-  final String? Function(String fullName, String domicile, String socialContact)
+  final Future<String?> Function(
+    String fullName,
+    String domicile,
+    String socialContact,
+  )
   onSubmit;
   final VoidCallback onBack;
 
@@ -38,14 +42,15 @@ class _ProfileFormPageState extends State<ProfileFormPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    final error = widget.onSubmit(
+    FocusScope.of(context).unfocus();
+    final error = await widget.onSubmit(
       _name.text.trim(),
       _domicile.text.trim(),
       _contact.text.trim(),
     );
-    if (error != null) setState(() => _error = error);
+    if (mounted && error != null) setState(() => _error = error);
   }
 
   String? _required(String? value) =>

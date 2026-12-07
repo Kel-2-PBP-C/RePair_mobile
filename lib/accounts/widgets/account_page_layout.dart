@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A responsive page frame owned by the accounts module.
 class AccountPageLayout extends StatelessWidget {
@@ -66,26 +66,6 @@ class AccountPageLayout extends StatelessWidget {
                           padding: const EdgeInsets.all(24),
                           child: child,
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            size: 18,
-                            color: colors.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Mode demo: data hanya tersimpan selama aplikasi dibuka.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: colors.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
                       ),
                     ],
                   ),

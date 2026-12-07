@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/widgets/account_page_layout.dart';
 
 class LoginPage extends StatefulWidget {
@@ -9,7 +9,7 @@ class LoginPage extends StatefulWidget {
     required this.onBack,
   });
 
-  final String? Function(String username, String password) onSubmit;
+  final Future<String?> Function(String username, String password) onSubmit;
   final VoidCallback onRegister;
   final VoidCallback onBack;
 
@@ -31,10 +31,10 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    final error = widget.onSubmit(_username.text.trim(), _password.text);
+    final error = await widget.onSubmit(_username.text.trim(), _password.text);
     if (mounted && error != null) {
       setState(() => _error = error);
     }
