@@ -2,7 +2,7 @@
 
 PIC: Noe Andrew JM. Silalahi
 
-Aplikasi dibuka di halaman Login (`auth_gate.dart`) dengan tampilan yang sama seperti halaman masuk web: latar, logo, tagline, font Plus Jakarta Sans, dan tombol hijau. Google tersedia sebagai pilihan di Login dan Register. Login dengan username/password langsung masuk ke halaman utama (revisi dosen). Akun baru, yaitu setelah register atau saat pertama kali masuk dengan Google, mengisi **Lengkapi Profil** dulu (`screens/complete_profile_page.dart`), sama seperti `complete_profile.html` di web: username, lokasi dari dropdown BogorTech, dan kategori barang pilihan, lalu **Simpan & Lanjutkan** atau **Lewati Dulu**. Tombol **Akun** di halaman utama membuka Profil & Settings (`accounts_module.dart`). Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
+Aplikasi dibuka di halaman Login (`auth_gate.dart`) dengan tampilan yang sama seperti halaman masuk web: latar, logo, tagline, font Plus Jakarta Sans, dan tombol hijau. Google tersedia sebagai pilihan di Login dan Register. Login dengan username/password langsung masuk ke halaman utama (revisi dosen). Akun baru, yaitu setelah register atau saat pertama kali masuk dengan Google, mengisi **Lengkapi Profil** dulu (`screens/complete_profile_page.dart`), sama seperti `complete_profile.html` di web: username, lokasi dari dropdown BogorTech, dan kategori barang pilihan, lalu **Simpan & Lanjutkan** atau **Lewati Dulu**. Halaman utama memakai navbar bawah bersama (`lib/shared/repair_navbar.dart` dan `lib/shared/main_shell.dart`) dengan tab Home, Cart, Posts, dan Settings, sama seperti navbar mobile web. Tab **Settings** membuka Profil & Settings (`accounts_module.dart`); tab lainnya masih berisi placeholder sampai modul lain memasang halamannya. Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
 
 ## Terminal 1 — Django
 
@@ -34,7 +34,7 @@ Untuk Android Emulator, nyalakan emulator, jalankan `flutter devices`, lalu `flu
 ## Mencoba alur akun
 
 1. Di halaman Login, tekan **Belum punya akun? Register**, lalu isi username, email, dan password. Aplikasi membuka **Lengkapi Profil**: ubah username bila perlu, pilih lokasi dari dropdown (atau ketik sendiri), pilih kategori, lalu tekan **Simpan & Lanjutkan**. Akun situs yang memakai username dan password juga bisa langsung login.
-2. Tekan **Akun**, lengkapi nama, domisili, dan kontak media sosial, lalu tekan **Simpan Profil**.
+2. Buka tab **Settings** di navbar bawah, lengkapi nama, domisili, dan kontak media sosial, lalu tekan **Simpan Profil**.
 3. Buka **Edit Profil**, ubah domisili, lalu simpan.
 4. Tekan **Logout**. Aplikasi kembali ke halaman Login. Masuk kembali dengan akun yang sama dan periksa domisili. Untuk membandingkan hasilnya, login ke situs Django dengan akun tersebut.
 
