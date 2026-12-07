@@ -127,17 +127,22 @@ class BrandHeader extends StatelessWidget {
 
 /// `.brand-card`: the light card that holds the forms.
 class BrandCard extends StatelessWidget {
-  const BrandCard({super.key, required this.child});
+  const BrandCard({super.key, required this.child, this.padding});
 
   final Widget child;
+
+  /// Defaults to `.brand-login-card`; the legal pages use their own.
+  final EdgeInsets? padding;
 
   @override
   Widget build(BuildContext context) {
     final compact = Brand.isCompact(context);
     return Container(
-      padding: compact
-          ? const EdgeInsets.symmetric(vertical: 28, horizontal: 20)
-          : const EdgeInsets.symmetric(vertical: 32, horizontal: 28),
+      padding:
+          padding ??
+          (compact
+              ? const EdgeInsets.symmetric(vertical: 28, horizontal: 20)
+              : const EdgeInsets.symmetric(vertical: 32, horizontal: 28)),
       decoration: BoxDecoration(
         color: Brand.card,
         borderRadius: BorderRadius.circular(10),
@@ -348,7 +353,10 @@ class BrandTextLink extends StatelessWidget {
 
 /// `.brand-consent`: the cream/white consent text under the Google button.
 class BrandConsent extends StatelessWidget {
-  const BrandConsent({super.key});
+  const BrandConsent({super.key, required this.onOpenTerms});
+
+  /// Opens the Syarat & Ketentuan page, like the web's link to /terms/.
+  final VoidCallback onOpenTerms;
 
   @override
   Widget build(BuildContext context) {
@@ -367,15 +375,26 @@ class BrandConsent extends StatelessWidget {
             height: 1.15,
           ),
         ),
-        Text(
-          'Syarat & Ketentuan dan Kebijakan Privasi.',
-          textAlign: TextAlign.center,
-          style: Brand.text(
-            compact ? 14.5 : 18,
-            FontWeight.w800,
-            color: Colors.white,
-            letterSpacing: spacing,
-            height: 1.15,
+        Semantics(
+          link: true,
+          child: InkWell(
+            key: const ValueKey('terms_link'),
+            onTap: onOpenTerms,
+            borderRadius: BorderRadius.circular(4),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Text(
+                'Syarat & Ketentuan dan Kebijakan Privasi.',
+                textAlign: TextAlign.center,
+                style: Brand.text(
+                  compact ? 14.5 : 18,
+                  FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: spacing,
+                  height: 1.15,
+                ),
+              ),
+            ),
           ),
         ),
       ],
