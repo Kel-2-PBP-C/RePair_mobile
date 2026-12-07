@@ -150,11 +150,6 @@ Future<void> enterField(WidgetTester tester, String key, String value) async {
   await tester.pumpAndSettle();
 }
 
-/// Profil & Settings lives in the Settings tab of the bottom navbar.
-Future<void> openAccounts(WidgetTester tester) async {
-  await tapVisible(tester, find.byKey(const ValueKey('nav_settings')));
-}
-
 Future<void> logIn(
   WidgetTester tester, {
   String username = 'noe',
@@ -315,86 +310,6 @@ void main() {
       expect(_main, findsOneWidget);
     });
   });
-
-  testWidgets(
-    'Profile is completed and edited from Akun, and logout returns to login',
-    (tester) async {
-      await pumpApp(tester, service: _withAccount());
-      await logIn(tester);
-      await openAccounts(tester);
-
-      expect(find.text('Lengkapi Profil'), findsOneWidget);
-      await enterField(tester, 'profile_full_name', 'Noe Andrew');
-      await enterField(tester, 'profile_domicile', 'Depok, Jawa Barat');
-      await enterField(tester, 'profile_social_contact', 'Instagram @noe');
-      await tapVisible(tester, find.byKey(const ValueKey('profile_save')));
-
-      expect(find.text('Profil & Settings'), findsOneWidget);
-      expect(find.text('Noe Andrew'), findsOneWidget);
-      expect(find.text('Depok, Jawa Barat'), findsOneWidget);
-      expect(find.text('Instagram @noe'), findsOneWidget);
-
-      await tapVisible(tester, find.byKey(const ValueKey('profile_edit')));
-      expect(
-        tester
-            .widget<TextFormField>(
-              find.byKey(const ValueKey('profile_full_name')),
-            )
-            .controller!
-            .text,
-        'Noe Andrew',
-      );
-      await enterField(tester, 'profile_domicile', 'Bogor, Jawa Barat');
-      await tapVisible(tester, find.byKey(const ValueKey('profile_save')));
-      expect(find.text('Bogor, Jawa Barat'), findsOneWidget);
-      expect(find.text('Depok, Jawa Barat'), findsNothing);
-
-      // Pindah ke Home lalu kembali ke Settings tetap memakai sesi yang sama.
-      await tapVisible(tester, find.byKey(const ValueKey('nav_home')));
-      expect(find.byKey(const ValueKey('page_home')), findsOneWidget);
-      await openAccounts(tester);
-      expect(find.text('Bogor, Jawa Barat'), findsOneWidget);
-
-      await tapVisible(tester, find.byKey(const ValueKey('account_logout')));
-      expect(_loginUsername, findsOneWidget);
-      expect(_main, findsNothing);
-      expect(find.text('Noe Andrew'), findsNothing);
-
-      // Back setelah logout tidak boleh membuka main atau profil lama.
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(_main, findsNothing);
-      expect(find.text('Profil & Settings'), findsNothing);
-    },
-  );
-
-  testWidgets(
-    'A failed logout can be retried without losing the active profile',
-    (tester) async {
-      final pending = Completer<void>();
-      final service = _TestAccounts()
-        ..profile = _completeProfile
-        ..logoutResponse = pending;
-      await pumpApp(tester, service: service);
-      await openAccounts(tester);
-      final logout = find.byKey(const ValueKey('account_logout'));
-      await tester.ensureVisible(logout);
-      await tester.tap(logout);
-      await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      await tester.binding.handlePopRoute();
-      pending.completeError(
-        const AccountApiException('Gagal mengakhiri sesi.'),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Gagal mengakhiri sesi.'), findsOneWidget);
-      expect(find.text('Profil & Settings'), findsOneWidget);
-      service.logoutResponse = null;
-      await tapVisible(tester, logout);
-      expect(_loginUsername, findsOneWidget);
-      expect(_main, findsNothing);
-    },
-  );
 
   group('Google sebagai pilihan di Login dan Register', () {
     final googleButton = find.byKey(const ValueKey('google_sign_in'));

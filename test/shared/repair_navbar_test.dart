@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/models/account_profile.dart';
+import 'package:repair_mobile/accounts/models/account_settings.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
+import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/main.dart';
 
 /// A user who is already signed in with a complete profile.
-class _SignedIn implements AccountService {
+class _SignedIn implements AccountService, SettingsService {
   AccountProfile? profile = const AccountProfile(
     username: 'noe',
     email: 'noe@example.com',
@@ -20,6 +22,45 @@ class _SignedIn implements AccountService {
 
   @override
   Future<void> logout() async => profile = null;
+
+  @override
+  Future<AccountSettings> getSettings() async => const AccountSettings(
+    username: 'noe',
+    email: 'noe@example.com',
+    fullName: 'Noe Andrew',
+    initials: 'NA',
+    domicile: 'Kota Depok, Jawa Barat',
+  );
+
+  @override
+  Future<({String message, AccountSettings settings})> saveProfile({
+    required String username,
+    required String fullName,
+    required String email,
+    required String domicile,
+    required String domicileCode,
+    required List<String> categories,
+    required String birthDate,
+    required String socialContact,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<({String message, AccountSettings settings})> savePreferences({
+    required bool emailNotifications,
+    required bool profileVisibility,
+    required String language,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<({String message, AccountSettings settings})> changePassword({
+    required String oldPassword,
+    required String newPassword,
+    required String confirmation,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<String?> deleteAccount({String? password}) =>
+      throw UnimplementedError();
 
   @override
   Future<AccountProfile> register({
@@ -137,13 +178,13 @@ void main() {
     expect(_page('home'), findsOneWidget);
   });
 
-  testWidgets('Settings shows Profil & Settings above the navbar', (
+  testWidgets('Settings shows Profil & Pengaturan above the navbar', (
     tester,
   ) async {
     await _pumpApp(tester, _SignedIn());
     await _open(tester, 'settings');
 
-    expect(find.text('Profil & Settings'), findsOneWidget);
+    expect(find.text('Profil & Pengaturan'), findsOneWidget);
     expect(find.text('Noe Andrew'), findsOneWidget);
     expect(find.text(_placeholder), findsNothing);
     expect(_navbar, findsOneWidget);

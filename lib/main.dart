@@ -5,7 +5,7 @@ import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/google_sign_in_client.dart';
 import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
-import 'package:repair_mobile/shared/navi.dart';
+import 'package:repair_mobile/shared/main_shell.dart';
 
 void main() {
   // Di web, SDK Google dimuat lebih awal agar popup terbuka saat tombol ditekan.
@@ -68,28 +68,7 @@ class _MyAppState extends State<MyApp> {
         service: _accountService,
         legalService: _legalService,
         regionService: _regionService,
-        mainBuilder: (context, openAccount) =>
-            _HomePage(onOpenAccount: openAccount),
-      ),
-    );
-  }
-}
-
-class _HomePage extends StatelessWidget {
-  const _HomePage({required this.onOpenAccount});
-
-  final VoidCallback onOpenAccount;
-
-  @override
-  Widget build(BuildContext context) {
-    // Account access lives in the app shell; shared navigation stays intact.
-    return Scaffold(
-      body: const Nav(),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const ValueKey('account_entry'),
-        onPressed: onOpenAccount,
-        icon: const Icon(Icons.person_outline),
-        label: const Text('Akun'),
+        mainBuilder: (context, settings) => MainShell(settings: settings),
       ),
     );
   }
