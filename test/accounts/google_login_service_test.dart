@@ -15,20 +15,22 @@ const _profile = {
   'is_complete': false,
 };
 
-/// Stands in for the Google account picker on the device.
+/// Stands in for the Google account picker (Android) or popup (web).
 class _FakeGoogle implements GoogleSignInClient {
-  _FakeGoogle(this.token);
+  _FakeGoogle(this.credential);
 
   /// Null means the user closed the account picker.
-  final String? token;
+  final GoogleCredential? credential;
   int signOuts = 0;
 
   @override
-  Future<String?> idToken() async => token;
+  Future<GoogleCredential?> signIn() async => credential;
 
   @override
   Future<void> signOut() async => signOuts++;
 }
+
+const _idToken = GoogleCredential.idToken('google-id-token');
 
 http.Response _json(Object body, {int status = 200}) => http.Response(
   jsonEncode(body),
@@ -65,7 +67,7 @@ void main() {
 
   test('Google sends the ID token to Django and keeps the new session',
       () async {
-    final service = serviceWith(_FakeGoogle('google-id-token'), django);
+    final service = serviceWith(_FakeGoogle(_idToken), django);
 
     final profile = await service.loginWithGoogle();
 
@@ -80,6 +82,20 @@ void main() {
     expect(requests.last.headers['X-CSRFToken'], 'token-2');
   });
 
+  test('the web popup code is sent to Django as a code', () async {
+    // Di Chrome tombol hijau RePair membuka popup Google yang memberi kode.
+    final service = serviceWith(
+      _FakeGoogle(const GoogleCredential.authorizationCode('popup-code')),
+      django,
+    );
+
+    final profile = await service.loginWithGoogle();
+
+    expect(profile?.username, 'noe.andrew');
+    expect(requests.last.url.path, '/api/accounts/google/');
+    expect(jsonDecode(requests.last.body), {'code': 'popup-code'});
+  });
+
   test('closing the Google account picker sends nothing to Django', () async {
     final service = serviceWith(_FakeGoogle(null), django);
 
@@ -91,7 +107,7 @@ void main() {
     const message =
         'Email ini sudah terdaftar di RePair. Masuk dengan username dan password.';
     final service = serviceWith(
-      _FakeGoogle('google-id-token'),
+      _FakeGoogle(_idToken),
       (request) => request.url.path.endsWith('/csrf/')
           ? _json({'csrfToken': 'token-1'})
           : _json({'detail': message}, status: 409),
@@ -107,7 +123,7 @@ void main() {
 
   test('logout also signs out of Google so the picker appears next time',
       () async {
-    final google = _FakeGoogle('google-id-token');
+    final google = _FakeGoogle(_idToken);
     final service = serviceWith(google, django);
 
     await service.loginWithGoogle();

@@ -8,6 +8,7 @@ class RegisterPage extends StatefulWidget {
     required this.onSubmit,
     required this.onGoogle,
     required this.onLogin,
+    required this.onOpenTerms,
   });
 
   final Future<String?> Function(String username, String email, String password)
@@ -16,6 +17,9 @@ class RegisterPage extends StatefulWidget {
   /// Returns an error message, or null when signed in or the picker closed.
   final Future<String?> Function() onGoogle;
   final VoidCallback onLogin;
+
+  /// Opens Syarat & Ketentuan dan Kebijakan Privasi.
+  final VoidCallback onOpenTerms;
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -200,7 +204,7 @@ class _RegisterPageState extends State<RegisterPage> {
           const SizedBox(height: 20),
           GoogleSignInButton(onPressed: _google),
           const SizedBox(height: 14),
-          const BrandConsent(),
+          BrandConsent(onOpenTerms: widget.onOpenTerms),
           const SizedBox(height: 32),
         ],
       ),
