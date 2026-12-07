@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/profile_post_models.dart';
+//import '../services/http_profile_post_repository.dart';
 import '../services/profile_post_repository.dart';
 import '../theme/profile_post_theme.dart';
 import '../widgets/confirm_action_dialog.dart';
@@ -85,10 +86,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     try {
       await widget.repository.deletePost(_post.id);
       if (!mounted) return;
-      showRepairToast(
-        context,
-        message: '"${_post.title}" berhasil dihapus!',
-      );
+      showRepairToast(context, message: '"${_post.title}" berhasil dihapus!');
       Navigator.of(context).pop(true);
     } on ProfilePostException catch (error) {
       if (!mounted) return;
@@ -123,8 +121,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final confirmed = await showConfirmActionDialog(
       context,
       title: 'Batalkan negosiasi?',
-      message:
-          'Status barang akan kembali menjadi Tersedia dan penawar terpilih tidak lagi dikunci.',
+      message: 'Status barang akan kembali menjadi Tersedia dan penawar terpilih tidak lagi dikunci.',
       cancelLabel: 'Kembali',
       confirmLabel: 'Batalkan',
       isDestructive: true,
@@ -151,8 +148,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
     final confirmed = await showConfirmActionDialog(
       context,
       title: 'Selesaikan barter?',
-      message:
-          'Status barang akan menjadi Sudah Dibarter dan tidak dapat dikembalikan ke status sebelumnya.',
+      message: 'Status barang akan menjadi Sudah Dibarter dan tidak dapat dikembalikan ke status sebelumnya.',
       cancelLabel: 'Batal',
       confirmLabel: 'Selesaikan',
       isDestructive: false,
