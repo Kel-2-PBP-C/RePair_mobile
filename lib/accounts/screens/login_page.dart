@@ -1,17 +1,21 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:repair_mobile/accounts/widgets/account_page_layout.dart';
+import 'package:repair_mobile/accounts/widgets/brand.dart';
+import 'package:repair_mobile/accounts/widgets/google_sign_in_button.dart';
 
+/// The app's first screen: the web's landing look with the login form.
 class LoginPage extends StatefulWidget {
   const LoginPage({
     super.key,
     required this.onSubmit,
+    required this.onGoogle,
     required this.onRegister,
-    this.onBack,
   });
 
   final Future<String?> Function(String username, String password) onSubmit;
+
+  /// Returns an error message, or null when signed in or the picker closed.
+  final Future<String?> Function() onGoogle;
   final VoidCallback onRegister;
-  final VoidCallback? onBack;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -40,91 +44,116 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> _google() async {
+    FocusScope.of(context).unfocus();
+    final error = await widget.onGoogle();
+    if (mounted) setState(() => _error = error);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AccountPageLayout(
-      title: 'Login',
-      subtitle: 'Masuk dan lanjutkan perjalanan bartermu.',
-      onBack: widget.onBack,
-      child: Form(
-        key: _formKey,
-        onChanged: () {
-          if (_error != null) setState(() => _error = null);
-        },
-        child: AutofillGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                key: const ValueKey('login_username'),
-                controller: _username,
-                decoration: const InputDecoration(
-                  labelText: 'Username',
-                  prefixIcon: Icon(Icons.person_outline),
-                ),
-                autofillHints: const [AutofillHints.username],
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Masukkan username.'
-                    : null,
-              ),
-              const SizedBox(height: 20),
-              TextFormField(
-                key: const ValueKey('login_password'),
-                controller: _password,
-                obscureText: _obscurePassword,
-                enableSuggestions: false,
-                autocorrect: false,
-                autofillHints: const [AutofillHints.password],
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    tooltip: _obscurePassword
-                        ? 'Tampilkan password'
-                        : 'Sembunyikan password',
-                    onPressed: () =>
-                        setState(() => _obscurePassword = !_obscurePassword),
-                    icon: Icon(
-                      _obscurePassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
+    final compact = Brand.isCompact(context);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+
+    return BrandBackdrop(
+      child: Column(
+        children: [
+          SizedBox(height: screenHeight * (compact ? .07 : .1)),
+          const BrandHeader(),
+          SizedBox(height: compact ? 28 : 36),
+          BrandCard(
+            child: Form(
+              key: _formKey,
+              onChanged: () {
+                if (_error != null) setState(() => _error = null);
+              },
+              child: AutofillGroup(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BrandTextField(
+                      fieldKey: const ValueKey('login_username'),
+                      label: 'Username atau email',
+                      controller: _username,
+                      autofillHints: const [AutofillHints.username],
+                      textInputAction: TextInputAction.next,
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Masukkan username.'
+                          : null,
                     ),
-                  ),
-                ),
-                validator: (value) => value == null || value.isEmpty
-                    ? 'Masukkan password.'
-                    : null,
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                    SizedBox(height: compact ? 16 : 18),
+                    BrandTextField(
+                      fieldKey: const ValueKey('login_password'),
+                      label: 'Password',
+                      controller: _password,
+                      obscureText: _obscurePassword,
+                      autofillHints: const [AutofillHints.password],
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _submit(),
+                      suffixIcon: _VisibilityToggle(
+                        obscured: _obscurePassword,
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                      ),
+                      validator: (value) => value == null || value.isEmpty
+                          ? 'Masukkan password.'
+                          : null,
                     ),
-                  ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 14),
+                      BrandFormError(_error!),
+                    ],
+                    SizedBox(height: compact ? 21 : 23),
+                    Center(
+                      child: FractionallySizedBox(
+                        widthFactor: .74,
+                        child: BrandButton(
+                          key: const ValueKey('login_submit'),
+                          onPressed: _submit,
+                          fontSize: compact ? 14 : 15,
+                          child: const Text('Login'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Center(
+                      child: BrandTextLink(
+                        label: 'Belum punya akun? Register',
+                        onTap: widget.onRegister,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: 24),
-              FilledButton(
-                key: const ValueKey('login_submit'),
-                onPressed: _submit,
-                child: const Text('Login'),
               ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: widget.onRegister,
-                child: const Text('Belum punya akun? Register'),
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(height: 20),
+          GoogleSignInButton(onPressed: _google),
+          const SizedBox(height: 14),
+          const BrandConsent(),
+          const SizedBox(height: 32),
+        ],
+      ),
+    );
+  }
+}
+
+class _VisibilityToggle extends StatelessWidget {
+  const _VisibilityToggle({required this.obscured, required this.onPressed});
+
+  final bool obscured;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: obscured ? 'Tampilkan password' : 'Sembunyikan password',
+      onPressed: onPressed,
+      color: Brand.placeholder,
+      icon: Icon(
+        obscured ? Icons.visibility_outlined : Icons.visibility_off_outlined,
       ),
     );
   }
