@@ -170,6 +170,163 @@ class _BarterPageState extends State<BarterPage> {
   );
 }
 
+  Future<void> showEditDialog(Map<String, dynamic> item) async {
+  final formKey = GlobalKey<FormState>();
+
+  String name = item['name'].toString();
+  String condition = item['condition'].toString();
+  String description = (item['description'] ?? '').toString();
+  String year = (item['year'] ?? '').toString();
+  String thumbnail = (item['thumbnail'] ?? '').toString();
+  String replacement = (item['replacement'] ?? '').toString();
+  String location = (item['location'] ?? '').toString();
+
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text(
+          'Edit Barang',
+          style: TextStyle(
+            color: primaryColor,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: SizedBox(
+          width: 400,
+          child: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    initialValue: name,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Barang',
+                    ),
+                    onChanged: (value) => name = value,
+                    validator: (value) =>
+                        (value ?? '').trim().isEmpty
+                            ? 'Nama barang wajib diisi'
+                            : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: thumbnail,
+                    decoration: const InputDecoration(
+                      labelText: 'URL Foto Barang',
+                    ),
+                    onChanged: (value) => thumbnail = value,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: description,
+                    decoration: const InputDecoration(
+                      labelText: 'Deskripsi Barang',
+                    ),
+                    maxLines: 3,
+                    onChanged: (value) => description = value,
+                    validator: (value) =>
+                        (value ?? '').trim().length < 15
+                            ? 'Minimal 15 karakter'
+                            : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: year,
+                    decoration: const InputDecoration(
+                      labelText: 'Tahun Barang',
+                    ),
+                    keyboardType: TextInputType.number,
+                    onChanged: (value) => year = value,
+                    validator: (value) {
+                      final number = int.tryParse(value ?? '');
+                      if (number == null || number <= 0) {
+                        return 'Masukkan tahun yang valid';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: condition,
+                    decoration: const InputDecoration(
+                      labelText: 'Kondisi Barang (%)',
+                    ),
+                    keyboardType: TextInputType.number,
+                    onChanged: (value) => condition = value,
+                    validator: (value) {
+                      final number = int.tryParse(value ?? '');
+                      if (number == null ||
+                          number < 0 ||
+                          number > 100) {
+                        return 'Masukkan angka 0–100';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: location,
+                    decoration: const InputDecoration(
+                      labelText: 'Lokasi Barang',
+                    ),
+                    onChanged: (value) => location = value,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: replacement,
+                    decoration: const InputDecoration(
+                      labelText: 'Barang yang Diinginkan',
+                    ),
+                    onChanged: (value) => replacement = value,
+                    validator: (value) =>
+                        (value ?? '').trim().isEmpty
+                            ? 'Wajib diisi'
+                            : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              if (!formKey.currentState!.validate()) {
+                return;
+              }
+
+              setState(() {
+                item['name'] = name.trim();
+                item['condition'] = int.parse(condition);
+                item['description'] = description.trim();
+                item['year'] = int.parse(year);
+                item['thumbnail'] = thumbnail.trim();
+                item['replacement'] = replacement.trim();
+                item['location'] = location.trim();
+              });
+
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('Simpan Perubahan'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
   final List<Map<String, dynamic>> items = [
     {'name': 'Sepatu', 'condition': 90},
     {'name': 'Tas', 'condition': 75},
@@ -408,15 +565,26 @@ class _BarterPageState extends State<BarterPage> {
                                   color: primaryColor,
                                 ),
                               ),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: IconButton(
-                                  icon: const Icon(
-                                    Icons.add_shopping_cart,
-                                    color: primaryColor,
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit Barang',
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      color: primaryColor,
+                                    ),
+                                    onPressed: () => showEditDialog(item),
                                   ),
-                                  onPressed: () {},
-                                ),
+                                  IconButton(
+                                    tooltip: 'Keranjang',
+                                    icon: const Icon(
+                                      Icons.add_shopping_cart,
+                                      color: primaryColor,
+                                    ),
+                                    onPressed: () {},
+                                  ),
+                                ],
                               ),
                             ],
                           ),
