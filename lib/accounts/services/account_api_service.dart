@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/account_profile.dart';
 import 'google_sign_in_client.dart';
+import 'region_service.dart';
 import 'session_client.dart';
 
 class AccountApiException implements Exception {
@@ -45,6 +46,17 @@ abstract interface class AccountService {
     required String socialContact,
   });
 
+  /// Lengkapi Profil: saves username, location and preferred categories.
+  Future<AccountProfile> completeProfile({
+    required String username,
+    required String domicile,
+    required String domicileCode,
+    required List<String> categories,
+  });
+
+  /// Lewati Dulu: finishes Lengkapi Profil without saving anything.
+  Future<AccountProfile> skipProfileCompletion();
+
   Future<void> logout();
 
   void close();
@@ -55,7 +67,7 @@ abstract interface class AccountService {
 /// Django keeps the login in its session cookie. On Android/iOS/desktop this
 /// class stores the cookies itself; on Flutter Web the browser does it. Every
 /// POST/PUT sends the CSRF token Django returned in JSON as `X-CSRFToken`.
-class AccountApiService implements AccountService {
+class AccountApiService implements AccountService, RegionService {
   AccountApiService({
     String? baseUrl,
     http.Client? client,
@@ -150,6 +162,48 @@ class AccountApiService implements AccountService {
     return _profileFrom(
       _expectSuccess(response, 'Profil belum dapat disimpan.'),
     );
+  }
+
+  @override
+  Future<AccountProfile> completeProfile({
+    required String username,
+    required String domicile,
+    required String domicileCode,
+    required List<String> categories,
+  }) async {
+    final response = await _send('POST', 'profile/complete/', {
+      'username': username,
+      'domicile': domicile,
+      'domicile_code': domicileCode,
+      'preferred_categories': categories,
+    });
+    return _profileFrom(
+      _expectSuccess(response, 'Profil belum dapat disimpan.'),
+    );
+  }
+
+  @override
+  Future<AccountProfile> skipProfileCompletion() async {
+    final response = await _send('POST', 'profile/skip/');
+    return _profileFrom(_expectSuccess(response, 'Belum dapat melanjutkan.'));
+  }
+
+  @override
+  Future<List<RegionOption>> searchRegions(String query) async {
+    final response = await _send(
+      'GET',
+      'regions/?q=${Uri.encodeQueryComponent(query)}',
+    );
+    final results = _expectSuccess(
+      response,
+      'Pilihan kota belum tersedia.',
+    )['results'];
+    return [
+      if (results is List)
+        for (final result in results)
+          if (result case {'code': String code, 'label': String label})
+            RegionOption(code: code, label: label),
+    ];
   }
 
   @override

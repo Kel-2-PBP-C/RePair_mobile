@@ -2,7 +2,7 @@
 
 PIC: Noe Andrew JM. Silalahi
 
-Aplikasi dibuka di halaman Login (`auth_gate.dart`) dengan tampilan yang sama seperti halaman masuk web: latar, logo, tagline, font Plus Jakarta Sans, dan tombol hijau. Google tersedia sebagai pilihan di Login dan Register. Setelah login, register, atau masuk dengan Google, pengguna langsung masuk ke halaman utama, walaupun profil belum lengkap (revisi dosen). Tombol **Akun** di halaman utama membuka Lengkapi Profil dan Profil & Settings (`accounts_module.dart`). Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
+Aplikasi dibuka di halaman Login (`auth_gate.dart`) dengan tampilan yang sama seperti halaman masuk web: latar, logo, tagline, font Plus Jakarta Sans, dan tombol hijau. Google tersedia sebagai pilihan di Login dan Register. Login dengan username/password langsung masuk ke halaman utama (revisi dosen). Akun baru, yaitu setelah register atau saat pertama kali masuk dengan Google, mengisi **Lengkapi Profil** dulu (`screens/complete_profile_page.dart`), sama seperti `complete_profile.html` di web: username, lokasi dari dropdown BogorTech, dan kategori barang pilihan, lalu **Simpan & Lanjutkan** atau **Lewati Dulu**. Tombol **Akun** di halaman utama membuka Profil & Settings (`accounts_module.dart`). Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
 
 ## Terminal 1 — Django
 
@@ -13,6 +13,8 @@ Buka PowerShell di folder proyek **web** (`re&pair`, yang berisi `manage.py`). A
 .\.venv\Scripts\python.exe manage.py migrate
 .\.venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
 ```
+
+Dropdown lokasi memakai API BogorTech lewat Django, jadi `.env` perlu `BOGORTECH_API_KEY`. Jika Python di Windows gagal memeriksa sertifikat BogorTech (`CERTIFICATE_VERIFY_FAILED`, terlihat sebagai "Daftar kota sementara tidak tersedia"), jalankan `python manage.py export_bogortech_ca` lalu isi `BOGORTECH_CA_BUNDLE` di `.env` dengan path yang dicetaknya.
 
 `0.0.0.0` diperlukan agar Android Emulator dapat menjangkau server melalui `10.0.2.2`. API login/register tidak bergantung pada `GOOGLE_ONLY_AUTH`, jadi akun Google yang sudah membuat username dan password RePair juga bisa login dari aplikasi. Untuk memeriksa API dari laptop, buka `http://localhost:8000/api/accounts/csrf/`. Respons JSON memuat field `csrfToken`.
 
@@ -31,7 +33,7 @@ Untuk Android Emulator, nyalakan emulator, jalankan `flutter devices`, lalu `flu
 
 ## Mencoba alur akun
 
-1. Di halaman Login, tekan **Belum punya akun? Register**, lalu isi username, email, dan password. Aplikasi langsung membuka halaman utama. Akun situs yang memakai username dan password juga bisa langsung login.
+1. Di halaman Login, tekan **Belum punya akun? Register**, lalu isi username, email, dan password. Aplikasi membuka **Lengkapi Profil**: ubah username bila perlu, pilih lokasi dari dropdown (atau ketik sendiri), pilih kategori, lalu tekan **Simpan & Lanjutkan**. Akun situs yang memakai username dan password juga bisa langsung login.
 2. Tekan **Akun**, lengkapi nama, domisili, dan kontak media sosial, lalu tekan **Simpan Profil**.
 3. Buka **Edit Profil**, ubah domisili, lalu simpan.
 4. Tekan **Logout**. Aplikasi kembali ke halaman Login. Masuk kembali dengan akun yang sama dan periksa domisili. Untuk membandingkan hasilnya, login ke situs Django dengan akun tersebut.
@@ -46,7 +48,10 @@ Semua endpoint berada di bawah `/api/accounts/`.
 | POST | `google/` | Create | Memverifikasi `id_token` Google (Android) atau menukar `code` dari popup Google (web) lalu membuat sesi. Akun Google baru mendapat username dari email; email milik akun username/password ditolak (409). |
 | POST | `register/` | Create | Membuat akun dengan `username`, `email`, dan `password`, lalu langsung membuat sesi; mengembalikan `csrfToken` baru dan `profile`. |
 | POST | `login/` | Create | Membuat sesi dengan `username` (atau email) dan `password`; mengembalikan `csrfToken` baru dan `profile`. |
-| GET | `profile/` | Read | Membaca profil pengguna yang sedang login. `401` berarti belum login. |
+| GET | `profile/` | Read | Membaca profil pengguna yang sedang login, termasuk `domicile_code` dan `preferred_categories`. `401` berarti belum login. |
+| GET | `regions/?q=` | Read | Mencari kota/kabupaten BogorTech untuk dropdown lokasi; `q` kosong memberi daftar awal. |
+| POST | `profile/complete/` | Update | Lengkapi Profil: menyimpan `username`, `domicile`, `domicile_code`, dan `preferred_categories` dengan aturan form web, lalu menandai profil selesai. |
+| POST | `profile/skip/` | Update | Lewati Dulu: menandai profil selesai tanpa menyimpan isian. |
 | PUT/PATCH | `profile/` | Update | Menyimpan `full_name`, `domicile`, dan `social_contact` (Lengkapi Profil dan Settings). |
 | POST | `logout/` | Delete | Menghapus sesi Django. |
 
