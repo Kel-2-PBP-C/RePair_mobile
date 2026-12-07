@@ -20,6 +20,11 @@ class _TestAccounts implements AccountService {
   Completer<void>? logoutResponse;
   ({String username, String email, String password})? registration;
 
+  /// Akun yang dipilih di Google; null berarti pengguna menutup pemilih akun.
+  AccountProfile? googleAccount;
+  AccountApiException? googleError;
+  int googleAttempts = 0;
+
   @override
   Future<AccountProfile?> getProfile() async {
     final error = readError;
@@ -44,15 +49,26 @@ class _TestAccounts implements AccountService {
     required String password,
   }) async {
     final registered = registration;
+    // Sama seperti web: kolom login menerima username atau email.
     if (registered == null ||
-        registered.username != username ||
+        (registered.username != username && registered.email != username) ||
         registered.password != password) {
       throw const AccountApiException('Username atau password salah.');
     }
     return profile = AccountProfile(
-      username: username,
+      username: registered.username,
       email: registered.email,
     );
+  }
+
+  @override
+  Future<AccountProfile?> loginWithGoogle() async {
+    googleAttempts++;
+    final error = googleError;
+    if (error != null) throw error;
+    final account = googleAccount;
+    if (account != null) profile = account;
+    return account;
   }
 
   @override
@@ -351,4 +367,91 @@ void main() {
       expect(find.byType(Nav), findsNothing);
     },
   );
+
+  group('Google sebagai pilihan di Login dan Register', () {
+    final googleButton = find.byKey(const ValueKey('google_sign_in'));
+    const googleProfile = AccountProfile(
+      username: 'noe.andrew',
+      email: 'noe.andrew@gmail.com',
+      fullName: 'Noe Andrew',
+    );
+
+    testWidgets('Login and Register both offer Google as an option', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      expect(googleButton, findsOneWidget);
+      expect(find.text('Lanjutkan dengan Google'), findsOneWidget);
+
+      await tapVisible(tester, find.text('Belum punya akun? Register'));
+      expect(find.byKey(const ValueKey('register_submit')), findsOneWidget);
+      expect(googleButton, findsOneWidget);
+    });
+
+    testWidgets('Google from the login form goes straight to the main page', (
+      tester,
+    ) async {
+      final service = _TestAccounts()..googleAccount = googleProfile;
+      await pumpApp(tester, service: service);
+      await tapVisible(tester, googleButton);
+
+      expect(service.googleAttempts, 1);
+      expect(find.byType(Nav), findsOneWidget);
+      // Revisi: tidak ada langkah membuat username/password atau Lengkapi Profil.
+      expect(_loginUsername, findsNothing);
+      expect(find.text('Lengkapi Profil'), findsNothing);
+    });
+
+    testWidgets('Google from the register form goes straight to the main page', (
+      tester,
+    ) async {
+      final service = _TestAccounts()..googleAccount = googleProfile;
+      await pumpApp(tester, service: service);
+      await tapVisible(tester, find.text('Belum punya akun? Register'));
+      await tapVisible(tester, googleButton);
+
+      expect(service.googleAttempts, 1);
+      expect(find.byType(Nav), findsOneWidget);
+      expect(find.byKey(const ValueKey('register_submit')), findsNothing);
+    });
+
+    testWidgets('Closing the Google account picker keeps the form quietly', (
+      tester,
+    ) async {
+      final service = _TestAccounts();
+      await pumpApp(tester, service: service);
+      await tapVisible(tester, googleButton);
+
+      expect(service.googleAttempts, 1);
+      expect(_loginUsername, findsOneWidget);
+      expect(find.byType(Nav), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.textContaining('Google'), findsOneWidget);
+    });
+
+    testWidgets('A Google error is shown on the form', (tester) async {
+      const message =
+          'Email ini sudah terdaftar di RePair. Masuk dengan username dan password.';
+      await pumpApp(
+        tester,
+        service: _TestAccounts()
+          ..googleError = const AccountApiException(message),
+      );
+      await tapVisible(tester, googleButton);
+
+      expect(find.text(message), findsOneWidget);
+      expect(_loginUsername, findsOneWidget);
+      expect(find.byType(Nav), findsNothing);
+    });
+
+    testWidgets('Login accepts a username or an email, like the web', (
+      tester,
+    ) async {
+      await pumpApp(tester, service: _withAccount());
+      expect(find.text('Username atau email'), findsOneWidget);
+
+      await logIn(tester, username: 'noe@example.com');
+      expect(find.byType(Nav), findsOneWidget);
+    });
+  });
 }
