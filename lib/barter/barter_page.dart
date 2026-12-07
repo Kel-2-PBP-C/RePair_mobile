@@ -1,13 +1,52 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
-class BarterPage extends StatelessWidget {
+class BarterPage extends StatefulWidget {
   const BarterPage({super.key});
 
+  @override
+  State<BarterPage> createState() => _BarterPageState();
+}
+
+class _BarterPageState extends State<BarterPage> {
   static const Color primaryColor = Color(0xFF305D49);
   static const Color backgroundColor = Color(0xFFF5F7F3);
 
+  String searchQuery = '';
+  String selectedFilter = 'Semua';
+
+  final List<Map<String, dynamic>> items = [
+    {'name': 'Sepatu', 'condition': 90},
+    {'name': 'Tas', 'condition': 75},
+    {'name': 'Buku', 'condition': 45},
+    {'name': 'Jaket', 'condition': 85},
+  ];
+
+  List<Map<String, dynamic>> get filteredItems {
+    return items.where((item) {
+      final name = item['name'].toString().toLowerCase();
+      final int condition = item['condition'];
+
+      final matchesSearch =
+          name.contains(searchQuery.toLowerCase());
+
+      bool matchesFilter = true;
+
+      if (selectedFilter == 'Baik') {
+        matchesFilter = condition >= 80;
+      } else if (selectedFilter == 'Cukup') {
+        matchesFilter = condition >= 50 && condition < 80;
+      } else if (selectedFilter == 'Kurang') {
+        matchesFilter = condition < 50;
+      }
+
+      return matchesSearch && matchesFilter;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final displayedItems = filteredItems;
+
     return Scaffold(
       backgroundColor: backgroundColor,
 
@@ -37,6 +76,11 @@ class BarterPage extends StatelessWidget {
 
             // Search Bar
             TextField(
+              onChanged: (value) {
+                setState(() {
+                  searchQuery = value;
+                });
+              },
               decoration: InputDecoration(
                 hintText: 'Cari barang...',
                 prefixIcon: const Icon(Icons.search),
@@ -52,18 +96,32 @@ class BarterPage extends StatelessWidget {
             const SizedBox(height: 16),
 
             // Filter kondisi
-            const SingleChildScrollView(
+            SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: [
-                  Chip(label: Text('Semua')),
-                  SizedBox(width: 8),
-                  Chip(label: Text('Baik')),
-                  SizedBox(width: 8),
-                  Chip(label: Text('Cukup')),
-                  SizedBox(width: 8),
-                  Chip(label: Text('Kurang')),
-                ],
+                children: ['Semua', 'Baik', 'Cukup', 'Kurang']
+                    .map((filter) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(filter),
+                      selected: selectedFilter == filter,
+                      selectedColor: primaryColor,
+                      backgroundColor: Colors.white,
+                      checkmarkColor: Colors.white,
+                      labelStyle: TextStyle(
+                        color: selectedFilter == filter
+                            ? Colors.white
+                            : Colors.black87,
+                      ),
+                      onSelected: (selected) {
+                        setState(() {
+                          selectedFilter = filter;
+                        });
+                      },
+                    ),
+                  );
+                }).toList(),
               ),
             ),
 
@@ -100,7 +158,6 @@ class BarterPage extends StatelessWidget {
 
             const SizedBox(height: 24),
 
-            // Judul rekomendasi
             const Text(
               'Rekomendasi Barang',
               style: TextStyle(
@@ -111,88 +168,97 @@ class BarterPage extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // Placeholder card barang
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: 4,
-              gridDelegate:
-                  const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 250,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 0.8,
-              ),
-              itemBuilder: (context, index) {
-                return Card(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade200,
-                            borderRadius:
-                                const BorderRadius.vertical(
-                              top: Radius.circular(12),
+            // Daftar barang
+            if (displayedItems.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Text('Barang tidak ditemukan'),
+                ),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: displayedItems.length,
+                gridDelegate:
+                    const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 250,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  mainAxisExtent: 240,
+                ),
+                itemBuilder: (context, index) {
+                  final item = displayedItems[index];
+
+                  return Card(
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade200,
+                              borderRadius:
+                                  const BorderRadius.vertical(
+                                top: Radius.circular(12),
+                              ),
                             ),
-                          ),
-                          child: const Icon(
-                            Icons.image_outlined,
-                            size: 60,
-                            color: Colors.grey,
+                            child: const Icon(
+                              Icons.image_outlined,
+                              size: 60,
+                              color: Colors.grey,
+                            ),
                           ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Barang ${index + 1}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                item['name'],
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Kondisi: 90%',
-                              style: TextStyle(
-                                color: primaryColor,
-                              ),
-                            ),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: IconButton(
-                                icon: const Icon(
-                                  Icons.add_shopping_cart,
+                              const SizedBox(height: 4),
+                              Text(
+                                "Kondisi: ${item['condition']}%",
+                                style: const TextStyle(
                                   color: primaryColor,
                                 ),
-                                onPressed: () {},
                               ),
-                            ),
-                          ],
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: IconButton(
+                                  icon: const Icon(
+                                    Icons.add_shopping_cart,
+                                    color: primaryColor,
+                                  ),
+                                  onPressed: () {},
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
+                      ],
+                    ),
+                  );
+                },
+              ),
 
             const SizedBox(height: 80),
           ],
         ),
       ),
 
-      // Tombol Post Barang
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
