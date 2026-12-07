@@ -27,13 +27,15 @@ class _TestAccounts implements AccountService {
     return profile;
   }
 
+  /// Register langsung membuat sesi, sama seperti `POST /api/accounts/register/`.
   @override
-  Future<void> register({
+  Future<AccountProfile> register({
     required String username,
     required String email,
     required String password,
   }) async {
     registration = (username: username, email: email, password: password);
+    return profile = AccountProfile(username: username, email: email);
   }
 
   @override
@@ -79,6 +81,24 @@ class _TestAccounts implements AccountService {
   void close() {}
 }
 
+const _completeProfile = AccountProfile(
+  username: 'lama',
+  email: 'lama@example.com',
+  fullName: 'Nama Lama',
+  domicile: 'Depok',
+  socialContact: '@lama',
+  isComplete: true,
+);
+
+_TestAccounts _withAccount() => _TestAccounts()
+  ..registration = (
+    username: 'noe',
+    email: 'noe@example.com',
+    password: 'password123',
+  );
+
+final _loginUsername = find.byKey(const ValueKey('login_username'));
+
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
@@ -98,6 +118,16 @@ Future<void> openAccounts(WidgetTester tester) async {
   await tapVisible(tester, find.byKey(const ValueKey('account_entry')));
 }
 
+Future<void> logIn(
+  WidgetTester tester, {
+  String username = 'noe',
+  String password = 'password123',
+}) async {
+  await enterField(tester, 'login_username', username);
+  await enterField(tester, 'login_password', password);
+  await tapVisible(tester, find.byKey(const ValueKey('login_submit')));
+}
+
 Future<void> pumpApp(WidgetTester tester, {AccountService? service}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(400, 800);
@@ -106,131 +136,200 @@ Future<void> pumpApp(WidgetTester tester, {AccountService? service}) async {
     tester.view.resetDevicePixelRatio();
   });
   await tester.pumpWidget(MyApp(accountService: service ?? _TestAccounts()));
+  await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('Existing navigation remains and Akun opens the account module', (
-    tester,
-  ) async {
-    await pumpApp(tester);
+  group('Revisi: login/register dulu, lalu langsung ke main', () {
+    testWidgets('Opening the app without a session shows the login form', (
+      tester,
+    ) async {
+      await pumpApp(tester);
 
-    expect(find.byType(Nav), findsOneWidget);
-    expect(find.text('Posts'), findsOneWidget);
-    expect(find.text('Keranjang'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
+      expect(_loginUsername, findsOneWidget);
+      expect(find.byKey(const ValueKey('login_password')), findsOneWidget);
+      expect(find.byKey(const ValueKey('login_submit')), findsOneWidget);
+      expect(find.text('Belum punya akun? Register'), findsOneWidget);
+      expect(find.byType(Nav), findsNothing);
+    });
 
-    await openAccounts(tester);
+    testWidgets('An existing session opens straight to the main page', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        service: _TestAccounts()..profile = _completeProfile,
+      );
 
-    expect(find.text('Barang lama, cerita baru.'), findsOneWidget);
-    expect(find.text('Login'), findsOneWidget);
-    expect(find.text('Register'), findsOneWidget);
+      expect(find.byType(Nav), findsOneWidget);
+      expect(_loginUsername, findsNothing);
+    });
 
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.byType(Nav), findsOneWidget);
+    testWidgets(
+      'Logging in opens the main page even when the profile is incomplete',
+      (tester) async {
+        await pumpApp(tester, service: _withAccount());
+        await logIn(tester);
+
+        expect(find.byType(Nav), findsOneWidget);
+        expect(find.text('Lengkapi Profil'), findsNothing);
+        expect(_loginUsername, findsNothing);
+
+        // Main menjadi halaman paling bawah; Back tidak membuka login lagi.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(Nav), findsOneWidget);
+        expect(_loginUsername, findsNothing);
+      },
+    );
+
+    testWidgets('Registering signs the user in and opens the main page', (
+      tester,
+    ) async {
+      final service = _TestAccounts();
+      await pumpApp(tester, service: service);
+      await tapVisible(tester, find.text('Belum punya akun? Register'));
+
+      await enterField(tester, 'register_username', 'baru');
+      await enterField(tester, 'register_email', 'baru@example.com');
+      await enterField(tester, 'register_password', 'password123');
+      await enterField(tester, 'register_confirm_password', 'password123');
+      await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
+
+      expect(service.registration?.username, 'baru');
+      expect(service.registration?.email, 'baru@example.com');
+      expect(find.byType(Nav), findsOneWidget);
+      expect(_loginUsername, findsNothing);
+      expect(find.byKey(const ValueKey('register_submit')), findsNothing);
+    });
+
+    testWidgets(
+      'Login validates required fields and rejects unknown credentials',
+      (tester) async {
+        await pumpApp(tester);
+        await tapVisible(tester, find.byKey(const ValueKey('login_submit')));
+
+        expect(find.text('Masukkan username.'), findsOneWidget);
+        expect(find.text('Masukkan password.'), findsOneWidget);
+
+        await logIn(tester, username: 'unknown', password: 'wrong-password');
+
+        expect(find.text('Username atau password salah.'), findsOneWidget);
+        expect(_loginUsername, findsOneWidget);
+        expect(find.byType(Nav), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Register scrolls on small screens and checks password agreement',
+      (tester) async {
+        await pumpApp(tester);
+        tester.view.physicalSize = const Size(320, 640);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        await tapVisible(tester, find.text('Belum punya akun? Register'));
+
+        await enterField(tester, 'register_username', 'mobile');
+        await enterField(tester, 'register_email', 'mobile@example.com');
+        await enterField(tester, 'register_password', 'password123');
+        await enterField(
+          tester,
+          'register_confirm_password',
+          'different-password',
+        );
+        await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
+
+        expect(find.text('Konfirmasi password belum sama.'), findsOneWidget);
+        expect(find.byKey(const ValueKey('register_submit')), findsOneWidget);
+
+        await enterField(tester, 'register_confirm_password', 'password123');
+        // Main (Nav) milik modul lain; ukur form register saja di layar kecil.
+        tester.view.physicalSize = const Size(400, 800);
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        await tester.pumpAndSettle();
+        await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
+
+        expect(find.byType(Nav), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('A session check can be retried after a network failure', (
+      tester,
+    ) async {
+      final service = _TestAccounts()
+        ..profile = _completeProfile
+        ..readError = const AccountApiException('Koneksi terputus.');
+      await pumpApp(tester, service: service);
+
+      expect(find.text('Koneksi terputus.'), findsOneWidget);
+      expect(find.byType(Nav), findsNothing);
+      service.readError = null;
+      await tapVisible(tester, find.text('Coba lagi'));
+      expect(find.byType(Nav), findsOneWidget);
+    });
   });
 
   testWidgets(
-    'Restoring an existing session can be retried after a network failure',
+    'Profile is completed and edited from Akun, and logout returns to login',
     (tester) async {
-      final service = _TestAccounts()
-        ..profile = const AccountProfile(
-          username: 'lama',
-          email: 'lama@example.com',
-          fullName: 'Nama Lama',
-          domicile: 'Depok',
-          socialContact: '@lama',
-          isComplete: true,
-        )
-        ..readError = const AccountApiException('Koneksi terputus.');
-      await pumpApp(tester, service: service);
+      await pumpApp(tester, service: _withAccount());
+      await logIn(tester);
       await openAccounts(tester);
-      expect(find.text('Koneksi terputus.'), findsOneWidget);
-      service.readError = null;
-      await tapVisible(tester, find.text('Coba lagi'));
-      expect(find.text('Nama Lama'), findsOneWidget);
+
+      expect(find.text('Lengkapi Profil'), findsOneWidget);
+      await enterField(tester, 'profile_full_name', 'Noe Andrew');
+      await enterField(tester, 'profile_domicile', 'Depok, Jawa Barat');
+      await enterField(tester, 'profile_social_contact', 'Instagram @noe');
+      await tapVisible(tester, find.byKey(const ValueKey('profile_save')));
+
       expect(find.text('Profil & Settings'), findsOneWidget);
+      expect(find.text('Noe Andrew'), findsOneWidget);
+      expect(find.text('Depok, Jawa Barat'), findsOneWidget);
+      expect(find.text('Instagram @noe'), findsOneWidget);
+
+      await tapVisible(tester, find.byKey(const ValueKey('profile_edit')));
+      expect(
+        tester
+            .widget<TextFormField>(
+              find.byKey(const ValueKey('profile_full_name')),
+            )
+            .controller!
+            .text,
+        'Noe Andrew',
+      );
+      await enterField(tester, 'profile_domicile', 'Bogor, Jawa Barat');
+      await tapVisible(tester, find.byKey(const ValueKey('profile_save')));
+      expect(find.text('Bogor, Jawa Barat'), findsOneWidget);
+      expect(find.text('Depok, Jawa Barat'), findsNothing);
+
+      // Menutup dan membuka Akun lagi tetap memakai sesi yang sama.
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(Nav), findsOneWidget);
+      await openAccounts(tester);
+      expect(find.text('Bogor, Jawa Barat'), findsOneWidget);
+
+      await tapVisible(tester, find.byKey(const ValueKey('account_logout')));
+      expect(_loginUsername, findsOneWidget);
+      expect(find.byType(Nav), findsNothing);
+      expect(find.text('Noe Andrew'), findsNothing);
+
+      // Back setelah logout tidak boleh membuka main atau profil lama.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(Nav), findsNothing);
+      expect(find.text('Profil & Settings'), findsNothing);
     },
   );
-
-  testWidgets('Account flow saves edits, retains state, and logs out safely', (
-    tester,
-  ) async {
-    await pumpApp(tester);
-    await openAccounts(tester);
-    await tapVisible(tester, find.text('Register'));
-
-    await enterField(tester, 'register_username', 'noe');
-    await enterField(tester, 'register_email', 'noe@example.com');
-    await enterField(tester, 'register_password', 'password123');
-    await enterField(tester, 'register_confirm_password', 'password123');
-    await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
-
-    expect(find.byKey(const ValueKey('login_username')), findsOneWidget);
-    await enterField(tester, 'login_username', 'noe');
-    await enterField(tester, 'login_password', 'password123');
-    await tapVisible(tester, find.byKey(const ValueKey('login_submit')));
-
-    expect(find.text('Lengkapi Profil'), findsOneWidget);
-    await enterField(tester, 'profile_full_name', 'Noe Andrew');
-    await enterField(tester, 'profile_domicile', 'Depok, Jawa Barat');
-    await enterField(tester, 'profile_social_contact', 'Instagram @noe');
-    await tapVisible(tester, find.byKey(const ValueKey('profile_save')));
-
-    expect(find.text('Profil & Settings'), findsOneWidget);
-    expect(find.text('Noe Andrew'), findsOneWidget);
-    expect(find.text('Depok, Jawa Barat'), findsOneWidget);
-    expect(find.text('Instagram @noe'), findsOneWidget);
-
-    await tapVisible(tester, find.byKey(const ValueKey('profile_edit')));
-    expect(
-      tester
-          .widget<TextFormField>(
-            find.byKey(const ValueKey('profile_full_name')),
-          )
-          .controller!
-          .text,
-      'Noe Andrew',
-    );
-    await enterField(tester, 'profile_domicile', 'Bogor, Jawa Barat');
-    await tapVisible(tester, find.byKey(const ValueKey('profile_save')));
-    expect(find.text('Bogor, Jawa Barat'), findsOneWidget);
-    expect(find.text('Depok, Jawa Barat'), findsNothing);
-
-    // Closing and reopening the module keeps this app session's account.
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.byType(Nav), findsOneWidget);
-    await openAccounts(tester);
-    expect(find.text('Profil & Settings'), findsOneWidget);
-    expect(find.text('Bogor, Jawa Barat'), findsOneWidget);
-
-    await tapVisible(tester, find.byKey(const ValueKey('account_logout')));
-    expect(find.byKey(const ValueKey('login_username')), findsOneWidget);
-    expect(find.text('Noe Andrew'), findsNothing);
-
-    // A system Back action after logout must never reveal the old profile.
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Barang lama, cerita baru.'), findsOneWidget);
-    expect(find.text('Profil & Settings'), findsNothing);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    await openAccounts(tester);
-    expect(find.text('Barang lama, cerita baru.'), findsOneWidget);
-    expect(find.text('Noe Andrew'), findsNothing);
-  });
 
   testWidgets(
     'A failed logout can be retried without losing the active profile',
     (tester) async {
       final pending = Completer<void>();
       final service = _TestAccounts()
-        ..profile = const AccountProfile(
-          username: 'lama',
-          email: 'lama@example.com',
-          isComplete: true,
-        )
+        ..profile = _completeProfile
         ..logoutResponse = pending;
       await pumpApp(tester, service: service);
       await openAccounts(tester);
@@ -248,67 +347,8 @@ void main() {
       expect(find.text('Profil & Settings'), findsOneWidget);
       service.logoutResponse = null;
       await tapVisible(tester, logout);
-      expect(find.byKey(const ValueKey('login_username')), findsOneWidget);
-    },
-  );
-
-  testWidgets(
-    'Login validates required fields and rejects unknown credentials',
-    (tester) async {
-      await pumpApp(tester);
-      await openAccounts(tester);
-      await tapVisible(tester, find.text('Login'));
-      await tapVisible(tester, find.byKey(const ValueKey('login_submit')));
-
-      expect(find.text('Masukkan username.'), findsOneWidget);
-      expect(find.text('Masukkan password.'), findsOneWidget);
-
-      await enterField(tester, 'login_username', 'unknown');
-      await enterField(tester, 'login_password', 'wrong-password');
-      await tapVisible(tester, find.byKey(const ValueKey('login_submit')));
-
-      expect(find.text('Username atau password salah.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('login_username')), findsOneWidget);
-      expect(find.text('Profil & Settings'), findsNothing);
-    },
-  );
-
-  testWidgets(
-    'Register scrolls on small screens and checks password agreement',
-    (tester) async {
-      await pumpApp(tester);
-      await openAccounts(tester);
-
-      // Resize after leaving the shared navigation to exercise the owned forms.
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(320, 640);
-      tester.platformDispatcher.textScaleFactorTestValue = 1.4;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-        tester.platformDispatcher.clearTextScaleFactorTestValue();
-      });
-      await tester.pumpAndSettle();
-      await tapVisible(tester, find.text('Register'));
-
-      await enterField(tester, 'register_username', 'mobile');
-      await enterField(tester, 'register_email', 'mobile@example.com');
-      await enterField(tester, 'register_password', 'password123');
-      await enterField(
-        tester,
-        'register_confirm_password',
-        'different-password',
-      );
-      await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
-
-      expect(find.text('Konfirmasi password belum sama.'), findsOneWidget);
-      expect(find.byKey(const ValueKey('register_submit')), findsOneWidget);
-
-      await enterField(tester, 'register_confirm_password', 'password123');
-      await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
-
-      expect(find.byKey(const ValueKey('login_username')), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      expect(_loginUsername, findsOneWidget);
+      expect(find.byType(Nav), findsNothing);
     },
   );
 }
