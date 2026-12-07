@@ -82,7 +82,7 @@ Menggunakan *request* `POST /accounts/logoutapp` untuk mengakhiri sesi pengguna 
 
 ### d. Menjalankan modul Akun
 
-Jalankan server Django dan aplikasi Flutter. Aplikasi dibuka di halaman Login; setelah login atau register, aplikasi langsung membuka halaman utama, dan tombol **Akun** membuka Lengkapi Profil serta Settings. Akun yang dibuat di Flutter tersimpan di database situs dan dapat digunakan untuk login kembali. Perintah untuk kedua terminal dan cara menguji alur lengkap tersedia di [README modul Akun](lib/accounts/README.md).
+Jalankan server Django dan aplikasi Flutter. Aplikasi dibuka di halaman Login; setelah login (atau setelah Lengkapi Profil untuk akun baru), aplikasi membuka halaman utama dengan navbar bawah (Home, Cart, Posts, Settings); tab **Settings** membuka Profil & Settings. Akun yang dibuat di Flutter tersimpan di database situs dan dapat digunakan untuk login kembali. Perintah untuk kedua terminal dan cara menguji alur lengkap tersedia di [README modul Akun](lib/accounts/README.md).
 
 <hr>
 

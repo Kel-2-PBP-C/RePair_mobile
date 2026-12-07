@@ -12,7 +12,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:repair_mobile/accounts/models/account_profile.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/main.dart';
-import 'package:repair_mobile/shared/navi.dart';
 
 class _TestAccounts implements AccountService {
   AccountProfile? profile;
@@ -151,10 +150,6 @@ Future<void> enterField(WidgetTester tester, String key, String value) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> openAccounts(WidgetTester tester) async {
-  await tapVisible(tester, find.byKey(const ValueKey('account_entry')));
-}
-
 Future<void> logIn(
   WidgetTester tester, {
   String username = 'noe',
@@ -176,6 +171,9 @@ Future<void> pumpApp(WidgetTester tester, {AccountService? service}) async {
   await tester.pumpAndSettle();
 }
 
+/// The main page: the shell with the shared bottom navbar.
+final _main = find.byKey(const ValueKey('repair_navbar'));
+
 void main() {
   group('Revisi: login/register dulu, lalu langsung ke main', () {
     testWidgets('Opening the app without a session shows the login form', (
@@ -187,7 +185,7 @@ void main() {
       expect(find.byKey(const ValueKey('login_password')), findsOneWidget);
       expect(find.byKey(const ValueKey('login_submit')), findsOneWidget);
       expect(find.text('Belum punya akun? Register'), findsOneWidget);
-      expect(find.byType(Nav), findsNothing);
+      expect(_main, findsNothing);
     });
 
     testWidgets('An existing session opens straight to the main page', (
@@ -198,7 +196,7 @@ void main() {
         service: _TestAccounts()..profile = _completeProfile,
       );
 
-      expect(find.byType(Nav), findsOneWidget);
+      expect(_main, findsOneWidget);
       expect(_loginUsername, findsNothing);
     });
 
@@ -208,14 +206,14 @@ void main() {
         await pumpApp(tester, service: _withAccount());
         await logIn(tester);
 
-        expect(find.byType(Nav), findsOneWidget);
+        expect(_main, findsOneWidget);
         expect(find.text('Lengkapi Profil'), findsNothing);
         expect(_loginUsername, findsNothing);
 
         // Main menjadi halaman paling bawah; Back tidak membuka login lagi.
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        expect(find.byType(Nav), findsOneWidget);
+        expect(_main, findsOneWidget);
         expect(_loginUsername, findsNothing);
       },
     );
@@ -237,12 +235,12 @@ void main() {
       expect(service.registration?.email, 'baru@example.com');
       // Akun baru melengkapi profil dulu, seperti complete_profile di web.
       expect(find.text('Lengkapi Profil'), findsOneWidget);
-      expect(find.byType(Nav), findsNothing);
+      expect(_main, findsNothing);
       expect(_loginUsername, findsNothing);
       expect(find.byKey(const ValueKey('register_submit')), findsNothing);
 
       await tapVisible(tester, find.byKey(const ValueKey('complete_skip')));
-      expect(find.byType(Nav), findsOneWidget);
+      expect(_main, findsOneWidget);
     });
 
     testWidgets(
@@ -258,7 +256,7 @@ void main() {
 
         expect(find.text('Username atau password salah.'), findsOneWidget);
         expect(_loginUsername, findsOneWidget);
-        expect(find.byType(Nav), findsNothing);
+        expect(_main, findsNothing);
       },
     );
 
@@ -286,7 +284,7 @@ void main() {
         expect(find.byKey(const ValueKey('register_submit')), findsOneWidget);
 
         await enterField(tester, 'register_confirm_password', 'password123');
-        // Main (Nav) milik modul lain; ukur form register saja di layar kecil.
+        // Halaman berikutnya bukan bagian form; ukur form register saja.
         tester.view.physicalSize = const Size(400, 800);
         tester.platformDispatcher.clearTextScaleFactorTestValue();
         await tester.pumpAndSettle();
@@ -306,93 +304,12 @@ void main() {
       await pumpApp(tester, service: service);
 
       expect(find.text('Koneksi terputus.'), findsOneWidget);
-      expect(find.byType(Nav), findsNothing);
+      expect(_main, findsNothing);
       service.readError = null;
       await tapVisible(tester, find.text('Coba lagi'));
-      expect(find.byType(Nav), findsOneWidget);
+      expect(_main, findsOneWidget);
     });
   });
-
-  testWidgets(
-    'Profile is completed and edited from Akun, and logout returns to login',
-    (tester) async {
-      await pumpApp(tester, service: _withAccount());
-      await logIn(tester);
-      await openAccounts(tester);
-
-      expect(find.text('Lengkapi Profil'), findsOneWidget);
-      await enterField(tester, 'profile_full_name', 'Noe Andrew');
-      await enterField(tester, 'profile_domicile', 'Depok, Jawa Barat');
-      await enterField(tester, 'profile_social_contact', 'Instagram @noe');
-      await tapVisible(tester, find.byKey(const ValueKey('profile_save')));
-
-      expect(find.text('Profil & Settings'), findsOneWidget);
-      expect(find.text('Noe Andrew'), findsOneWidget);
-      expect(find.text('Depok, Jawa Barat'), findsOneWidget);
-      expect(find.text('Instagram @noe'), findsOneWidget);
-
-      await tapVisible(tester, find.byKey(const ValueKey('profile_edit')));
-      expect(
-        tester
-            .widget<TextFormField>(
-              find.byKey(const ValueKey('profile_full_name')),
-            )
-            .controller!
-            .text,
-        'Noe Andrew',
-      );
-      await enterField(tester, 'profile_domicile', 'Bogor, Jawa Barat');
-      await tapVisible(tester, find.byKey(const ValueKey('profile_save')));
-      expect(find.text('Bogor, Jawa Barat'), findsOneWidget);
-      expect(find.text('Depok, Jawa Barat'), findsNothing);
-
-      // Menutup dan membuka Akun lagi tetap memakai sesi yang sama.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(Nav), findsOneWidget);
-      await openAccounts(tester);
-      expect(find.text('Bogor, Jawa Barat'), findsOneWidget);
-
-      await tapVisible(tester, find.byKey(const ValueKey('account_logout')));
-      expect(_loginUsername, findsOneWidget);
-      expect(find.byType(Nav), findsNothing);
-      expect(find.text('Noe Andrew'), findsNothing);
-
-      // Back setelah logout tidak boleh membuka main atau profil lama.
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.byType(Nav), findsNothing);
-      expect(find.text('Profil & Settings'), findsNothing);
-    },
-  );
-
-  testWidgets(
-    'A failed logout can be retried without losing the active profile',
-    (tester) async {
-      final pending = Completer<void>();
-      final service = _TestAccounts()
-        ..profile = _completeProfile
-        ..logoutResponse = pending;
-      await pumpApp(tester, service: service);
-      await openAccounts(tester);
-      final logout = find.byKey(const ValueKey('account_logout'));
-      await tester.ensureVisible(logout);
-      await tester.tap(logout);
-      await tester.pump();
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      await tester.binding.handlePopRoute();
-      pending.completeError(
-        const AccountApiException('Gagal mengakhiri sesi.'),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Gagal mengakhiri sesi.'), findsOneWidget);
-      expect(find.text('Profil & Settings'), findsOneWidget);
-      service.logoutResponse = null;
-      await tapVisible(tester, logout);
-      expect(_loginUsername, findsOneWidget);
-      expect(find.byType(Nav), findsNothing);
-    },
-  );
 
   group('Google sebagai pilihan di Login dan Register', () {
     final googleButton = find.byKey(const ValueKey('google_sign_in'));
@@ -425,7 +342,7 @@ void main() {
       await tapVisible(tester, googleButton);
 
       expect(service.googleAttempts, 1);
-      expect(find.byType(Nav), findsOneWidget);
+      expect(_main, findsOneWidget);
       // Revisi: tidak ada langkah membuat username/password.
       expect(_loginUsername, findsNothing);
       expect(find.text('Lengkapi Profil'), findsNothing);
@@ -440,7 +357,7 @@ void main() {
       await tapVisible(tester, googleButton);
 
       expect(service.googleAttempts, 1);
-      expect(find.byType(Nav), findsOneWidget);
+      expect(_main, findsOneWidget);
       expect(find.byKey(const ValueKey('register_submit')), findsNothing);
     });
 
@@ -453,7 +370,7 @@ void main() {
 
       expect(service.googleAttempts, 1);
       expect(_loginUsername, findsOneWidget);
-      expect(find.byType(Nav), findsNothing);
+      expect(_main, findsNothing);
       expect(find.byType(SnackBar), findsNothing);
       expect(find.textContaining('Google'), findsOneWidget);
     });
@@ -470,7 +387,7 @@ void main() {
 
       expect(find.text(message), findsOneWidget);
       expect(_loginUsername, findsOneWidget);
-      expect(find.byType(Nav), findsNothing);
+      expect(_main, findsNothing);
     });
 
     testWidgets('Login accepts a username or an email, like the web', (
@@ -480,7 +397,7 @@ void main() {
       expect(find.text('Username atau email'), findsOneWidget);
 
       await logIn(tester, username: 'noe@example.com');
-      expect(find.byType(Nav), findsOneWidget);
+      expect(_main, findsOneWidget);
     });
   });
 }

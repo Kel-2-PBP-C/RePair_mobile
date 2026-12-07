@@ -41,9 +41,8 @@ class AuthGate extends StatefulWidget {
   /// BogorTech cities for the Lengkapi Profil location dropdown.
   final RegionService regionService;
 
-  /// Builds the main page; `openAccount` opens Profil & Settings.
-  final Widget Function(BuildContext context, VoidCallback openAccount)
-  mainBuilder;
+  /// Builds the main page; `settings` is Profil & Settings for its tab.
+  final Widget Function(BuildContext context, Widget settings) mainBuilder;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
@@ -147,15 +146,6 @@ class _AuthGateState extends State<AuthGate> {
   void _openTerms() =>
       Navigator.of(context).push(LegalPage.route(widget.legalService, 'terms'));
 
-  void _openAccount() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            AccountsModule(service: widget.service, onSignedOut: _signedOut),
-      ),
-    );
-  }
-
   /// Called by the account screens after logout or when the session expired.
   void _signedOut() {
     if (!mounted) return;
@@ -166,7 +156,10 @@ class _AuthGateState extends State<AuthGate> {
   @override
   Widget build(BuildContext context) {
     final page = switch (_screen) {
-      _GateScreen.signedIn => widget.mainBuilder(context, _openAccount),
+      _GateScreen.signedIn => widget.mainBuilder(
+        context,
+        AccountsModule(service: widget.service, onSignedOut: _signedOut),
+      ),
       _GateScreen.loading => const AccountLoadingPage(),
       _GateScreen.unavailable => AccountUnavailablePage(
         message: _loadError!,
