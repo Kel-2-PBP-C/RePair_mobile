@@ -5,6 +5,8 @@ import 'package:repair_mobile/barter/barter_page.dart';
 import 'package:repair_mobile/screens/cart_page.dart';
 
 import 'models/profile_post_models.dart';
+import 'screens/post_detail_page.dart';
+import 'screens/post_form_page.dart';
 import 'services/http_profile_post_repository.dart';
 import 'services/profile_post_repository.dart';
 import 'theme/profile_post_theme.dart';
@@ -228,18 +230,39 @@ class _PostPageState extends State<PostPage> {
     }
   }
 
-  void _openCreatePost() {
-    showRepairToast(
-      context,
-      message: 'Form tambah barang akan dihubungkan pada tahap berikutnya.',
+  Future<void> _openCreatePost() async {
+    final created = await Navigator.of(context).push<ProfilePost>(
+      MaterialPageRoute(
+        builder: (_) => PostFormPage(
+          repository: _repository,
+          userSummary: _userSummary,
+        ),
+      ),
     );
+    if (created != null && mounted) {
+      await Future.wait([
+        _loadStats(_selectedPeriod),
+        _loadPosts(reset: true),
+      ]);
+    }
   }
 
-  void _openPostDetail(ProfilePost post) {
-    showRepairToast(
-      context,
-      message: 'Detail post "${post.title}" akan dihubungkan pada tahap berikutnya.',
+  Future<void> _openPostDetail(ProfilePost post) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PostDetailPage(
+          initialPost: post,
+          repository: _repository,
+          userSummary: _userSummary,
+        ),
+      ),
     );
+    if (changed == true && mounted) {
+      await Future.wait([
+        _loadStats(_selectedPeriod),
+        _loadPosts(reset: true),
+      ]);
+    }
   }
 
   @override
