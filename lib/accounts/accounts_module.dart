@@ -1,12 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/accounts/models/account_profile.dart';
 import 'package:repair_mobile/accounts/screens/landing_page.dart';
 import 'package:repair_mobile/accounts/screens/login_page.dart';
 import 'package:repair_mobile/accounts/screens/profile_form_page.dart';
 import 'package:repair_mobile/accounts/screens/register_page.dart';
 import 'package:repair_mobile/accounts/screens/settings_page.dart';
-import 'package:repair_mobile/accounts/services/demo_account_store.dart';
+import 'package:repair_mobile/accounts/services/account_api_service.dart';
+import 'package:repair_mobile/accounts/widgets/account_page_layout.dart';
 
 enum _AccountScreen {
+  loading,
+  unavailable,
   landing,
   login,
   register,
@@ -15,29 +19,44 @@ enum _AccountScreen {
   edit,
 }
 
-/// Self-contained account flow. The host owns the store and its lifetime.
 class AccountsModule extends StatefulWidget {
-  const AccountsModule({super.key, required this.store});
+  const AccountsModule({super.key, required this.service});
 
   static const routeName = '/accounts';
-  final DemoAccountStore store;
+  final AccountService service;
 
   @override
   State<AccountsModule> createState() => _AccountsModuleState();
 }
 
 class _AccountsModuleState extends State<AccountsModule> {
-  late _AccountScreen _screen;
+  _AccountScreen _screen = _AccountScreen.loading;
+  AccountProfile? _profile;
+  bool _busy = false;
+  String? _loadError;
 
   @override
   void initState() {
     super.initState();
-    final user = widget.store.currentUser;
-    _screen = user == null
-        ? _AccountScreen.landing
-        : user.isComplete
-        ? _AccountScreen.settings
-        : _AccountScreen.completeProfile;
+    _restoreSession();
+  }
+
+  _AccountScreen _profileScreen(AccountProfile profile) => profile.isComplete
+      ? _AccountScreen.settings
+      : _AccountScreen.completeProfile;
+
+  Future<void> _restoreSession() async {
+    if (_screen != _AccountScreen.loading) _show(_AccountScreen.loading);
+    try {
+      final profile = await widget.service.getProfile();
+      if (!mounted) return;
+      _profile = profile;
+      _show(profile == null ? _AccountScreen.landing : _profileScreen(profile));
+    } on AccountApiException catch (error) {
+      if (!mounted) return;
+      _loadError = error.message;
+      _show(_AccountScreen.unavailable);
+    }
   }
 
   void _show(_AccountScreen screen) {
@@ -46,67 +65,108 @@ class _AccountsModuleState extends State<AccountsModule> {
   }
 
   void _back() {
-    _show(
-      widget.store.currentUser == null
-          ? _AccountScreen.landing
-          : _AccountScreen.settings,
-    );
-  }
-
-  String? _login(String username, String password) {
-    try {
-      widget.store.login(username: username, password: password);
+    if (!_busy) {
       _show(
-        widget.store.currentUser!.isComplete
-            ? _AccountScreen.settings
-            : _AccountScreen.completeProfile,
+        _profile == null ? _AccountScreen.landing : _AccountScreen.settings,
       );
-      return null;
-    } on AccountException catch (error) {
-      return error.message;
     }
   }
 
-  String? _register(String username, String email, String password) {
+  Future<String?> _request(
+    Future<_AccountScreen> Function() submit, {
+    String? successMessage,
+  }) async {
+    if (_busy) return null;
+    setState(() => _busy = true);
     try {
-      widget.store.register(
+      final next = await submit();
+      if (!mounted) return null;
+      _show(next);
+      if (successMessage != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(successMessage)));
+      }
+      return null;
+    } on AccountApiException catch (error) {
+      if (mounted && error.sessionExpired) {
+        _profile = null;
+        _show(_AccountScreen.login);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+        return null;
+      }
+      return error.message;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<String?> _login(String username, String password) {
+    return _request(() async {
+      final profile = await widget.service.login(
+        username: username,
+        password: password,
+      );
+      _profile = profile;
+      return _profileScreen(profile);
+    });
+  }
+
+  Future<String?> _register(String username, String email, String password) {
+    return _request(() async {
+      await widget.service.register(
         username: username,
         email: email,
         password: password,
       );
-      _show(_AccountScreen.login);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Akun demo dibuat. Silakan login.')),
-      );
-      return null;
-    } on AccountException catch (error) {
-      return error.message;
-    }
+      return _AccountScreen.login;
+    }, successMessage: 'Akun berhasil dibuat. Silakan login.');
   }
 
-  String? _saveProfile(String fullName, String domicile, String socialContact) {
-    try {
-      widget.store.updateProfile(
+  Future<String?> _saveProfile(
+    String fullName,
+    String domicile,
+    String socialContact,
+  ) {
+    return _request(() async {
+      _profile = await widget.service.updateProfile(
         fullName: fullName,
         domicile: domicile,
         socialContact: socialContact,
       );
-      _show(_AccountScreen.settings);
-      return null;
-    } on AccountException catch (error) {
-      return error.message;
-    }
+      return _AccountScreen.settings;
+    });
   }
 
-  void _logout() {
-    widget.store.logout();
-    // Replace the visible flow; Back cannot reveal the previous user's profile.
-    _show(_AccountScreen.login);
+  Future<void> _logout() async {
+    final error = await _request(() async {
+      await widget.service.logout();
+      _profile = null;
+      return _AccountScreen.login;
+    });
+    if (mounted && error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final page = switch (_screen) {
+      _AccountScreen.loading => Scaffold(
+        appBar: AppBar(title: const Text('Re&Pair')),
+        body: const Center(
+          child: CircularProgressIndicator(semanticsLabel: 'Memuat akun'),
+        ),
+      ),
+      _AccountScreen.unavailable => AccountPageLayout(
+        title: 'Akun belum dapat dimuat',
+        subtitle: _loadError!,
+        child: FilledButton(
+          onPressed: _restoreSession,
+          child: const Text('Coba lagi'),
+        ),
+      ),
       _AccountScreen.landing => LandingPage(
         onLogin: () => _show(_AccountScreen.login),
         onRegister: () => _show(_AccountScreen.register),
@@ -122,13 +182,13 @@ class _AccountsModuleState extends State<AccountsModule> {
         onBack: _back,
       ),
       _AccountScreen.completeProfile || _AccountScreen.edit => ProfileFormPage(
-        profile: widget.store.currentUser!,
+        profile: _profile!,
         isCompleting: _screen == _AccountScreen.completeProfile,
         onSubmit: _saveProfile,
         onBack: _back,
       ),
       _AccountScreen.settings => SettingsPage(
-        profile: widget.store.currentUser!,
+        profile: _profile!,
         onEdit: () => _show(_AccountScreen.edit),
         onLogout: _logout,
       ),
@@ -144,12 +204,29 @@ class _AccountsModuleState extends State<AccountsModule> {
       ),
       child: PopScope<Object?>(
         canPop:
-            _screen == _AccountScreen.landing ||
-            _screen == _AccountScreen.settings,
+            !_busy &&
+            const {
+              _AccountScreen.loading,
+              _AccountScreen.unavailable,
+              _AccountScreen.landing,
+              _AccountScreen.settings,
+            }.contains(_screen),
         onPopInvokedWithResult: (didPop, result) {
           if (!didPop) _back();
         },
-        child: page,
+        child: Stack(
+          children: [
+            ExcludeFocus(excluding: _busy, child: page),
+            if (_busy) ...[
+              const ModalBarrier(dismissible: false, color: Colors.black26),
+              const Center(
+                child: CircularProgressIndicator(
+                  semanticsLabel: 'Memproses permintaan',
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
