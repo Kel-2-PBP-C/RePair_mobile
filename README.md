@@ -45,8 +45,8 @@ Pada Re&Pair, seluruh transaksi akan dilaksanakan dalam bentuk barter/sukarela (
 Modul ini menangani pendaftaran, tampilan landing, login, Lengkapi Profil, dan Settings menyesuaikan layar mobile. Navbar bersama menampilkan Home, Cart, Posts, dan Settings; berada di bawah pada mobile.
 
 ### a. Alur Pengguna
-1. Pengguna membuka aplikasi mobile dan melihat halaman landing yang menyediakan pilihan Login dan Register.
-2. Pengguna yang belum memiliki akun memilih Register, mengisi data pendaftaran, lalu mengirimkan formulir untuk membuat akun baru.
+1. Pengguna membuka aplikasi mobile dan langsung melihat halaman Login (username dan password) dengan pilihan Register.
+2. Pengguna yang belum memiliki akun memilih Register, mengisi data pendaftaran, lalu mengirimkan formulir. Akun baru langsung masuk ke halaman utama.
 3. Pengguna memilih Login dan memasukkan username serta password. Sistem memvalidasi kredensial dan membuat sesi pengguna jika autentikasi berhasil.
 4. Pengguna melengkapi profil, termasuk domisili dan informasi media sosial yang dapat dihubungi untuk keperluan barter.
 5. Pengguna mengakses halaman Home, Cart, Posts, dan Settings melalui navbar di bagian bawah layar mobile.
@@ -82,7 +82,7 @@ Menggunakan *request* `POST /accounts/logoutapp` untuk mengakhiri sesi pengguna 
 
 ### d. Menjalankan modul Akun
 
-Jalankan server Django dan aplikasi Flutter, lalu tekan **Akun** di halaman utama. Akun yang dibuat di Flutter tersimpan di database situs dan dapat digunakan untuk login kembali. Perintah untuk kedua terminal dan cara menguji alur lengkap tersedia di [README modul Akun](lib/accounts/README.md).
+Jalankan server Django dan aplikasi Flutter. Aplikasi dibuka di halaman Login; setelah login atau register, aplikasi langsung membuka halaman utama, dan tombol **Akun** membuka Lengkapi Profil serta Settings. Akun yang dibuat di Flutter tersimpan di database situs dan dapat digunakan untuk login kembali. Perintah untuk kedua terminal dan cara menguji alur lengkap tersedia di [README modul Akun](lib/accounts/README.md).
 
 <hr>
 
