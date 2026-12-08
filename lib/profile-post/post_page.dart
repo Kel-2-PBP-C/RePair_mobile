@@ -19,13 +19,22 @@ import 'widgets/repair_toast.dart';
 
 /// Main Profile Post screen (`Unggahan Saya` / `Barang yang Anda Unggah`).
 class PostPage extends StatefulWidget {
-  const PostPage({super.key, this.repository, this.onNavTabSelected});
+  const PostPage({
+    super.key,
+    this.repository,
+    this.onNavTabSelected,
+    this.showHeaderBar = true,
+  });
 
   /// Defaults to the live Django DRF client when not injected.
   final ProfilePostRepository? repository;
 
   /// Optional override for bottom navbar tab taps (useful for testing/shell integration).
   final ValueChanged<RepairNavTab>? onNavTabSelected;
+
+  /// Whether to render the top [RepairHeaderBar]; disabled when [MainShell]
+  /// already renders the unified app header above all tabs.
+  final bool showHeaderBar;
 
   @override
   State<PostPage> createState() => _PostPageState();
@@ -273,7 +282,11 @@ class _PostPageState extends State<PostPage> {
       backgroundColor: ProfilePostColors.pageBackground,
       body: Column(
         children: [
-          RepairHeaderBar(showBackButton: Navigator.canPop(context)),
+          if (widget.showHeaderBar)
+            RepairHeaderBar(
+              showBackButton: Navigator.canPop(context),
+              roundedBottom: true,
+            ),
           Expanded(
             child: RefreshIndicator(
               color: ProfilePostColors.brandGreen,

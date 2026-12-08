@@ -176,6 +176,7 @@ class _AuthGateState extends State<AuthGate> {
           accounts: widget.service,
           regions: widget.regionService,
           onSignedOut: _signedOut,
+          showLogo: false,
         ),
       ),
       _GateScreen.loading => const AccountLoadingPage(),

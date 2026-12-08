@@ -12,6 +12,7 @@ import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/widgets/repair_bottom_navbar.dart';
+import 'package:repair_mobile/shared/repair_header_bar.dart';
 
 /// A user who is already signed in with a complete profile.
 class _SignedIn implements AccountService, SettingsService {
@@ -269,5 +270,30 @@ void main() {
 
     expect(find.byKey(const ValueKey('login_username')), findsOneWidget);
     expect(_navbar, findsNothing);
+  });
+
+  testWidgets('MainShell shows unified rounded header without back button on all tabs', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+
+    for (final tab in ['home', 'cart', 'settings', 'posts']) {
+      if (tab != 'home') await _open(tester, tab);
+      final header = find.byKey(const ValueKey('repair_header_bar'));
+      expect(header, findsOneWidget, reason: tab);
+      final widget = tester.widget<RepairHeaderBar>(header);
+      expect(widget.showBackButton, isFalse, reason: tab);
+      expect(widget.roundedBottom, isTrue, reason: tab);
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.byIcon(Icons.arrow_back_ios_new_rounded),
+        ),
+        findsNothing,
+        reason: tab,
+      );
+      expect(find.byType(material.AppBar), findsNothing, reason: tab);
+      expect(find.byType(AppBar), findsNothing, reason: tab);
+    }
   });
 }

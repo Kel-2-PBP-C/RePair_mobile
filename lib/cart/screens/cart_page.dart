@@ -10,7 +10,14 @@ class CartPage extends StatefulWidget {
 
   final void Function(BuildContext, CartItem)? onOpenDetail;
 
-  const CartPage({super.key, this.store, this.onOpenDetail});
+  final bool showAppBar;
+
+  const CartPage({
+    super.key,
+    this.store,
+    this.onOpenDetail,
+    this.showAppBar = true,
+  });
 
   @override
   State<CartPage> createState() => _CartPageState();
@@ -110,12 +117,14 @@ class _CartPageState extends State<CartPage> {
 
     return Scaffold(
       backgroundColor: colors.surface,
-      appBar: AppBar(
-        title: const Text(
-          'My Cart',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: const Text(
+                'My Cart',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            )
+          : null,
       body: AnimatedBuilder(
         animation: store,
         builder: (context, child) {

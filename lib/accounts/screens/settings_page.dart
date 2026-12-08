@@ -64,6 +64,7 @@ class SettingsPage extends StatefulWidget {
     required this.accounts,
     required this.regions,
     required this.onSignedOut,
+    this.showLogo = true,
   });
 
   final SettingsService service;
@@ -77,6 +78,10 @@ class SettingsPage extends StatefulWidget {
   /// Back to Login, with a message for it (after Hapus Akun or an expired
   /// session).
   final ValueChanged<String?> onSignedOut;
+
+  /// Whether compact screens show the inline top RePair logo (disabled when
+  /// [MainShell] already renders [RepairHeaderBar] above all tabs).
+  final bool showLogo;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -393,7 +398,7 @@ class _SettingsPageState extends State<SettingsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (compact)
+              if (compact && widget.showLogo)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
                   child: Center(
