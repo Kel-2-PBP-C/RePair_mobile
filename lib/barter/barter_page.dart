@@ -1,7 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'barter_api_service.dart';
+import 'barter_config.dart';
+
 class BarterPage extends StatefulWidget {
-  const BarterPage({super.key});
+  const BarterPage({super.key, this.service, this.baseUrl});
+
+  /// Bisa diisi service lain (misalnya untuk testing). Kalau null,
+  /// halaman membuat service default yang terhubung ke Django.
+  final BarterApiService? service;
+
+  /// Alamat backend Django. Kalau null memakai [barterDefaultBaseUrl].
+  final String? baseUrl;
 
   @override
   State<BarterPage> createState() => _BarterPageState();
@@ -374,17 +384,78 @@ class _BarterPageState extends State<BarterPage> {
   );
 }
 
-  final List<Map<String, dynamic>> items = [
-    {'name': 'Sepatu', 'condition': 90},
-    {'name': 'Tas', 'condition': 75},
-    {'name': 'Buku', 'condition': 45},
-    {'name': 'Jaket', 'condition': 85},
-  ];
+  // Data sekarang diambil dari Django (bukan data statis lagi).
+  final List<Map<String, dynamic>> items = [];
+  bool isLoading = true;
+  String? errorMessage;
+
+  late final BarterApiService _service;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = widget.service ??
+        BarterApiService(baseUrl: widget.baseUrl ?? barterDefaultBaseUrl);
+    fetchBarters();
+  }
+
+  int _toInt(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse((value ?? '').toString()) ?? 0;
+  }
+
+  // Ubah JSON dari Django ke bentuk Map yang dipakai UI halaman ini.
+  Map<String, dynamic> _fromJson(Map<String, dynamic> json) {
+    return {
+      'id': json['id'],
+      'owner_username': json['owner_username'] ?? '',
+      'name': (json['title'] ?? '').toString(),
+      'description': (json['description'] ?? '').toString(),
+      'condition': _toInt(json['condition_percentage']),
+      'condition_label': json['condition'],
+      'year': _toInt(json['item_year']),
+      'thumbnail': (json['thumbnail'] ?? '').toString(),
+      'replacement': (json['item_replacement'] ?? '').toString(),
+      'location': (json['item_location'] ?? '').toString(),
+      'shipping_method': json['shipping_method'],
+      'status': json['status'],
+    };
+  }
+
+  // READ: ambil daftar barang dari Django REST Framework (GET).
+  Future<void> fetchBarters() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    String? error;
+    List<Map<String, dynamic>> fetched = [];
+
+    try {
+      final rawItems = await _service.fetchItems();
+      fetched = rawItems.map(_fromJson).toList();
+    } on BarterApiException catch (e) {
+      error = e.message;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      // Kalau gagal, data lama tetap dipertahankan (tidak dikosongkan).
+      if (error == null) {
+        items
+          ..clear()
+          ..addAll(fetched);
+      }
+      errorMessage = error;
+      isLoading = false;
+    });
+  }
 
   List<Map<String, dynamic>> get filteredItems {
     return items.where((item) {
       final name = item['name'].toString().toLowerCase();
-      final int condition = item['condition'];
+      final int condition = _toInt(item['condition']);
 
       final matchesSearch =
           name.contains(searchQuery.toLowerCase());
@@ -428,7 +499,10 @@ class _BarterPageState extends State<BarterPage> {
         ],
       ),
 
-      body: SingleChildScrollView(
+      body: RefreshIndicator(
+        onRefresh: fetchBarters,
+        child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -529,11 +603,47 @@ class _BarterPageState extends State<BarterPage> {
             const SizedBox(height: 16),
 
             // Daftar barang
-            if (displayedItems.isEmpty)
+            if (isLoading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
                 child: Center(
-                  child: Text('Barang tidak ditemukan'),
+                  child: CircularProgressIndicator(color: primaryColor),
+                ),
+              )
+            else if (errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Column(
+                    children: [
+                      Text(
+                        errorMessage!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryColor,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: fetchBarters,
+                        child: const Text('Coba Lagi'),
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (displayedItems.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: Text(
+                    items.isEmpty
+                        ? 'Belum ada barang yang tersedia untuk dibarter'
+                        : 'Barang tidak ditemukan',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               )
             else
@@ -599,7 +709,9 @@ class _BarterPageState extends State<BarterPage> {
                                 CrossAxisAlignment.start,
                             children: [
                               Text(
-                                item['name'],
+                                item['name'].toString(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontSize: 16,
@@ -659,6 +771,7 @@ class _BarterPageState extends State<BarterPage> {
             const SizedBox(height: 80),
           ],
         ),
+      ),
       ),
 
       floatingActionButton: FloatingActionButton.extended(
