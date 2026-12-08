@@ -6,6 +6,7 @@ import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
 import 'package:repair_mobile/shared/repair_navbar.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// The signed-in app: one unified top header, one page per tab, and a bottom
 /// navbar matching the web build.
@@ -50,7 +51,7 @@ class _MainShellState extends State<MainShell> {
     };
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6F5),
+      backgroundColor: RepairPalette.scaffoldBg(context),
       body: Column(
         // Paint tab content before the header so the rounded header's drop
         // shadow renders cleanly above every tab without double top insets.
@@ -85,24 +86,74 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
+/// Shared Material theme helper so `package:flutter/material` screens match the
+/// active Light / Emerald Pine Dark theme everywhere, including pushed routes.
+abstract final class RepairMaterialBridge {
+  static material.ThemeData themeData({required bool isDark}) {
+    if (isDark) {
+      return material.ThemeData(
+        useMaterial3: true,
+        brightness: material.Brightness.dark,
+        fontFamily: RepairAppTheme.fontFamily,
+        colorScheme: material.ColorScheme.fromSeed(
+          seedColor: RepairPalette.darkAccentGreen,
+          brightness: material.Brightness.dark,
+          primary: RepairPalette.darkAccentGreen,
+          onPrimary: const material.Color(0xFF081B10),
+          surface: RepairPalette.darkSurface,
+          onSurface: RepairPalette.darkTextPrimary,
+          surfaceContainerHighest: RepairPalette.darkInputFill,
+        ),
+        scaffoldBackgroundColor: RepairPalette.darkScaffold,
+        cardTheme: material.CardThemeData(
+          color: RepairPalette.darkSurface,
+          surfaceTintColor: material.Colors.transparent,
+          shape: material.RoundedRectangleBorder(
+            borderRadius: material.BorderRadius.circular(16),
+          ),
+        ),
+        dialogTheme: const material.DialogThemeData(
+          backgroundColor: RepairPalette.darkSurface,
+          surfaceTintColor: material.Colors.transparent,
+        ),
+        bottomSheetTheme: const material.BottomSheetThemeData(
+          backgroundColor: RepairPalette.darkSurface,
+          surfaceTintColor: material.Colors.transparent,
+        ),
+        floatingActionButtonTheme: const material.FloatingActionButtonThemeData(
+          backgroundColor: RepairPalette.darkBrandFill,
+          foregroundColor: material.Colors.white,
+        ),
+      );
+    }
+    return material.ThemeData(
+      useMaterial3: true,
+      fontFamily: RepairAppTheme.fontFamily,
+      colorScheme: material.ColorScheme.fromSeed(
+        seedColor: RepairPalette.lightBrandGreen,
+        primary: RepairPalette.lightBrandGreen,
+        surface: RepairPalette.lightScaffold,
+      ),
+      scaffoldBackgroundColor: RepairPalette.lightScaffold,
+    );
+  }
+}
+
 /// Barter and Keranjang are built with `package:flutter/material`, so they get
-/// that package's theme (the app's purple seed) and a ScaffoldMessenger for
-/// their SnackBars.
+/// a matching light/dark Material theme and a ScaffoldMessenger for SnackBars.
 class _MaterialModule extends StatelessWidget {
   const _MaterialModule({required this.child});
 
   final Widget child;
 
-  static final _theme = material.ThemeData(
-    colorScheme: material.ColorScheme.fromSeed(
-      seedColor: material.Colors.deepPurple,
-    ),
-  );
+  static final _lightTheme = RepairMaterialBridge.themeData(isDark: false);
+  static final _darkTheme = RepairMaterialBridge.themeData(isDark: true);
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
     return material.Theme(
-      data: _theme,
+      data: isDark ? _darkTheme : _lightTheme,
       child: material.ScaffoldMessenger(child: child),
     );
   }
