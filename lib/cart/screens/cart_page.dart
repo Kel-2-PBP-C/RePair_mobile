@@ -125,7 +125,10 @@ class _CartPageState extends State<CartPage> {
               ),
             )
           : null,
-      body: AnimatedBuilder(
+      body: SafeArea(
+        top: !widget.showAppBar,
+        bottom: false,
+        child: AnimatedBuilder(
         animation: store,
         builder: (context, child) {
           final items = store.searchItems(
@@ -255,6 +258,7 @@ class _CartPageState extends State<CartPage> {
             ],
           );
         },
+        ),
       ),
       floatingActionButton: widget.store == null
           ? FloatingActionButton.extended(

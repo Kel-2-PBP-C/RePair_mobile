@@ -51,28 +51,16 @@ class _MainShellState extends State<MainShell> {
     };
 
     return Scaffold(
+      extendBodyBehindAppBar: true,
       backgroundColor: RepairPalette.scaffoldBg(context),
-      body: Column(
-        // Paint tab content before the header so the rounded header's drop
-        // shadow renders cleanly above every tab without double top insets.
-        verticalDirection: VerticalDirection.up,
-        children: [
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: KeyedSubtree(
-                key: ValueKey('page_${_tab.name}'),
-                child: page,
-              ),
-            ),
-          ),
-          const RepairHeaderBar(
-            key: ValueKey('repair_header_bar'),
-            showBackButton: false,
-            roundedBottom: true,
-          ),
-        ],
+      appBar: const RepairHeaderBar(
+        key: ValueKey('repair_header_bar'),
+        showBackButton: false,
+        roundedBottom: true,
+      ),
+      body: KeyedSubtree(
+        key: ValueKey('page_${_tab.name}'),
+        child: page,
       ),
       // Profile Post sudah menggambar navbar yang sama di halamannya sendiri.
       bottomNavigationBar: _tab == RepairTab.posts

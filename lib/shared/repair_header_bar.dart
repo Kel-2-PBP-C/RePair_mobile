@@ -4,7 +4,7 @@ import 'repair_theme.dart';
 
 /// Shared rounded top header bar featuring the RePair logo and optional
 /// back navigation / theme toggle.
-class RepairHeaderBar extends StatelessWidget {
+class RepairHeaderBar extends StatelessWidget implements PreferredSizeWidget {
   const RepairHeaderBar({
     super.key,
     this.showBackButton = false,
@@ -13,6 +13,12 @@ class RepairHeaderBar extends StatelessWidget {
     this.trailing,
     this.showThemeToggle = true,
   });
+
+  /// Fixed toolbar content height below the system status bar.
+  static const double barHeight = 52.0;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(barHeight);
 
   final bool showBackButton;
   final VoidCallback? onBack;
@@ -50,8 +56,10 @@ class RepairHeaderBar extends StatelessWidget {
       ),
       child: SafeArea(
         bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Container(
+          height: barHeight,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
           child: Row(
             children: [
               if (showBackButton) ...[

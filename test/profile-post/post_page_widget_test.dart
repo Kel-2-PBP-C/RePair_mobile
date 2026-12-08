@@ -43,7 +43,20 @@ Future<void> _pumpPage(
 }
 
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
-  await tester.ensureVisible(finder);
+  final scrollables = find.ancestor(
+    of: finder,
+    matching: find.byType(Scrollable),
+  );
+  if (scrollables.evaluate().isNotEmpty) {
+    // Keep tapped controls clear of the floating RepairHeaderBar and
+    // RepairBottomNavBar instead of aligning them to y = 0 under the header.
+    await Scrollable.ensureVisible(
+      tester.element(finder),
+      alignment: 0.35,
+    );
+  } else {
+    await tester.ensureVisible(finder);
+  }
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();

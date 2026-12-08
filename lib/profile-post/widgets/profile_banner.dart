@@ -25,10 +25,11 @@ class ProfileBanner extends StatelessWidget {
     final filledStars = ratingValue.round().clamp(0, 5);
 
     final isDark = ProfilePostColors.isDark(context);
+    final topInset = MediaQuery.paddingOf(context).top;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      padding: EdgeInsets.fromLTRB(18, 16 + topInset, 18, 18),
       decoration: BoxDecoration(
         gradient: ProfilePostColors.bannerGradientOf(context),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),

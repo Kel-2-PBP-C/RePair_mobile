@@ -280,19 +280,19 @@ class _PostPageState extends State<PostPage> {
   Widget build(BuildContext context) {
     final brandGreen = ProfilePostColors.brandGreenOf(context);
     return Scaffold(
+      extendBodyBehindAppBar: widget.showHeaderBar,
       backgroundColor: ProfilePostColors.pageBackgroundOf(context),
-      body: Column(
-        children: [
-          if (widget.showHeaderBar)
-            RepairHeaderBar(
+      appBar: widget.showHeaderBar
+          ? RepairHeaderBar(
               showBackButton: Navigator.canPop(context),
               roundedBottom: true,
-            ),
-          Expanded(
-            child: RefreshIndicator(
-              color: brandGreen,
-              onRefresh: _loadInitial,
-              child: CustomScrollView(
+            )
+          : null,
+      body: RefreshIndicator(
+        color: brandGreen,
+        edgeOffset: MediaQuery.paddingOf(context).top,
+        onRefresh: _loadInitial,
+        child: CustomScrollView(
                 controller: _scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
@@ -382,9 +382,6 @@ class _PostPageState extends State<PostPage> {
                   const SliverToBoxAdapter(child: SizedBox(height: 92)),
                 ],
               ),
-            ),
-          ),
-        ],
       ),
       floatingActionButton: _CreatePostFab(onPressed: _openCreatePost),
       bottomNavigationBar: RepairBottomNavBar(
