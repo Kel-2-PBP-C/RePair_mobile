@@ -235,4 +235,24 @@ void main() {
     );
     expect(find.text('Buka Pengaturan Akun'), findsOneWidget);
   });
+
+  testWidgets('keeps bottom navbar centered and width-capped on wide viewports', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      repository: DemoProfilePostRepository(),
+      size: const Size(1024, 800),
+    );
+
+    final navRow = find.descendant(
+      of: find.byType(RepairBottomNavBar),
+      matching: find.byType(Row),
+    );
+    expect(navRow, findsOneWidget);
+    final rowRect = tester.getRect(navRow);
+    // 8px horizontal padding + 4 * 112px max tab width = 456px.
+    expect(rowRect.width, lessThanOrEqualTo(456));
+    expect(rowRect.center.dx, closeTo(512, 1));
+  });
 }
