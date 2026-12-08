@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:repair_mobile/barter_details/menu.dart';
 import 'package:repair_mobile/shared/navi.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/screens/cart_page.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
+import 'package:repair_mobile/barter_details/screens/barter_details_screen.dart';
+import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
 
 class ItemCard extends StatelessWidget {
   final ItemHomepage item;
@@ -34,12 +35,31 @@ class ItemCard extends StatelessWidget {
               MaterialPageRoute(builder: (context) => const PostPage()),
             );
           }
+          
+          //TODO: ONLY FOR TESTING PURPOSES
           if (item.name == "Detail Barter") {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => BarterDetails()),
+              MaterialPageRoute(
+                builder: (context) => const BarterDetailsPage(
+                  barterId: 'd27a9fa0-3ba0-4a7b-b074-e3c2f166bc62',
+                ),
+              ),
             );
           }
+
+          //Nanti di production ganti yang ini
+          /*
+          if (item.name == "Detail Barter") {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => BarterDetailsPage(barterId: barang.id),
+              ),
+            );
+          }
+          */
+          
           if (item.name == "Keranjang") {
             Navigator.push(
               context,

@@ -5,6 +5,7 @@ import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/google_sign_in_client.dart';
 import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:repair_mobile/shared/main_shell.dart';
 
 void main() {
@@ -63,6 +64,7 @@ class _MyAppState extends State<MyApp> {
       title: 'Re&Pair',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
       ),
       home: AuthGate(
         service: _accountService,

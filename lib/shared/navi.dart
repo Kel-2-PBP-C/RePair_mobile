@@ -9,7 +9,7 @@ class ItemHomepage {
 }
 
 final List<ItemHomepage> items = [
-  ItemHomepage("Detail barter", Icons.folder),
+  ItemHomepage("Detail Barter", Icons.folder),
   ItemHomepage("Posts", Icons.folder),
   ItemHomepage("Keranjang", Icons.folder),
   ItemHomepage("Barter", Icons.folder),
