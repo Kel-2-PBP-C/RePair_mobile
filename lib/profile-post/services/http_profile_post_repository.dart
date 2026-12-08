@@ -1,23 +1,25 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:repair_mobile/accounts/services/account_api_service.dart';
 
 import '../models/profile_post_models.dart';
 import 'profile_post_repository.dart';
 
 /// Live Django REST Framework client for `/api/profile-post/posts/`.
 ///
-/// Targets `https://noe-andrew-repair.pws.cs.ui.ac.id` by default and forwards
-/// session/CSRF cookies when provided by an authenticated session provider.
+/// Uses [AccountApiService.defaultBaseUrl] when [baseUrl] is omitted and
+/// shares session/CSRF cookies via [AccountApiService.moduleClient] or [cookieProvider].
 class HttpProfilePostRepository implements ProfilePostRepository {
   HttpProfilePostRepository({
-    this.baseUrl = defaultBaseUrl,
+    String? baseUrl,
     http.Client? client,
     this.cookieProvider,
     ProfileUserSummary? fallbackUserSummary,
-  }) : _client = client ?? http.Client(),
+  }) : baseUrl = _trimSlash(baseUrl ?? defaultBaseUrl),
+       _client = client ?? http.Client(),
        _ownsClient = client == null,
        _fallbackUserSummary =
            fallbackUserSummary ??
@@ -27,9 +29,11 @@ class HttpProfilePostRepository implements ProfilePostRepository {
              defaultLocationLabel: 'Kota Depok, Jawa Barat',
            );
 
-  static const String defaultBaseUrl =
-      'https://noe-andrew-repair.pws.cs.ui.ac.id';
+  static String get defaultBaseUrl => AccountApiService.defaultBaseUrl;
   static const Duration _timeout = Duration(seconds: 15);
+
+  static String _trimSlash(String url) =>
+      url.endsWith('/') ? url.substring(0, url.length - 1) : url;
 
   final String baseUrl;
   final http.Client _client;
@@ -65,17 +69,19 @@ class HttpProfilePostRepository implements ProfilePostRepository {
       'Accept': 'application/json',
       if (jsonBody) 'Content-Type': 'application/json',
     };
-    if (mergedCookies.isNotEmpty) {
-      headers['Cookie'] = mergedCookies.entries
-          .map((entry) => '${entry.key}=${entry.value}')
-          .join('; ');
-      final csrf = mergedCookies['csrftoken'];
-      if (includeCsrf && csrf != null && csrf.isNotEmpty) {
-        headers['X-CSRFToken'] = csrf;
+    if (!kIsWeb) {
+      if (mergedCookies.isNotEmpty) {
+        headers['Cookie'] = mergedCookies.entries
+            .map((entry) => '${entry.key}=${entry.value}')
+            .join('; ');
+      }
+      if (includeCsrf) {
+        headers['Referer'] = '$baseUrl/';
       }
     }
-    if (includeCsrf) {
-      headers['Referer'] = baseUrl;
+    final csrf = mergedCookies['csrftoken'];
+    if (includeCsrf && csrf != null && csrf.isNotEmpty) {
+      headers['X-CSRFToken'] = csrf;
     }
     return headers;
   }
@@ -113,10 +119,6 @@ class HttpProfilePostRepository implements ProfilePostRepository {
     } on TimeoutException {
       throw const ProfilePostException(
         'Koneksi ke server habis waktu. Silakan coba lagi.',
-      );
-    } on SocketException {
-      throw const ProfilePostException(
-        'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
       );
     } on http.ClientException {
       throw const ProfilePostException(
@@ -178,7 +180,47 @@ class HttpProfilePostRepository implements ProfilePostRepository {
 
   @override
   Future<ProfileUserSummary> fetchUserSummary() async {
-    return _fallbackUserSummary;
+    final uri = _endpoint('/api/accounts/profile/');
+    try {
+      final response = await _send(
+        () => _client.get(
+          uri,
+          headers: _headers(includeCsrf: false, jsonBody: false),
+        ),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return _fallbackUserSummary;
+      }
+      final decoded = _decodeBody(response);
+      if (decoded is! Map<String, dynamic>) {
+        return _fallbackUserSummary;
+      }
+
+      final fullName = (decoded['full_name'] ?? '').toString().trim();
+      final username = (decoded['username'] ?? '').toString().trim();
+      final domicile = (decoded['domicile'] ?? '').toString().trim();
+      final domicileCode = (decoded['domicile_code'] ?? '').toString().trim();
+
+      final displayName = fullName.isNotEmpty
+          ? fullName
+          : (username.isNotEmpty
+                ? username
+                : _fallbackUserSummary.displayName);
+      final hasLocation = domicile.isNotEmpty || domicileCode.isNotEmpty;
+
+      return ProfileUserSummary(
+        displayName: displayName,
+        defaultLocationCode: hasLocation
+            ? domicileCode
+            : _fallbackUserSummary.defaultLocationCode,
+        defaultLocationLabel: hasLocation
+            ? domicile
+            : _fallbackUserSummary.defaultLocationLabel,
+        subtitle: username.isNotEmpty ? '@$username' : '',
+      );
+    } on ProfilePostException {
+      return _fallbackUserSummary;
+    }
   }
 
   @override

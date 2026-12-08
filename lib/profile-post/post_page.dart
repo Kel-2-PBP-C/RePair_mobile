@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
-import 'package:repair_mobile/screens/cart_page.dart';
+import 'package:repair_mobile/cart/screens/cart_page.dart';
 
 import 'models/profile_post_models.dart';
 import 'screens/post_detail_page.dart';
 import 'screens/post_form_page.dart';
-import 'services/demo_profile_post_repository.dart';
 import 'services/http_profile_post_repository.dart';
 import 'services/profile_post_repository.dart';
 import 'theme/profile_post_theme.dart';
@@ -65,7 +64,6 @@ class _PostPageState extends State<PostPage> {
   void initState() {
     super.initState();
     _ownsRepository = widget.repository == null;
-    // LOCAL DEMO SWITCH (uncommitted): swap back to HttpProfilePostRepository() before PR.
     _repository = widget.repository ?? HttpProfilePostRepository();
     _scrollController.addListener(_onScroll);
     _loadInitial();
@@ -233,15 +231,11 @@ class _PostPageState extends State<PostPage> {
           context,
         ).pushReplacement(MaterialPageRoute(builder: (_) => const CartPage()));
       case RepairNavTab.settings:
-        try {
-          Navigator.of(context).pushNamed('/accounts');
-        } catch (_) {
-          showRepairToast(
-            context,
-            message: 'Halaman pengaturan akun belum tersedia.',
-            isError: true,
-          );
-        }
+        showRepairToast(
+          context,
+          message: 'Buka tab Settings dari halaman utama untuk mengelola akun.',
+          isError: true,
+        );
     }
   }
 
