@@ -13,6 +13,7 @@ import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/widgets/repair_bottom_navbar.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// A user who is already signed in with a complete profile.
 class _SignedIn implements AccountService, SettingsService {
@@ -295,5 +296,58 @@ void main() {
       expect(find.byType(material.AppBar), findsNothing, reason: tab);
       expect(find.byType(AppBar), findsNothing, reason: tab);
     }
+  });
+
+  testWidgets('Theme toggle switches between Light and Emerald Pine dark mode', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+
+    final toggle = find.byKey(const ValueKey('theme_mode_toggle'));
+    expect(toggle, findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<Scaffold>(find.byType(Scaffold).first)
+          .backgroundColor,
+      RepairPalette.darkScaffold,
+    );
+
+    await _open(tester, 'posts');
+    expect(
+      tester
+          .widget<DecoratedBox>(
+            find
+                .descendant(
+                  of: find.byType(RepairBottomNavBar),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          )
+          .decoration,
+      isA<BoxDecoration>().having(
+        (d) => d.color,
+        'dark navbar surface',
+        RepairPalette.darkSurface,
+      ),
+    );
+
+    await tester.tap(_postsNav('settings'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Scaffold>(find.byKey(const ValueKey('settings_page'))).backgroundColor,
+      RepairPalette.darkScaffold,
+    );
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(find.byKey(const ValueKey('settings_page'))).backgroundColor,
+      Colors.white,
+    );
   });
 }

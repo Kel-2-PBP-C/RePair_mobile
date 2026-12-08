@@ -8,39 +8,150 @@ import 'package:repair_mobile/accounts/services/region_service.dart';
 import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
 import 'package:repair_mobile/accounts/widgets/location_picker.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
-/// Colors of the web's `accounts/css/settings.css`. The web cards are cream
-/// (`--surface: #fffefa`); the app uses white instead.
-abstract final class _Web {
-  static const ink = Color(0xFF244B37);
-  static const muted = Color(0xFF677266);
-  static const line = Color(0xFFE0E5D7);
-  static const field = Color(0xFFD6DDCE);
-  static const focus = Color(0xFF8FAA64);
-  static const invalid = Color(0xFFA63E36);
-  static const formError = Color(0xFFA32D37);
-  static const soft = Color(0xFFF7F9F4);
-  static const softInk = Color(0xFF596456);
-  static const avatar = Color(0xFFE8F1E2);
-  static const leaf = Color(0xFF315B3B);
-  static const chipLine = Color(0xFFDFE4D9);
-  static const chipInk = Color(0xFF52614F);
-  static const chipOnLine = Color(0xFFCFE0BF);
-  static const chipOn = Color(0xFFEDF3E5);
-  static const marker = Color(0xFF527B4A);
-  static const dangerLine = Color(0xFFF0D7D2);
-  static const dangerSoft = Color(0xFFFFF7F5);
-  static const dangerButton = Color(0xFFC0392B);
-  static const dangerButtonLine = Color(0xFFA92C36);
-  static const messageLine = Color(0xFFD2DFC1);
-  static const reauthHint = Color(0xFF945E4A);
+/// Palette for Profil & Pengaturan matching light `settings.css` and the
+/// Emerald Pine dark theme.
+class _SettingsPalette {
+  const _SettingsPalette({
+    required this.isDark,
+    required this.scaffold,
+    required this.card,
+    required this.inputFill,
+    required this.ink,
+    required this.muted,
+    required this.line,
+    required this.field,
+    required this.focus,
+    required this.invalid,
+    required this.formError,
+    required this.soft,
+    required this.softInk,
+    required this.avatar,
+    required this.leaf,
+    required this.chipLine,
+    required this.chipInk,
+    required this.chipOnLine,
+    required this.chipOn,
+    required this.chipHover,
+    required this.marker,
+    required this.dangerLine,
+    required this.dangerSoft,
+    required this.dangerHover,
+    required this.dangerButton,
+    required this.dangerButtonLine,
+    required this.messageLine,
+    required this.reauthHint,
+    required this.hint,
+    required this.checkboxBorder,
+  });
+
+  final bool isDark;
+  final Color scaffold;
+  final Color card;
+  final Color inputFill;
+  final Color ink;
+  final Color muted;
+  final Color line;
+  final Color field;
+  final Color focus;
+  final Color invalid;
+  final Color formError;
+  final Color soft;
+  final Color softInk;
+  final Color avatar;
+  final Color leaf;
+  final Color chipLine;
+  final Color chipInk;
+  final Color chipOnLine;
+  final Color chipOn;
+  final Color chipHover;
+  final Color marker;
+  final Color dangerLine;
+  final Color dangerSoft;
+  final Color dangerHover;
+  final Color dangerButton;
+  final Color dangerButtonLine;
+  final Color messageLine;
+  final Color reauthHint;
+  final Color hint;
+  final Color checkboxBorder;
+
+  static const light = _SettingsPalette(
+    isDark: false,
+    scaffold: Colors.white,
+    card: Colors.white,
+    inputFill: Colors.white,
+    ink: Color(0xFF244B37),
+    muted: Color(0xFF677266),
+    line: Color(0xFFE0E5D7),
+    field: Color(0xFFD6DDCE),
+    focus: Color(0xFF8FAA64),
+    invalid: Color(0xFFA63E36),
+    formError: Color(0xFFA32D37),
+    soft: Color(0xFFF7F9F4),
+    softInk: Color(0xFF596456),
+    avatar: Color(0xFFE8F1E2),
+    leaf: Color(0xFF315B3B),
+    chipLine: Color(0xFFDFE4D9),
+    chipInk: Color(0xFF52614F),
+    chipOnLine: Color(0xFFCFE0BF),
+    chipOn: Color(0xFFEDF3E5),
+    chipHover: Color(0xFFF5F7F2),
+    marker: Color(0xFF527B4A),
+    dangerLine: Color(0xFFF0D7D2),
+    dangerSoft: Color(0xFFFFF7F5),
+    dangerHover: Color(0xFFFFEBE7),
+    dangerButton: Color(0xFFC0392B),
+    dangerButtonLine: Color(0xFFA92C36),
+    messageLine: Color(0xFFD2DFC1),
+    reauthHint: Color(0xFF945E4A),
+    hint: Color(0xFF8B9585),
+    checkboxBorder: Color(0xFF767676),
+  );
+
+  static const dark = _SettingsPalette(
+    isDark: true,
+    scaffold: RepairPalette.darkScaffold,
+    card: RepairPalette.darkSurface,
+    inputFill: RepairPalette.darkInputFill,
+    ink: RepairPalette.darkTextPrimary,
+    muted: RepairPalette.darkTextMuted,
+    line: RepairPalette.darkBorder,
+    field: RepairPalette.darkBorder,
+    focus: RepairPalette.darkAccentGreen,
+    invalid: RepairPalette.darkDangerText,
+    formError: RepairPalette.darkDangerText,
+    soft: RepairPalette.darkSurfaceElevated,
+    softInk: RepairPalette.darkTextBody,
+    avatar: RepairPalette.darkAccentSoft,
+    leaf: RepairPalette.darkAccentGreen,
+    chipLine: RepairPalette.darkBorder,
+    chipInk: RepairPalette.darkTextBody,
+    chipOnLine: Color(0xFF2D6A45),
+    chipOn: RepairPalette.darkAccentSoft,
+    chipHover: Color(0xFF24342B),
+    marker: RepairPalette.darkAccentGreen,
+    dangerLine: RepairPalette.darkDangerLine,
+    dangerSoft: RepairPalette.darkDangerSoft,
+    dangerHover: Color(0xFF521D20),
+    dangerButton: RepairPalette.darkDangerFill,
+    dangerButtonLine: Color(0xFFB83B3B),
+    messageLine: Color(0xFF2D6A45),
+    reauthHint: Color(0xFFE9A08B),
+    hint: RepairPalette.darkTextMuted,
+    checkboxBorder: RepairPalette.darkTextMuted,
+  );
+
+  static _SettingsPalette of(BuildContext context) =>
+      RepairPalette.isDark(context) ? dark : light;
 }
 
 /// Plus Jakarta Sans at any weight the web uses (650 included).
 TextStyle _text(
   double size,
   double weight, {
-  Color color = _Web.ink,
+  Color color = const Color(0xFF244B37),
   double? height,
   double letterSpacing = 0,
 }) {
@@ -332,6 +443,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = _SettingsPalette.of(context);
     final settings = _settings;
     final Widget body;
     if (settings != null) {
@@ -339,37 +451,53 @@ class _SettingsPageState extends State<SettingsPage> {
     } else if (_loadError != null) {
       body = _LoadError(message: _loadError!, onRetry: _load);
     } else {
-      body = const Center(
+      body = Center(
         child: CircularProgressIndicator(
-          color: Brand.greenDark,
+          color: palette.leaf,
           semanticsLabel: 'Memuat Profil & Pengaturan',
         ),
       );
     }
 
     return Theme(
-      // Date picker dan dropdown memakai hijau RePair, bukan ungu bawaan.
+      // Date picker dan dropdown memakai warna RePair, bukan ungu bawaan.
       data: theme.copyWith(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Brand.greenDark,
-          primary: Brand.greenDark,
-          surface: Colors.white,
+        colorScheme: palette.isDark
+            ? ColorScheme.fromSeed(
+                seedColor: palette.leaf,
+                brightness: Brightness.dark,
+                primary: palette.leaf,
+                onPrimary: const Color(0xFF081B10),
+                surface: palette.card,
+                onSurface: palette.ink,
+              )
+            : ColorScheme.fromSeed(
+                seedColor: Brand.greenDark,
+                primary: Brand.greenDark,
+                surface: Colors.white,
+              ),
+        textTheme: theme.textTheme.apply(
+          fontFamily: Brand.fontFamily,
+          bodyColor: palette.ink,
+          displayColor: palette.ink,
         ),
-        textTheme: theme.textTheme.apply(fontFamily: Brand.fontFamily),
       ),
       child: Scaffold(
         key: const ValueKey('settings_page'),
-        backgroundColor: Colors.white,
+        backgroundColor: palette.scaffold,
         body: SafeArea(
           bottom: false,
           child: Stack(
             children: [
               ExcludeFocus(excluding: _busy, child: body),
               if (_busy) ...[
-                const ModalBarrier(dismissible: false, color: Colors.white54),
-                const Center(
+                ModalBarrier(
+                  dismissible: false,
+                  color: palette.isDark ? Colors.black54 : Colors.white54,
+                ),
+                Center(
                   child: CircularProgressIndicator(
-                    color: Brand.greenDark,
+                    color: palette.leaf,
                     semanticsLabel: 'Memproses permintaan',
                   ),
                 ),
@@ -382,6 +510,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _page(BuildContext context, AccountSettings settings) {
+    final palette = _SettingsPalette.of(context);
     final compact = Brand.isCompact(context);
     final width = MediaQuery.sizeOf(context).width;
     final profileCard = _profileCard(settings, compact);
@@ -399,21 +528,16 @@ class _SettingsPageState extends State<SettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (compact && widget.showLogo)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
-                  child: Center(
-                    child: Image.asset(
-                      'assets/images/repair_logo.png',
-                      width: 150,
-                      semanticLabel: 'RePair',
-                    ),
-                  ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(0, 14, 0, 6),
+                  child: Center(child: RepairBrandLogo(width: 150)),
                 ),
               Text(
                 'Profil & Pengaturan',
                 style: _text(
                   compact ? 30 : math.min(50, math.max(32, width * .042)),
                   650,
+                  color: palette.ink,
                   height: 1.15,
                   letterSpacing: compact ? -1 : -1.5,
                 ),
@@ -421,7 +545,7 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 6),
               Text(
                 'Kelola data diri, kategori favorit, dan keamanan akunmu.',
-                style: _text(14, 400, color: _Web.muted, height: 1.6),
+                style: _text(14, 400, color: palette.muted, height: 1.6),
               ),
               SizedBox(height: compact ? 18 : 24),
               if (compact) ...[
@@ -449,6 +573,7 @@ class _SettingsPageState extends State<SettingsPage> {
   /// `.settings-profile-card`: avatar, name, email, Username and Lokasi, plus
   /// the other profile fields while editing.
   Widget _profileCard(AccountSettings settings, bool compact) {
+    final palette = _SettingsPalette.of(context);
     final initials = settings.initials.isNotEmpty
         ? settings.initials
         : settings.username
@@ -468,8 +593,8 @@ class _SettingsPageState extends State<SettingsPage> {
           Container(
             margin: EdgeInsets.only(bottom: compact ? 20 : 28),
             padding: EdgeInsets.only(bottom: compact ? 16 : 22),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: _Web.line)),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: palette.line)),
             ),
             child: Row(
               children: [
@@ -477,14 +602,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   width: compact ? 50 : 58,
                   height: compact ? 50 : 58,
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: _Web.avatar,
+                  decoration: BoxDecoration(
+                    color: palette.avatar,
                     shape: BoxShape.circle,
                   ),
                   child: ExcludeSemantics(
                     child: Text(
                       initials,
-                      style: _text(compact ? 19 : 22, 700, color: _Web.leaf),
+                      style: _text(
+                        compact ? 19 : 22,
+                        700,
+                        color: palette.leaf,
+                      ),
                     ),
                   ),
                 ),
@@ -497,13 +626,23 @@ class _SettingsPageState extends State<SettingsPage> {
                         settings.fullName.isNotEmpty
                             ? settings.fullName
                             : settings.username,
-                        style: _text(compact ? 17 : 19, 650, height: 1.45),
+                        style: _text(
+                          compact ? 17 : 19,
+                          650,
+                          color: palette.ink,
+                          height: 1.45,
+                        ),
                       ),
                       Text(
                         settings.email.isNotEmpty
                             ? settings.email
                             : 'Email belum diisi',
-                        style: _text(13, 400, color: _Web.muted, height: 1.45),
+                        style: _text(
+                          13,
+                          400,
+                          color: palette.muted,
+                          height: 1.45,
+                        ),
                       ),
                     ],
                   ),
@@ -534,8 +673,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     service: widget.regions,
                     controller: _location,
                     onCodeChanged: (code) => _domicileCode = code,
-                    decoration: _Input.decoration(),
-                    style: _Input.style,
+                    decoration: _Input.decoration(palette),
+                    style: _Input.textStyle(palette),
                   )
                 // Seperti web: menyentuh Lokasi membuka mode edit.
                 : _Input(
@@ -586,7 +725,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 suffixIcon: IconButton(
                   tooltip: 'Pilih tanggal',
                   onPressed: _pickBirthDate,
-                  color: _Web.softInk,
+                  color: palette.softInk,
                   icon: const Icon(Icons.calendar_today_outlined, size: 19),
                 ),
               ),
@@ -749,6 +888,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _preferences(bool compact) {
+    final palette = _SettingsPalette.of(context);
+    final inputStyle = _Input.textStyle(palette);
     return _AccountForm(
       intro: 'Sesuaikan notifikasi, privasi profil, dan bahasa aplikasi.',
       compact: compact,
@@ -781,14 +922,14 @@ class _SettingsPageState extends State<SettingsPage> {
               ])
                 DropdownMenuItem(
                   value: value,
-                  child: Text(label, style: _Input.style),
+                  child: Text(label, style: inputStyle),
                 ),
             ],
-            style: _Input.style,
-            dropdownColor: Colors.white,
+            style: inputStyle,
+            dropdownColor: palette.card,
             borderRadius: BorderRadius.circular(10),
-            iconEnabledColor: _Web.softInk,
-            decoration: _Input.decoration(radius: 10),
+            iconEnabledColor: palette.softInk,
+            decoration: _Input.decoration(palette, radius: 10),
           ),
         ),
         if (_preferencesError != null) _FormError(_preferencesError!),
@@ -927,34 +1068,36 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
-/// `.settings-card`: white card with the web's soft green shadow.
+/// `.settings-card`: card with the web's soft green shadow (dark Emerald Pine in dark mode).
 class _Card extends StatelessWidget {
   const _Card({
     required this.child,
     required this.padding,
     required this.radius,
     required this.shadowAlpha,
-    this.borderColor = _Web.line,
+    this.borderColor,
   });
 
   final Widget child;
   final EdgeInsets padding;
   final double radius;
   final double shadowAlpha;
-  final Color borderColor;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: palette.card,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: borderColor ?? palette.line),
         boxShadow: [
           BoxShadow(
-            // box-shadow: 0 8px 26px rgb(36 75 55 / 7%)
-            color: const Color(0xFF244B37).withValues(alpha: shadowAlpha),
+            color: palette.isDark
+                ? Colors.black.withValues(alpha: 0.35)
+                : const Color(0xFF244B37).withValues(alpha: shadowAlpha),
             offset: const Offset(0, 8),
             blurRadius: 26,
           ),
@@ -987,15 +1130,17 @@ class _Field extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final helpStyle = _text(12, 400, color: _Web.muted, height: 1.6);
+    final palette = _SettingsPalette.of(context);
+    final labelStyle = _text(13, 600, color: palette.ink);
+    final helpStyle = _text(12, 400, color: palette.muted, height: 1.6);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            Flexible(child: Text(label, style: _text(13, 600))),
+            Flexible(child: Text(label, style: labelStyle)),
             if (required)
-              ExcludeSemantics(child: Text(' *', style: _text(13, 600))),
+              ExcludeSemantics(child: Text(' *', style: labelStyle)),
           ],
         ),
         const SizedBox(height: 6),
@@ -1019,7 +1164,7 @@ class _Field extends StatelessWidget {
   }
 }
 
-/// `.settings-field input`: white, 46px tall, rounded green-grey border.
+/// `.settings-field input`: white/dark surface, 46px tall, rounded border.
 class _Input extends StatelessWidget {
   const _Input({
     required this.fieldKey,
@@ -1047,9 +1192,11 @@ class _Input extends StatelessWidget {
   final TextInputType? keyboardType;
   final Iterable<String>? autofillHints;
 
-  static final style = _text(14, 400, height: 1.4);
+  static TextStyle textStyle(_SettingsPalette palette) =>
+      _text(14, 400, color: palette.ink, height: 1.4);
 
-  static InputDecoration decoration({
+  static InputDecoration decoration(
+    _SettingsPalette palette, {
     double radius = 10,
     String? hintText,
     Widget? suffixIcon,
@@ -1061,23 +1208,25 @@ class _Input extends StatelessWidget {
     return InputDecoration(
       isDense: true,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: palette.inputFill,
       hoverColor: Colors.transparent,
       hintText: hintText,
-      hintStyle: _text(14, 400, color: const Color(0xFF8B9585)),
+      hintStyle: _text(14, 400, color: palette.hint),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       suffixIcon: suffixIcon,
-      border: border(_Web.field),
-      enabledBorder: border(_Web.field),
-      disabledBorder: border(_Web.field),
-      focusedBorder: border(_Web.focus),
-      errorBorder: border(_Web.invalid),
-      focusedErrorBorder: border(_Web.invalid),
+      border: border(palette.field),
+      enabledBorder: border(palette.field),
+      disabledBorder: border(palette.field),
+      focusedBorder: border(palette.focus),
+      errorBorder: border(palette.invalid),
+      focusedErrorBorder: border(palette.invalid),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
+    final style = textStyle(palette);
     return TextFormField(
       key: fieldKey,
       controller: controller,
@@ -1091,12 +1240,13 @@ class _Input extends StatelessWidget {
       keyboardType: keyboardType,
       autofillHints: readOnly ? null : autofillHints,
       mouseCursor: readOnly ? SystemMouseCursors.basic : null,
-      style: enabled ? style : style.copyWith(color: _Web.softInk),
-      cursorColor: Brand.greenDark,
+      style: enabled ? style : style.copyWith(color: palette.softInk),
+      cursorColor: palette.leaf,
       decoration: decoration(
+        palette,
         hintText: hintText,
         suffixIcon: suffixIcon,
-      ).copyWith(fillColor: enabled ? Colors.white : _Web.soft),
+      ).copyWith(fillColor: enabled ? palette.inputFill : palette.soft),
     );
   }
 }
@@ -1117,13 +1267,14 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     return Container(
       constraints: BoxConstraints(minHeight: compact ? 76 : 88),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       decoration: BoxDecoration(
-        color: _Web.soft,
+        color: palette.soft,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _Web.line),
+        border: Border.all(color: palette.line),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1131,12 +1282,17 @@ class _Stat extends StatelessWidget {
           Text(
             value ?? '—',
             textAlign: TextAlign.center,
-            style: _text(compact ? 21 : 24, 700, height: 1.25),
+            style: _text(
+              compact ? 21 : 24,
+              700,
+              color: palette.ink,
+              height: 1.25,
+            ),
           ),
           Text(
             label,
             textAlign: TextAlign.center,
-            style: _text(12, 600, color: _Web.softInk, height: 1.6),
+            style: _text(12, 600, color: palette.softInk, height: 1.6),
           ),
           if (value == null)
             Padding(
@@ -1144,7 +1300,7 @@ class _Stat extends StatelessWidget {
               child: Text(
                 'Belum ada data',
                 textAlign: TextAlign.center,
-                style: _text(11, 400, color: _Web.muted, height: 1.6),
+                style: _text(11, 400, color: palette.muted, height: 1.6),
               ),
             ),
         ],
@@ -1173,7 +1329,8 @@ class _CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? _Web.leaf : _Web.chipInk;
+    final palette = _SettingsPalette.of(context);
+    final color = selected ? palette.leaf : palette.chipInk;
     final radius = BorderRadius.circular(999);
     return Semantics(
       button: onTap != null,
@@ -1183,16 +1340,16 @@ class _CategoryChip extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: radius,
-          hoverColor: const Color(0xFFF5F7F2),
+          hoverColor: palette.chipHover,
           child: Ink(
             padding: compact
                 ? const EdgeInsets.symmetric(horizontal: 10, vertical: 5)
                 : const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: selected ? _Web.chipOn : Colors.white,
+              color: selected ? palette.chipOn : palette.card,
               borderRadius: radius,
               border: Border.all(
-                color: selected ? _Web.chipOnLine : _Web.chipLine,
+                color: selected ? palette.chipOnLine : palette.chipLine,
               ),
             ),
             child: ConstrainedBox(
@@ -1401,8 +1558,9 @@ class _Details extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = danger ? _Web.dangerLine : _Web.line;
-    final color = danger ? _Web.invalid : _Web.ink;
+    final palette = _SettingsPalette.of(context);
+    final line = danger ? palette.dangerLine : palette.line;
+    final color = danger ? palette.invalid : palette.ink;
     final radius = compact ? 13.0 : 14.0;
     return _Card(
       padding: EdgeInsets.zero,
@@ -1432,7 +1590,7 @@ class _Details extends StatelessWidget {
                       child: CustomPaint(
                         size: const Size(12, 12),
                         painter: _MarkerPainter(
-                          danger ? _Web.invalid : _Web.marker,
+                          danger ? palette.invalid : palette.marker,
                         ),
                       ),
                     ),
@@ -1502,6 +1660,7 @@ class _AccountForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     final gap = SizedBox(height: compact ? 16 : 18);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1511,7 +1670,7 @@ class _AccountForm extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             hint!,
-            style: _text(14, 400, color: _Web.reauthHint, height: 1.6),
+            style: _text(14, 400, color: palette.reauthHint, height: 1.6),
           ),
         ],
         const SizedBox(height: 24),
@@ -1531,13 +1690,20 @@ class _Heading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 6),
       child: Semantics(
         header: true,
         child: Text(
           text,
-          style: _text(20, 650, height: 1.3, letterSpacing: -.6),
+          style: _text(
+            20,
+            650,
+            color: palette.ink,
+            height: 1.3,
+            letterSpacing: -.6,
+          ),
         ),
       ),
     );
@@ -1551,7 +1717,8 @@ class _Muted extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(text, style: _text(14, 400, color: _Web.muted, height: 1.6));
+    final palette = _SettingsPalette.of(context);
+    return Text(text, style: _text(14, 400, color: palette.muted, height: 1.6));
   }
 }
 
@@ -1570,6 +1737,7 @@ class _CheckboxField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     return MergeSemantics(
       child: InkWell(
         onTap: () => onChanged(!value),
@@ -1582,8 +1750,9 @@ class _CheckboxField extends StatelessWidget {
               child: Checkbox(
                 value: value,
                 onChanged: (checked) => onChanged(checked ?? false),
-                activeColor: _Web.marker,
-                side: const BorderSide(color: Color(0xFF767676), width: 1.2),
+                activeColor: palette.marker,
+                checkColor: palette.isDark ? const Color(0xFF081B10) : Colors.white,
+                side: BorderSide(color: palette.checkboxBorder, width: 1.2),
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 visualDensity: VisualDensity.compact,
               ),
@@ -1592,7 +1761,10 @@ class _CheckboxField extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Text(label, style: _text(14, 400, height: 1.6)),
+                child: Text(
+                  label,
+                  style: _text(14, 400, color: palette.ink, height: 1.6),
+                ),
               ),
             ),
           ],
@@ -1622,18 +1794,19 @@ class _FormButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     final Widget button = danger
         ? Material(
             key: buttonKey,
-            color: _Web.dangerButton,
+            color: palette.dangerButton,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
-              side: const BorderSide(color: _Web.dangerButtonLine),
+              side: BorderSide(color: palette.dangerButtonLine),
             ),
             child: InkWell(
               onTap: onPressed,
               borderRadius: BorderRadius.circular(8),
-              hoverColor: _Web.dangerButtonLine,
+              hoverColor: palette.dangerButtonLine,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),
                 child: Padding(
@@ -1673,14 +1846,15 @@ class _PlainLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     return TextButton(
       onPressed: onTap,
       style: TextButton.styleFrom(
-        foregroundColor: _Web.ink,
+        foregroundColor: palette.ink,
         minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       ),
-      child: Text(label, style: _text(13, 600)),
+      child: Text(label, style: _text(13, 600, color: palette.ink)),
     );
   }
 }
@@ -1693,17 +1867,18 @@ class _LogoutButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     final radius = BorderRadius.circular(9);
     return Material(
-      color: _Web.dangerSoft,
+      color: palette.dangerSoft,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: const BorderSide(color: _Web.dangerLine),
+        side: BorderSide(color: palette.dangerLine),
       ),
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,
-        hoverColor: const Color(0xFFFFEBE7),
+        hoverColor: palette.dangerHover,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 38),
           child: Padding(
@@ -1713,7 +1888,7 @@ class _LogoutButton extends StatelessWidget {
               heightFactor: 1,
               child: Text(
                 'Keluar dari Akun',
-                style: _text(13, 600, color: _Web.invalid),
+                style: _text(13, 600, color: palette.invalid),
               ),
             ),
           ),
@@ -1731,17 +1906,21 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     return Semantics(
       liveRegion: true,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          color: _Web.chipOn,
+          color: palette.chipOn,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: _Web.messageLine),
+          border: Border.all(color: palette.messageLine),
         ),
-        child: Text(message, style: _text(14, 400, height: 1.6)),
+        child: Text(
+          message,
+          style: _text(14, 400, color: palette.ink, height: 1.6),
+        ),
       ),
     );
   }
@@ -1756,12 +1935,13 @@ class _FormError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     return Semantics(
       liveRegion: true,
       child: Text(
         message,
         textAlign: center ? TextAlign.center : TextAlign.start,
-        style: _text(13, 400, color: _Web.formError, height: 1.6),
+        style: _text(13, 400, color: palette.formError, height: 1.6),
       ),
     );
   }
@@ -1775,6 +1955,7 @@ class _LoadError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = _SettingsPalette.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -1784,7 +1965,7 @@ class _LoadError extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: _text(14, 400, color: _Web.muted, height: 1.6),
+              style: _text(14, 400, color: palette.muted, height: 1.6),
             ),
             const SizedBox(height: 16),
             SizedBox(
