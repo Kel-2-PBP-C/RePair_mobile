@@ -327,6 +327,53 @@ class _BarterPageState extends State<BarterPage> {
   );
 }
 
+  Future<void> showDeleteDialog(Map<String, dynamic> item) async {
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        backgroundColor: Colors.white,
+        title: const Text(
+          'Hapus Barang',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.red,
+          ),
+        ),
+        content: Text(
+          'Apakah kamu yakin ingin menghapus ${item['name']}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              setState(() {
+                items.remove(item);
+              });
+
+              Navigator.pop(dialogContext);
+
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Barang berhasil dihapus'),
+                ),
+              );
+            },
+            child: const Text('Hapus'),
+          ),
+        ],
+      );
+    },
+  );
+}
+
   final List<Map<String, dynamic>> items = [
     {'name': 'Sepatu', 'condition': 90},
     {'name': 'Tas', 'condition': 75},
@@ -569,23 +616,37 @@ class _BarterPageState extends State<BarterPage> {
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   IconButton(
+                                      constraints: const BoxConstraints(),
+                                    padding: const EdgeInsets.all(4),
                                     tooltip: 'Edit Barang',
                                     icon: const Icon(
                                       Icons.edit_outlined,
-                                      color: primaryColor,
+                                        color: primaryColor,
                                     ),
                                     onPressed: () => showEditDialog(item),
                                   ),
                                   IconButton(
-                                    tooltip: 'Keranjang',
+                                    constraints: const BoxConstraints(),
+                                      padding: const EdgeInsets.all(4),
+                                  tooltip: 'Hapus Barang',
                                     icon: const Icon(
-                                      Icons.add_shopping_cart,
-                                      color: primaryColor,
+                                      Icons.delete_outline,
+                                        color: Colors.red,
+                                      ),
+                                    onPressed: () => showDeleteDialog(item),
                                     ),
-                                    onPressed: () {},
-                                  ),
-                                ],
-                              ),
+                                    IconButton(
+                                    constraints: const BoxConstraints(),
+                                      padding: const EdgeInsets.all(4),
+                                      tooltip: 'Keranjang',
+                                      icon: const Icon(
+                                          Icons.add_shopping_cart,
+                                          color: primaryColor,
+                                          ),
+                                            onPressed: () {},
+                                          ),
+                                    ],
+                                ),
                             ],
                           ),
                         ),
