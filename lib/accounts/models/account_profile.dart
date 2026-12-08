@@ -1,3 +1,12 @@
+/// `Profile.CATEGORY_CHOICES` in Django, in the same order.
+const profileCategories = [
+  ('elektronik', 'Elektronik'),
+  ('buku', 'Buku'),
+  ('pakaian', 'Pakaian'),
+  ('perabot', 'Perabot'),
+  ('hobi', 'Hobi'),
+];
+
 /// Profile information used by the accounts module.
 class AccountProfile {
   const AccountProfile({
@@ -5,31 +14,54 @@ class AccountProfile {
     required this.email,
     this.fullName = '',
     this.domicile = '',
+    this.domicileCode = '',
     this.socialContact = '',
+    this.preferredCategories = const [],
+    this.isComplete = false,
   });
+
+  factory AccountProfile.fromJson(Map<String, dynamic> json) {
+    if (json case {
+      'username': String username,
+      'email': String email,
+      'full_name': String fullName,
+      'domicile': String domicile,
+      'social_contact': String socialContact,
+      'is_complete': bool isComplete,
+    }) {
+      return AccountProfile(
+        username: username,
+        email: email,
+        fullName: fullName,
+        domicile: domicile,
+        // Server lama belum mengirim kode wilayah dan kategori.
+        domicileCode: json['domicile_code'] is String
+            ? json['domicile_code'] as String
+            : '',
+        socialContact: socialContact,
+        preferredCategories: [
+          for (final category
+              in json['preferred_categories'] is List
+                  ? json['preferred_categories'] as List
+                  : const [])
+            if (category is String) category,
+        ],
+        isComplete: isComplete,
+      );
+    }
+    throw const FormatException('Format profil dari server tidak sesuai.');
+  }
 
   final String username;
   final String email;
   final String fullName;
   final String domicile;
+
+  /// BogorTech city code such as `32.76`; empty when the location was typed.
+  final String domicileCode;
   final String socialContact;
 
-  bool get isComplete =>
-      fullName.trim().isNotEmpty &&
-      domicile.trim().isNotEmpty &&
-      socialContact.trim().isNotEmpty;
-
-  AccountProfile copyWith({
-    String? fullName,
-    String? domicile,
-    String? socialContact,
-  }) {
-    return AccountProfile(
-      username: username,
-      email: email,
-      fullName: fullName ?? this.fullName,
-      domicile: domicile ?? this.domicile,
-      socialContact: socialContact ?? this.socialContact,
-    );
-  }
+  /// Category values from Django, e.g. `buku` and `hobi`.
+  final List<String> preferredCategories;
+  final bool isComplete;
 }
