@@ -278,8 +278,9 @@ class _PostPageState extends State<PostPage> {
 
   @override
   Widget build(BuildContext context) {
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
     return Scaffold(
-      backgroundColor: ProfilePostColors.pageBackground,
+      backgroundColor: ProfilePostColors.pageBackgroundOf(context),
       body: Column(
         children: [
           if (widget.showHeaderBar)
@@ -289,7 +290,7 @@ class _PostPageState extends State<PostPage> {
             ),
           Expanded(
             child: RefreshIndicator(
-              color: ProfilePostColors.brandGreen,
+              color: brandGreen,
               onRefresh: _loadInitial,
               child: CustomScrollView(
                 controller: _scrollController,
@@ -309,10 +310,10 @@ class _PostPageState extends State<PostPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Barang yang Anda Unggah',
                             style: TextStyle(
-                              color: ProfilePostColors.black,
+                              color: ProfilePostColors.textPrimaryOf(context),
                               fontSize: 16.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -394,14 +395,13 @@ class _PostPageState extends State<PostPage> {
   }
 
   List<Widget> _buildPostsSlivers() {
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
     if (_isInitialLoading) {
-      return const [
+      return [
         SliverFillRemaining(
           hasScrollBody: false,
           child: Center(
-            child: CircularProgressIndicator(
-              color: ProfilePostColors.brandGreen,
-            ),
+            child: CircularProgressIndicator(color: brandGreen),
           ),
         ),
       ];
@@ -465,16 +465,16 @@ class _PostPageState extends State<PostPage> {
         ),
       ),
       if (_isLoadingMore)
-        const SliverToBoxAdapter(
+        SliverToBoxAdapter(
           child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 18),
+            padding: const EdgeInsets.symmetric(vertical: 18),
             child: Center(
               child: SizedBox(
                 width: 24,
                 height: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: ProfilePostColors.brandGreen,
+                  color: brandGreen,
                 ),
               ),
             ),
@@ -488,8 +488,8 @@ class _PostPageState extends State<PostPage> {
               child: OutlinedButton(
                 key: const ValueKey('load_more_posts_btn'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: ProfilePostColors.brandGreen,
-                  side: const BorderSide(color: ProfilePostColors.brandGreen),
+                  foregroundColor: brandGreen,
+                  side: BorderSide(color: brandGreen),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
                   ),
@@ -517,13 +517,22 @@ class _SearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ProfilePostColors.isDark(context);
+    final muted = ProfilePostColors.mutedTextOf(context);
+    final textPrimary = ProfilePostColors.textPrimaryOf(context);
+
     return Container(
       decoration: BoxDecoration(
-        color: ProfilePostColors.white,
+        color: ProfilePostColors.surfaceOf(context),
         borderRadius: BorderRadius.circular(24),
+        border: isDark
+            ? Border.all(color: ProfilePostColors.borderOf(context))
+            : null,
         boxShadow: [
           BoxShadow(
-            color: ProfilePostColors.black.withValues(alpha: 0.05),
+            color: ProfilePostColors.black.withValues(
+              alpha: isDark ? 0.25 : 0.05,
+            ),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -536,20 +545,18 @@ class _SearchBar extends StatelessWidget {
             key: const ValueKey('posts_search_input'),
             controller: controller,
             onChanged: onChanged,
+            style: TextStyle(color: textPrimary, fontSize: 13.5),
             decoration: InputDecoration(
               hintText: 'Cari barang, deskripsi, atau barang tukaran',
-              hintStyle: const TextStyle(
-                color: ProfilePostColors.mutedGrey,
-                fontSize: 13,
-              ),
-              prefixIcon: const Icon(
+              hintStyle: TextStyle(color: muted, fontSize: 13),
+              prefixIcon: Icon(
                 Icons.search_rounded,
-                color: ProfilePostColors.mutedGrey,
+                color: muted,
                 size: 20,
               ),
               suffixIcon: value.text.isNotEmpty
                   ? IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
+                      icon: Icon(Icons.close_rounded, size: 18, color: muted),
                       onPressed: onClear,
                     )
                   : null,
@@ -585,12 +592,13 @@ class _FilterChipsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textPrimary = ProfilePostColors.textPrimaryOf(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           Material(
-            color: ProfilePostColors.white,
+            color: ProfilePostColors.surfaceOf(context),
             borderRadius: BorderRadius.circular(20),
             child: InkWell(
               key: const ValueKey('open_filter_sheet_btn'),
@@ -603,23 +611,25 @@ class _FilterChipsRow extends StatelessWidget {
                 ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: ProfilePostColors.borderLight),
+                  border: Border.all(
+                    color: ProfilePostColors.borderOf(context),
+                  ),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
                       Icons.add_rounded,
                       size: 16,
-                      color: ProfilePostColors.black,
+                      color: textPrimary,
                     ),
-                    SizedBox(width: 4),
+                    const SizedBox(width: 4),
                     Text(
                       'Filter',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: ProfilePostColors.black,
+                        color: textPrimary,
                       ),
                     ),
                   ],
@@ -671,6 +681,7 @@ class _YellowChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fg = ProfilePostColors.filterYellowForegroundOf(context);
     return Material(
       color: ProfilePostColors.filterYellow,
       borderRadius: BorderRadius.circular(20),
@@ -684,19 +695,15 @@ class _YellowChip extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: const TextStyle(
-                  color: ProfilePostColors.white,
+                style: TextStyle(
+                  color: fg,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               if (onRemove != null) ...[
                 const SizedBox(width: 4),
-                const Icon(
-                  Icons.close_rounded,
-                  size: 14,
-                  color: ProfilePostColors.white,
-                ),
+                Icon(Icons.close_rounded, size: 14, color: fg),
               ],
             ],
           ),
@@ -717,11 +724,11 @@ class _CreatePostFab extends StatelessWidget {
       width: 56,
       height: 56,
       decoration: BoxDecoration(
-        gradient: ProfilePostColors.bannerGradient,
+        gradient: ProfilePostColors.bannerGradientOf(context),
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: ProfilePostColors.brandGreen.withValues(alpha: 0.32),
+            color: ProfilePostColors.brandFillOf(context).withValues(alpha: 0.4),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -758,35 +765,36 @@ class _EmptyPostsState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = ProfilePostColors.mutedTextOf(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: ProfilePostColors.white,
+          color: ProfilePostColors.surfaceOf(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: ProfilePostColors.borderLight),
+          border: Border.all(color: ProfilePostColors.borderOf(context)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 28,
-              backgroundColor: ProfilePostColors.inputFill,
+              backgroundColor: ProfilePostColors.inputFillOf(context),
               child: Icon(
                 Icons.inventory_2_outlined,
-                color: ProfilePostColors.mutedGrey,
+                color: muted,
                 size: 28,
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'Belum ada post yang cocok',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: ProfilePostColors.black,
+                color: ProfilePostColors.textPrimaryOf(context),
               ),
             ),
             const SizedBox(height: 6),
@@ -795,10 +803,7 @@ class _EmptyPostsState extends StatelessWidget {
                   ? 'Ubah filter pencarian atau reset untuk melihat semua barang Anda.'
                   : 'Tekan tombol + untuk mulai mengunggah barang barter pertama Anda.',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: ProfilePostColors.mutedGrey,
-              ),
+              style: TextStyle(fontSize: 12.5, color: muted),
             ),
             const SizedBox(height: 16),
             if (hasActiveFilters)
@@ -808,7 +813,7 @@ class _EmptyPostsState extends StatelessWidget {
               )
             else
               FilledButton.icon(
-                style: ProfilePostStyles.primaryButton(),
+                style: ProfilePostStyles.primaryButton(context: context),
                 onPressed: onCreatePost,
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Tambah Barang'),
@@ -840,19 +845,19 @@ class _ErrorStateCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
-          color: ProfilePostColors.white,
+          color: ProfilePostColors.surfaceOf(context),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: ProfilePostColors.borderLight),
+          border: Border.all(color: ProfilePostColors.borderOf(context)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             CircleAvatar(
               radius: 26,
-              backgroundColor: ProfilePostColors.dangerRedSoft,
+              backgroundColor: ProfilePostColors.dangerSoftOf(context),
               child: Icon(
                 isAuthError ? Icons.lock_outline : Icons.cloud_off_rounded,
-                color: ProfilePostColors.dangerRed,
+                color: ProfilePostColors.dangerTextOf(context),
                 size: 26,
               ),
             ),
@@ -860,10 +865,10 @@ class _ErrorStateCard extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: ProfilePostColors.black,
+                color: ProfilePostColors.textPrimaryOf(context),
               ),
             ),
             const SizedBox(height: 16),
@@ -874,7 +879,7 @@ class _ErrorStateCard extends StatelessWidget {
               children: [
                 if (onOpenLogin != null)
                   FilledButton(
-                    style: ProfilePostStyles.primaryButton(),
+                    style: ProfilePostStyles.primaryButton(context: context),
                     onPressed: onOpenLogin,
                     child: const Text('Buka Pengaturan Akun'),
                   ),

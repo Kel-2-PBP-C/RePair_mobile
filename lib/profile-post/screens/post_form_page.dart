@@ -180,9 +180,17 @@ class _PostFormPageState extends State<PostFormPage> {
     final requiresCategory =
         !widget.isEdit ||
         (widget.initialPost?.categoryCode.isNotEmpty ?? false);
+    final isDark = ProfilePostColors.isDark(context);
+    final surface = ProfilePostColors.surfaceOf(context);
+    final border = ProfilePostColors.borderOf(context);
+    final textPrimary = ProfilePostColors.textPrimaryOf(context);
+    final textBody = ProfilePostColors.textBodyOf(context);
+    final muted = ProfilePostColors.mutedTextOf(context);
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
+    final fieldTextStyle = TextStyle(color: textPrimary, fontSize: 13.5);
 
     return Scaffold(
-      backgroundColor: ProfilePostColors.pageBackground,
+      backgroundColor: ProfilePostColors.pageBackgroundOf(context),
       body: Column(
         children: [
           const RepairHeaderBar(showBackButton: true, roundedBottom: true),
@@ -198,8 +206,8 @@ class _PostFormPageState extends State<PostFormPage> {
                     children: [
                       Text(
                         widget.isEdit ? 'Edit Barang' : 'Tambah Barang',
-                        style: const TextStyle(
-                          color: ProfilePostColors.brandGreen,
+                        style: TextStyle(
+                          color: brandGreen,
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                         ),
@@ -208,12 +216,13 @@ class _PostFormPageState extends State<PostFormPage> {
                       Container(
                         padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
                         decoration: BoxDecoration(
-                          color: ProfilePostColors.white,
+                          color: surface,
                           borderRadius: BorderRadius.circular(18),
+                          border: isDark ? Border.all(color: border) : null,
                           boxShadow: [
                             BoxShadow(
                               color: ProfilePostColors.black.withValues(
-                                alpha: 0.05,
+                                alpha: isDark ? 0.28 : 0.05,
                               ),
                               blurRadius: 14,
                               offset: const Offset(0, 4),
@@ -231,27 +240,25 @@ class _PostFormPageState extends State<PostFormPage> {
                                   vertical: 10,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: ProfilePostColors.pageBackground,
+                                  color: ProfilePostColors.pageBackgroundOf(context),
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: ProfilePostColors.borderLight,
-                                  ),
+                                  border: Border.all(color: border),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Icon(
                                       Icons.info_outline_rounded,
                                       size: 16,
-                                      color: ProfilePostColors.mutedGrey,
+                                      color: muted,
                                     ),
-                                    SizedBox(width: 8),
+                                    const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
                                         'Status otomatis Tersedia. Lokasi mengikuti domisili akun dan dapat diubah.',
                                         style: TextStyle(
                                           fontSize: 11.5,
-                                          color: ProfilePostColors.textBody,
+                                          color: textBody,
                                         ),
                                       ),
                                     ),
@@ -263,10 +270,12 @@ class _PostFormPageState extends State<PostFormPage> {
                               TextFormField(
                                 key: const ValueKey('post_form_title'),
                                 controller: _titleCtrl,
+                                style: fieldTextStyle,
                                 textCapitalization:
                                     TextCapitalization.sentences,
                                 textInputAction: TextInputAction.next,
                                 decoration: ProfilePostStyles.filledInput(
+                                  context: context,
                                   hintText: 'Mis. Eiger Backpack 25L',
                                 ),
                                 validator: (value) {
@@ -281,9 +290,11 @@ class _PostFormPageState extends State<PostFormPage> {
                               TextFormField(
                                 key: const ValueKey('post_form_thumbnail'),
                                 controller: _thumbnailCtrl,
+                                style: fieldTextStyle,
                                 keyboardType: TextInputType.url,
                                 textInputAction: TextInputAction.next,
                                 decoration: ProfilePostStyles.filledInput(
+                                  context: context,
                                   hintText: 'https://...',
                                 ),
                                 validator: (value) {
@@ -305,11 +316,13 @@ class _PostFormPageState extends State<PostFormPage> {
                               TextFormField(
                                 key: const ValueKey('post_form_description'),
                                 controller: _descriptionCtrl,
+                                style: fieldTextStyle,
                                 minLines: 3,
                                 maxLines: 5,
                                 textCapitalization:
                                     TextCapitalization.sentences,
                                 decoration: ProfilePostStyles.filledInput(
+                                  context: context,
                                   hintText: 'Jelaskan kondisi detail dan kelengkapan barang',
                                 ),
                                 validator: (value) {
@@ -324,8 +337,11 @@ class _PostFormPageState extends State<PostFormPage> {
                               DropdownButtonFormField<PostCategory>(
                                 key: const ValueKey('post_form_category'),
                                 initialValue: _selectedCategory,
+                                dropdownColor: surface,
+                                style: fieldTextStyle,
                                 isExpanded: true,
                                 decoration: ProfilePostStyles.filledInput(
+                                  context: context,
                                   hintText: 'Pilih kategori',
                                 ),
                                 items: PostCategory.values
@@ -334,9 +350,7 @@ class _PostFormPageState extends State<PostFormPage> {
                                         value: category,
                                         child: Text(
                                           category.label,
-                                          style: const TextStyle(
-                                            fontSize: 13.5,
-                                          ),
+                                          style: fieldTextStyle,
                                         ),
                                       ),
                                     )
@@ -355,17 +369,19 @@ class _PostFormPageState extends State<PostFormPage> {
                               DropdownButtonFormField<PostCondition>(
                                 key: const ValueKey('post_form_condition'),
                                 initialValue: _selectedCondition,
+                                dropdownColor: surface,
+                                style: fieldTextStyle,
                                 isExpanded: true,
-                                decoration: ProfilePostStyles.filledInput(),
+                                decoration: ProfilePostStyles.filledInput(
+                                  context: context,
+                                ),
                                 items: PostCondition.values
                                     .map(
                                       (condition) => DropdownMenuItem(
                                         value: condition,
                                         child: Text(
                                           condition.label,
-                                          style: const TextStyle(
-                                            fontSize: 13.5,
-                                          ),
+                                          style: fieldTextStyle,
                                         ),
                                       ),
                                     )
@@ -381,8 +397,10 @@ class _PostFormPageState extends State<PostFormPage> {
                               TextFormField(
                                 key: const ValueKey('post_form_replacement'),
                                 controller: _replacementCtrl,
+                                style: fieldTextStyle,
                                 textInputAction: TextInputAction.next,
                                 decoration: ProfilePostStyles.filledInput(
+                                  context: context,
                                   hintText: 'Mis. Mouse wireless',
                                 ),
                               ),
@@ -408,10 +426,10 @@ class _PostFormPageState extends State<PostFormPage> {
                                           MaterialTapTargetSize.shrinkWrap,
                                     ),
                                     onPressed: _useAccountDomicile,
-                                    child: const Text(
+                                    child: Text(
                                       'Domisili akun',
                                       style: TextStyle(
-                                        color: ProfilePostColors.brandGreen,
+                                        color: brandGreen,
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -423,6 +441,7 @@ class _PostFormPageState extends State<PostFormPage> {
                               TextFormField(
                                 key: const ValueKey('post_form_location'),
                                 controller: _locationCtrl,
+                                style: fieldTextStyle,
                                 onChanged: _onLocationChanged,
                                 onTap: () {
                                   if (_regionResults.isEmpty) {
@@ -430,6 +449,7 @@ class _PostFormPageState extends State<PostFormPage> {
                                   }
                                 },
                                 decoration: ProfilePostStyles.filledInput(
+                                  context: context,
                                   hintText: 'Ketik nama kota/kabupaten',
                                 ),
                                 validator: (value) {
@@ -451,33 +471,30 @@ class _PostFormPageState extends State<PostFormPage> {
                                     maxHeight: 150,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: ProfilePostColors.offWhite,
+                                    color: ProfilePostColors.offWhiteOf(context),
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: ProfilePostColors.borderLight,
-                                    ),
+                                    border: Border.all(color: border),
                                   ),
                                   child: ListView.separated(
                                     shrinkWrap: true,
                                     itemCount: _regionResults.length,
-                                    separatorBuilder: (_, _) => const Divider(
-                                      height: 1,
-                                      color: ProfilePostColors.borderLight,
-                                    ),
+                                    separatorBuilder: (_, _) =>
+                                        Divider(height: 1, color: border),
                                     itemBuilder: (context, index) {
                                       final region = _regionResults[index];
                                       return ListTile(
                                         dense: true,
                                         visualDensity: VisualDensity.compact,
-                                        leading: const Icon(
+                                        leading: Icon(
                                           Icons.location_on_outlined,
                                           size: 16,
-                                          color: ProfilePostColors.brandGreen,
+                                          color: brandGreen,
                                         ),
                                         title: Text(
                                           region.name,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 12.5,
+                                            color: textPrimary,
                                           ),
                                         ),
                                         onTap: () {
@@ -498,7 +515,9 @@ class _PostFormPageState extends State<PostFormPage> {
                                 children: [
                                   FilledButton(
                                     key: const ValueKey('post_form_cancel'),
-                                    style: ProfilePostStyles.dangerButton(),
+                                    style: ProfilePostStyles.dangerButton(
+                                      context: context,
+                                    ),
                                     onPressed: _isSubmitting
                                         ? null
                                         : () => Navigator.of(context).pop(),
@@ -507,7 +526,9 @@ class _PostFormPageState extends State<PostFormPage> {
                                   const SizedBox(width: 10),
                                   FilledButton(
                                     key: const ValueKey('post_form_submit'),
-                                    style: ProfilePostStyles.primaryButton(),
+                                    style: ProfilePostStyles.primaryButton(
+                                      context: context,
+                                    ),
                                     onPressed: _isSubmitting ? null : _submit,
                                     child: Text(
                                       _isSubmitting ? 'Menyimpan...' : 'Simpan',
@@ -543,8 +564,8 @@ class _FieldLabel extends StatelessWidget {
       padding: EdgeInsets.only(bottom: bottomPadding),
       child: Text(
         text,
-        style: const TextStyle(
-          color: ProfilePostColors.black,
+        style: TextStyle(
+          color: ProfilePostColors.textPrimaryOf(context),
           fontSize: 13,
           fontWeight: FontWeight.w700,
         ),

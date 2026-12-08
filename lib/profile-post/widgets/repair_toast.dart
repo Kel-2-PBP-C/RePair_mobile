@@ -112,11 +112,13 @@ class RepairToastCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentColor =
-        isError ? ProfilePostColors.dangerRed : ProfilePostColors.brandGreen;
+    final isDark = ProfilePostColors.isDark(context);
+    final accentColor = isError
+        ? ProfilePostColors.dangerTextOf(context)
+        : ProfilePostColors.brandGreenOf(context);
     final badgeColor = isError
-        ? ProfilePostColors.dangerRedSoft
-        : ProfilePostColors.successBadgeBg;
+        ? ProfilePostColors.dangerSoftOf(context)
+        : ProfilePostColors.successBadgeBgOf(context);
     final iconData = isError ? Icons.close_rounded : Icons.check_rounded;
 
     return Semantics(
@@ -124,12 +126,14 @@ class RepairToastCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          color: ProfilePostColors.white,
+          color: ProfilePostColors.surfaceOf(context),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ProfilePostColors.borderLight),
+          border: Border.all(color: ProfilePostColors.borderOf(context)),
           boxShadow: [
             BoxShadow(
-              color: ProfilePostColors.black.withValues(alpha: 0.10),
+              color: ProfilePostColors.black.withValues(
+                alpha: isDark ? 0.36 : 0.10,
+              ),
               blurRadius: 18,
               offset: const Offset(0, 6),
             ),
@@ -150,8 +154,8 @@ class RepairToastCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   message,
-                  style: const TextStyle(
-                    color: ProfilePostColors.black,
+                  style: TextStyle(
+                    color: ProfilePostColors.textPrimaryOf(context),
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     height: 1.35,
@@ -168,7 +172,11 @@ class RepairToastCard extends StatelessWidget {
                     color: badgeColor,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(iconData, color: ProfilePostColors.white, size: 20),
+                  child: Icon(
+                    iconData,
+                    color: isDark ? accentColor : ProfilePostColors.white,
+                    size: 20,
+                  ),
                 ),
               ),
             ],

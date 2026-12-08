@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/profile_post_theme.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 enum RepairNavTab {
   home('Home', 'assets/images/nav_home.png'),
@@ -27,16 +26,17 @@ class RepairBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: ProfilePostColors.white,
+      decoration: BoxDecoration(
+        color: RepairPalette.surface(context),
         border: Border(
-          top: BorderSide(color: ProfilePostColors.borderLight),
+          top: BorderSide(color: RepairPalette.border(context)),
         ),
         boxShadow: [
           BoxShadow(
-            color: Color(0x38111827),
-            offset: Offset(0, -8),
+            color: isDark ? const Color(0x66000000) : const Color(0x38111827),
+            offset: const Offset(0, -8),
             blurRadius: 24,
             spreadRadius: -14,
           ),
@@ -91,18 +91,18 @@ class _NavTabItem extends StatefulWidget {
 }
 
 class _NavTabItemState extends State<_NavTabItem> {
-  static const Color _inactiveColor = Color(0xFF6B7280);
-  static const Color _pressedPillColor = Color(0xFFE5E7EB);
   bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    final tintColor =
-        widget.isActive ? ProfilePostColors.brandGreen : _inactiveColor;
+    final isDark = RepairPalette.isDark(context);
+    final tintColor = widget.isActive
+        ? RepairPalette.brandGreen(context)
+        : RepairPalette.textMuted(context);
     final pillColor = widget.isActive
-        ? ProfilePostColors.brandGreenSoft
+        ? RepairPalette.brandGreenSoft(context)
         : _pressed
-        ? _pressedPillColor
+        ? (isDark ? const Color(0xFF25352C) : const Color(0xFFE5E7EB))
         : Colors.transparent;
 
     return Semantics(

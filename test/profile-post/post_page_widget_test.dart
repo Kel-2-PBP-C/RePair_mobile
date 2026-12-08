@@ -7,6 +7,7 @@ import 'package:repair_mobile/profile-post/services/demo_profile_post_repository
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/widgets/repair_bottom_navbar.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 Widget _wrapPage(Widget child) {
   return MaterialApp(
@@ -254,5 +255,33 @@ void main() {
     // 8px horizontal padding + 4 * 112px max tab width = 456px.
     expect(rowRect.width, lessThanOrEqualTo(456));
     expect(rowRect.center.dx, closeTo(512, 1));
+  });
+
+  testWidgets('renders PostPage cleanly in Emerald Pine dark mode', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(400, 820);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: RepairAppTheme.light(),
+        darkTheme: RepairAppTheme.dark(),
+        themeMode: ThemeMode.dark,
+        home: PostPage(repository: DemoProfilePostRepository()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      RepairPalette.darkScaffold,
+    );
+    expect(find.text('Eiger Backpack 25L'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
