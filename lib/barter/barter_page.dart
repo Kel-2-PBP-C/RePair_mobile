@@ -1,17 +1,30 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import 'barter_api_service.dart';
 import 'barter_config.dart';
+import 'barter_form_dialog.dart';
 
 class BarterPage extends StatefulWidget {
-  const BarterPage({super.key, this.service, this.baseUrl});
+  const BarterPage({
+    super.key,
+    this.service,
+    this.baseUrl,
+    this.authProvider,
+  });
 
-  /// Bisa diisi service lain (misalnya untuk testing). Kalau null,
-  /// halaman membuat service default yang terhubung ke Django.
+  /// Bisa diisi service lain (misalnya untuk testing). Kalau diisi,
+  /// [baseUrl] dan [authProvider] diabaikan.
   final BarterApiService? service;
 
   /// Alamat backend Django. Kalau null memakai [barterDefaultBaseUrl].
+  /// Saat diintegrasikan, isi dengan `AccountApiService.baseUrl`.
   final String? baseUrl;
+
+  /// Sesi login dari modul accounts (cookie `sessionid` + `csrftoken`).
+  /// Kalau null, Main Page hanya bisa Read (Post/Edit/Hapus butuh login).
+  final BarterAuthProvider? authProvider;
 
   @override
   State<BarterPage> createState() => _BarterPageState();
@@ -24,161 +37,37 @@ class _BarterPageState extends State<BarterPage> {
   String searchQuery = '';
   String selectedFilter = 'Semua';
 
+  // CREATE: dialog Post Barang -> POST ke Django.
   Future<void> showAddDialog() async {
-  final formKey = GlobalKey<FormState>();
+    final auth = await _service.currentAuth();
+    if (!mounted) return;
+    if (auth == null) {
+      _showSnackBar('Silakan login terlebih dahulu untuk memposting barang.');
+      return;
+    }
 
-  String name = '';
-  String description = '';
-  String condition = '';
-  String year = '';
-  String thumbnail = '';
-  String replacement = '';
-  String location = '';
+    final created = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => BarterFormDialog(
+        title: 'Post Barang',
+        submitLabel: 'Post Barang',
+        onSubmit: _service.createItem,
+      ),
+    );
+    if (created == null || !mounted) return;
 
-  await showDialog<void>(
-    context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text(
-          'Post Barang',
-          style: TextStyle(
-            color: primaryColor,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: SizedBox(
-          width: 400,
-          child: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Barang',
-                    ),
-                    onChanged: (value) => name = value,
-                    validator: (value) =>
-                        value == null || value.trim().isEmpty
-                            ? 'Nama barang wajib diisi'
-                            : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    decoration: const InputDecoration(
-                      labelText: 'URL Foto Barang',
-                      prefixIcon: Icon(Icons.image_outlined),
-                    ),
-                    onChanged: (value) => thumbnail = value,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    decoration: const InputDecoration(
-                      labelText: 'Deskripsi Barang',
-                    ),
-                    maxLines: 3,
-                    onChanged: (value) => description = value,
-                    validator: (value) =>
-                        (value ?? '').trim().length < 15
-                            ? 'Minimal 15 karakter'
-                            : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    decoration: const InputDecoration(
-                      labelText: 'Tahun Barang',
-                    ),
-                    keyboardType: TextInputType.number,
-                    onChanged: (value) => year = value,
-                    validator: (value) {
-                      final number = int.tryParse(value ?? '');
-                      if (number == null || number <= 0) {
-                        return 'Masukkan tahun yang valid';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    decoration: const InputDecoration(
-                      labelText: 'Kondisi Barang (%)',
-                    ),
-                    keyboardType: TextInputType.number,
-                    onChanged: (value) => condition = value,
-                    validator: (value) {
-                      final number = int.tryParse(value ?? '');
-                      if (number == null ||
-                          number < 0 ||
-                          number > 100) {
-                        return 'Masukkan angka 0–100';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    decoration: const InputDecoration(
-                      labelText: 'Lokasi Barang',
-                      prefixIcon: Icon(Icons.location_on_outlined),
-                    ),
-                    onChanged: (value) => location = value,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    decoration: const InputDecoration(
-                      labelText: 'Barang yang Diinginkan',
-                    ),
-                    onChanged: (value) => replacement = value,
-                    validator: (value) =>
-                        value == null || value.trim().isEmpty
-                            ? 'Wajib diisi'
-                            : null,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              if (!formKey.currentState!.validate()) {
-                return;
-              }
+    setState(() => selectedFilter = 'Semua');
+    _showSnackBar('Barang berhasil diposting');
+    // Ambil ulang dari Django supaya daftar sama persis dengan database.
+    await fetchBarters();
+  }
 
-              setState(() {
-                items.add({
-                  'name': name.trim(),
-                  'description': description.trim(),
-                  'condition': int.parse(condition),
-                  'year': int.parse(year),
-                  'thumbnail': thumbnail.trim(),
-                  'replacement': replacement.trim(),
-                  'location': location.trim(),
-                });
-
-                selectedFilter = 'Semua';
-              });
-
-              Navigator.pop(dialogContext);
-            },
-            child: const Text('Post Barang'),
-          ),
-        ],
-      );
-    },
-  );
-}
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   Future<void> showEditDialog(Map<String, dynamic> item) async {
   final formKey = GlobalKey<FormState>();
@@ -395,9 +284,31 @@ class _BarterPageState extends State<BarterPage> {
   void initState() {
     super.initState();
     _service = widget.service ??
-        BarterApiService(baseUrl: widget.baseUrl ?? barterDefaultBaseUrl);
+        BarterApiService(
+          client: _createHttpClient(),
+          baseUrl: widget.baseUrl ?? barterDefaultBaseUrl,
+          authProvider: widget.authProvider,
+        );
     fetchBarters();
   }
+
+  @override
+  void dispose() {
+    // Service bawaan halaman ditutup di sini; service dari luar tidak.
+    if (widget.service == null) _service.close();
+    super.dispose();
+  }
+
+  static http.Client _createHttpClient() {
+    final client = http.Client();
+    if (kIsWeb) {
+      // Di web, cookie sesi Django hanya ikut terkirim kalau
+      // withCredentials aktif (sama seperti session_client_web milik accounts).
+      (client as dynamic).withCredentials = true;
+    }
+    return client;
+  }
+
 
   int _toInt(dynamic value) {
     if (value is int) return value;
