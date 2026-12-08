@@ -24,12 +24,15 @@ class ProfileBanner extends StatelessWidget {
     final ratingValue = stats.rating.value;
     final filledStars = ratingValue.round().clamp(0, 5);
 
+    final isDark = ProfilePostColors.isDark(context);
+    final topInset = MediaQuery.paddingOf(context).top;
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-      decoration: const BoxDecoration(
-        gradient: ProfilePostColors.bannerGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+      padding: EdgeInsets.fromLTRB(18, 16 + topInset, 18, 18),
+      decoration: BoxDecoration(
+        gradient: ProfilePostColors.bannerGradientOf(context),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,11 +42,12 @@ class ProfileBanner extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 28,
-                backgroundColor: ProfilePostColors.white,
+                backgroundColor:
+                    isDark ? ProfilePostColors.surfaceOf(context) : ProfilePostColors.white,
                 child: Text(
                   user.initials,
-                  style: const TextStyle(
-                    color: ProfilePostColors.brandGreen,
+                  style: TextStyle(
+                    color: ProfilePostColors.brandGreenOf(context),
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                   ),
@@ -176,10 +180,11 @@ class _PeriodSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ProfilePostColors.isDark(context);
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: ProfilePostColors.black.withValues(alpha: 0.18),
+        color: ProfilePostColors.black.withValues(alpha: isDark ? 0.34 : 0.18),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -194,7 +199,9 @@ class _PeriodSelector extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? ProfilePostColors.white
+                    ? (isDark
+                        ? ProfilePostColors.brandFillOf(context)
+                        : ProfilePostColors.white)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(7),
               ),
@@ -204,7 +211,9 @@ class _PeriodSelector extends StatelessWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   color: isSelected
-                      ? ProfilePostColors.brandGreen
+                      ? (isDark
+                          ? ProfilePostColors.white
+                          : ProfilePostColors.brandGreen)
                       : ProfilePostColors.white,
                 ),
               ),

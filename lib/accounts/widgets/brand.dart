@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// Colors, type and sizes from the web's `accounts/static/accounts/css/brand.css`.
 abstract final class Brand {
@@ -27,11 +28,16 @@ abstract final class Brand {
   static const profileError = Color(0xFFA52D22);
   static const optionSelected = Color(0xFFE5F4E9);
 
-  /// White input with a grey border, as `.brand-profile-field input`.
+  /// White input (or dark Emerald Pine fill) with a grey/forest border.
   static InputDecoration profileInput({
     required bool compact,
     Widget? prefixIcon,
+    BuildContext? context,
   }) {
+    final isDark = context != null && RepairPalette.isDark(context);
+    final borderColor = isDark ? RepairPalette.darkBorder : profileBorder;
+    final focusColor = isDark ? RepairPalette.darkAccentGreen : greenDark;
+    final errColor = isDark ? RepairPalette.darkDangerText : profileError;
     OutlineInputBorder border(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(5),
       borderSide: BorderSide(color: color),
@@ -39,7 +45,7 @@ abstract final class Brand {
     return InputDecoration(
       isDense: true,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: isDark ? RepairPalette.darkInputFill : Colors.white,
       hoverColor: Colors.transparent,
       contentPadding: EdgeInsets.symmetric(
         horizontal: 12,
@@ -47,16 +53,16 @@ abstract final class Brand {
       ),
       prefixIcon: prefixIcon,
       prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 38),
-      border: border(profileBorder),
-      enabledBorder: border(profileBorder),
-      focusedBorder: border(greenDark),
-      errorBorder: border(profileError),
-      focusedErrorBorder: border(profileError),
+      border: border(borderColor),
+      enabledBorder: border(borderColor),
+      focusedBorder: border(focusColor),
+      errorBorder: border(errColor),
+      focusedErrorBorder: border(errColor),
       errorMaxLines: 3,
       errorStyle: text(
         12.5,
         FontWeight.w700,
-        color: errorText,
+        color: isDark ? RepairPalette.darkDangerText : errorText,
         letterSpacing: .4,
         height: 1.5,
       ),
@@ -94,6 +100,7 @@ class BrandBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = Brand.isCompact(context);
+    final isDark = RepairPalette.isDark(context);
     final size = MediaQuery.sizeOf(context);
     final aspect = compact ? 1771 / 3211 : 3364 / 2392;
     // Decode only as many pixels as the screen needs (the files are large).
@@ -103,7 +110,7 @@ class BrandBackdrop extends StatelessWidget {
             .ceil();
 
     return Scaffold(
-      backgroundColor: Brand.backgroundFallback,
+      backgroundColor: isDark ? RepairPalette.darkScaffold : Brand.backgroundFallback,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -116,6 +123,8 @@ class BrandBackdrop extends StatelessWidget {
             excludeFromSemantics: true,
             gaplessPlayback: true,
           ),
+          if (isDark)
+            const ColoredBox(color: Color(0x7A08100C)),
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
@@ -151,11 +160,7 @@ class BrandHeader extends StatelessWidget {
     final compact = Brand.isCompact(context);
     return Column(
       children: [
-        Image.asset(
-          'assets/images/repair_logo.png',
-          width: compact ? 136 : 230,
-          semanticLabel: 'RePair',
-        ),
+        RepairBrandLogo(width: compact ? 136 : 230),
         SizedBox(height: compact ? 9 : 14),
         Image.asset(
           'assets/images/tagline.png',
@@ -167,7 +172,7 @@ class BrandHeader extends StatelessWidget {
   }
 }
 
-/// `.brand-card`: the light card that holds the forms.
+/// `.brand-card`: the light card (or dark Emerald Pine surface) that holds the forms.
 class BrandCard extends StatelessWidget {
   const BrandCard({super.key, required this.child, this.padding});
 
@@ -179,6 +184,7 @@ class BrandCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = Brand.isCompact(context);
+    final isDark = RepairPalette.isDark(context);
     return Container(
       padding:
           padding ??
@@ -186,12 +192,13 @@ class BrandCard extends StatelessWidget {
               ? const EdgeInsets.symmetric(vertical: 28, horizontal: 20)
               : const EdgeInsets.symmetric(vertical: 32, horizontal: 28)),
       decoration: BoxDecoration(
-        color: Brand.card,
+        color: isDark ? RepairPalette.darkSurface : Brand.card,
         borderRadius: BorderRadius.circular(10),
-        boxShadow: const [
+        border: isDark ? Border.all(color: RepairPalette.darkBorder) : null,
+        boxShadow: [
           BoxShadow(
-            color: Color(0x29133C22),
-            offset: Offset(1, 3),
+            color: isDark ? const Color(0x55000000) : const Color(0x29133C22),
+            offset: const Offset(1, 3),
             blurRadius: 9,
           ),
         ],
@@ -223,7 +230,7 @@ class BrandButton extends StatelessWidget {
       opacity: onPressed == null ? .65 : 1,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: Brand.gradient,
+          gradient: RepairPalette.primaryGradient(context),
           borderRadius: radius,
         ),
         child: Material(
@@ -288,6 +295,14 @@ class BrandTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = Brand.isCompact(context);
+    final isDark = RepairPalette.isDark(context);
+    final labelColor = isDark ? RepairPalette.darkTextPrimary : Brand.ink;
+    final fillColor = isDark ? RepairPalette.darkInputFill : Brand.field;
+    final focusColor = isDark ? RepairPalette.darkAccentGreen : Brand.greenDark;
+    final errorColor = isDark ? RepairPalette.darkDangerText : Brand.errorText;
+    final errorBorderColor = isDark
+        ? RepairPalette.darkDangerText
+        : Brand.errorBorder;
     OutlineInputBorder border(Color color) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(5),
       borderSide: BorderSide(color: color),
@@ -296,7 +311,14 @@ class BrandTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(label, style: Brand.text(compact ? 12 : 14, FontWeight.w600)),
+        Text(
+          label,
+          style: Brand.text(
+            compact ? 12 : 14,
+            FontWeight.w600,
+            color: labelColor,
+          ),
+        ),
         SizedBox(height: compact ? 8 : 9),
         TextFormField(
           key: fieldKey,
@@ -309,12 +331,12 @@ class BrandTextField extends StatelessWidget {
           autofillHints: autofillHints,
           textInputAction: textInputAction,
           onFieldSubmitted: onSubmitted,
-          style: Brand.text(14, FontWeight.w400),
-          cursorColor: Brand.greenDark,
+          style: Brand.text(14, FontWeight.w400, color: labelColor),
+          cursorColor: focusColor,
           decoration: InputDecoration(
             isDense: true,
             filled: true,
-            fillColor: Brand.field,
+            fillColor: fillColor,
             contentPadding: EdgeInsets.symmetric(
               horizontal: 14,
               vertical: compact ? 11 : 15,
@@ -322,14 +344,14 @@ class BrandTextField extends StatelessWidget {
             suffixIcon: suffixIcon,
             border: border(Colors.transparent),
             enabledBorder: border(Colors.transparent),
-            focusedBorder: border(Brand.greenDark),
-            errorBorder: border(Brand.errorBorder),
-            focusedErrorBorder: border(Brand.errorBorder),
+            focusedBorder: border(focusColor),
+            errorBorder: border(errorBorderColor),
+            focusedErrorBorder: border(errorBorderColor),
             errorMaxLines: 3,
             errorStyle: Brand.text(
               12.5,
               FontWeight.w700,
-              color: Brand.errorText,
+              color: errorColor,
               letterSpacing: .4,
               height: 1.5,
             ),
@@ -348,6 +370,9 @@ class BrandFormError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = RepairPalette.isDark(context)
+        ? RepairPalette.darkDangerText
+        : Brand.errorText;
     return Semantics(
       liveRegion: true,
       child: Text(
@@ -355,9 +380,51 @@ class BrandFormError extends StatelessWidget {
         style: Brand.text(
           12.5,
           FontWeight.w700,
-          color: Brand.errorText,
+          color: color,
           letterSpacing: .4,
           height: 1.5,
+        ),
+      ),
+    );
+  }
+}
+
+/// `.brand-message`: a flash message above the login card.
+class BrandMessage extends StatelessWidget {
+  const BrandMessage(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: isDark ? RepairPalette.darkSurface : const Color(0xEDFAFAFA),
+          borderRadius: BorderRadius.circular(8),
+          border: isDark ? Border.all(color: RepairPalette.darkBorder) : null,
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? const Color(0x55000000)
+                  : const Color(0x15005A32),
+              blurRadius: 12,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Text(
+          message,
+          style: Brand.text(
+            13,
+            FontWeight.w400,
+            color: isDark ? RepairPalette.darkTextPrimary : Brand.ink,
+            height: 1.6,
+          ),
         ),
       ),
     );
@@ -373,10 +440,11 @@ class BrandTextLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final linkColor = RepairPalette.brandGreen(context);
     return TextButton(
       onPressed: onTap,
       style: TextButton.styleFrom(
-        foregroundColor: Brand.greenDark,
+        foregroundColor: linkColor,
         minimumSize: const Size(0, 36),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -386,7 +454,7 @@ class BrandTextLink extends StatelessWidget {
         style: Brand.text(
           13,
           FontWeight.w600,
-          color: Brand.greenDark,
+          color: linkColor,
         ).copyWith(decoration: TextDecoration.underline),
       ),
     );

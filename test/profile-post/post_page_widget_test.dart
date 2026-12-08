@@ -7,6 +7,7 @@ import 'package:repair_mobile/profile-post/services/demo_profile_post_repository
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/widgets/repair_bottom_navbar.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 Widget _wrapPage(Widget child) {
   return MaterialApp(
@@ -42,7 +43,20 @@ Future<void> _pumpPage(
 }
 
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
-  await tester.ensureVisible(finder);
+  final scrollables = find.ancestor(
+    of: finder,
+    matching: find.byType(Scrollable),
+  );
+  if (scrollables.evaluate().isNotEmpty) {
+    // Keep tapped controls clear of the floating RepairHeaderBar and
+    // RepairBottomNavBar instead of aligning them to y = 0 under the header.
+    await Scrollable.ensureVisible(
+      tester.element(finder),
+      alignment: 0.35,
+    );
+  } else {
+    await tester.ensureVisible(finder);
+  }
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
@@ -234,5 +248,53 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Buka Pengaturan Akun'), findsOneWidget);
+  });
+
+  testWidgets('keeps bottom navbar centered and width-capped on wide viewports', (
+    tester,
+  ) async {
+    await _pumpPage(
+      tester,
+      repository: DemoProfilePostRepository(),
+      size: const Size(1024, 800),
+    );
+
+    final navRow = find.descendant(
+      of: find.byType(RepairBottomNavBar),
+      matching: find.byType(Row),
+    );
+    expect(navRow, findsOneWidget);
+    final rowRect = tester.getRect(navRow);
+    // 8px horizontal padding + 4 * 112px max tab width = 456px.
+    expect(rowRect.width, lessThanOrEqualTo(456));
+    expect(rowRect.center.dx, closeTo(512, 1));
+  });
+
+  testWidgets('renders PostPage cleanly in Emerald Pine dark mode', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(400, 820);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: RepairAppTheme.light(),
+        darkTheme: RepairAppTheme.dark(),
+        themeMode: ThemeMode.dark,
+        home: PostPage(repository: DemoProfilePostRepository()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      RepairPalette.darkScaffold,
+    );
+    expect(find.text('Eiger Backpack 25L'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

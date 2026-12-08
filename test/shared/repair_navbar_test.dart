@@ -1,10 +1,20 @@
+import 'package:flutter/material.dart' as material;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/models/account_profile.dart';
 import 'package:repair_mobile/accounts/models/account_settings.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/settings_service.dart';
+import 'package:repair_mobile/barter/barter_page.dart';
+import 'package:repair_mobile/cart/screens/cart_page.dart';
 import 'package:repair_mobile/main.dart';
+import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
+import 'package:repair_mobile/profile-post/post_page.dart';
+import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/widgets/profile_banner.dart';
+import 'package:repair_mobile/profile-post/widgets/repair_bottom_navbar.dart';
+import 'package:repair_mobile/shared/repair_header_bar.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// A user who is already signed in with a complete profile.
 class _SignedIn implements AccountService, SettingsService {
@@ -117,9 +127,23 @@ Future<void> _pumpApp(WidgetTester tester, AccountService service) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(400, 800);
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MyApp(accountService: service));
+  await tester.pumpWidget(
+    MyApp(
+      accountService: service,
+      // Data Posts lokal milik modul profile-post, bukan server sungguhan.
+      postRepository: DemoProfilePostRepository(
+        userSummary: const ProfileUserSummary(
+          displayName: 'Akun Uji Posts',
+          defaultLocationCode: '3276',
+          defaultLocationLabel: 'Kota Depok, Jawa Barat',
+        ),
+      ),
+    ),
+  );
   await tester.pumpAndSettle();
 }
+
+Finder _postsNav(String name) => find.byKey(ValueKey('nav_tab_$name'));
 
 Future<void> _open(WidgetTester tester, String name) async {
   await tester.tap(_tab(name));
@@ -143,8 +167,10 @@ void main() {
       );
     }
 
+    // Home menampilkan halaman Barter dari modul barter.
     expect(_page('home'), findsOneWidget);
-    expect(find.text(_placeholder), findsOneWidget);
+    expect(find.byType(BarterPage), findsOneWidget);
+    expect(find.text(_placeholder), findsNothing);
     expect(_labelColor(tester, 'Home'), _active);
     expect(_labelColor(tester, 'Cart'), _inactive);
     expect(
@@ -155,28 +181,69 @@ void main() {
     expect(find.byKey(const ValueKey('account_entry')), findsNothing);
   });
 
-  testWidgets('Cart and Posts are placeholders for the other modules', (
-    tester,
-  ) async {
+  testWidgets('Cart shows the Keranjang page above the navbar', (tester) async {
     await _pumpApp(tester, _SignedIn());
+    await _open(tester, 'cart');
 
-    for (final name in ['cart', 'posts']) {
-      await _open(tester, name);
-      expect(_page(name), findsOneWidget, reason: name);
-      expect(_page('home'), findsNothing, reason: name);
-      expect(find.text(_placeholder), findsOneWidget, reason: name);
-      expect(
-        tester.getSemantics(_tab(name)),
-        isSemantics(isSelected: true),
-        reason: name,
-      );
-    }
-    expect(_labelColor(tester, 'Posts'), _active);
-    expect(_labelColor(tester, 'Home'), _inactive);
+    expect(_page('cart'), findsOneWidget);
+    expect(find.byType(CartPage), findsOneWidget);
+    expect(find.text(_placeholder), findsNothing);
+    expect(_navbar, findsOneWidget);
+    expect(_labelColor(tester, 'Cart'), _active);
+    expect(tester.getSemantics(_tab('cart')), isSemantics(isSelected: true));
+
+    // Keranjang memakai flutter/material: lembar pilihan dan SnackBar-nya
+    // tetap berjalan di dalam aplikasi.
+    await tester.tap(find.text('Tambah Demo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih Barang Demo'), findsOneWidget);
+    await tester.tap(find.byType(material.ListTile).first);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(material.SnackBar), findsOneWidget);
 
     await _open(tester, 'home');
-    expect(_page('home'), findsOneWidget);
+    expect(find.byType(BarterPage), findsOneWidget);
   });
+
+  testWidgets(
+    'Posts shows Profile Post with its own navbar, which switches tabs',
+    (tester) async {
+      await _pumpApp(tester, _SignedIn());
+      await _open(tester, 'posts');
+
+      expect(_page('posts'), findsOneWidget);
+      expect(find.byType(PostPage), findsOneWidget);
+      // Data Posts datang dari repository yang diberikan aplikasi.
+      expect(find.text('Akun Uji Posts'), findsWidgets);
+      // Hanya satu navbar: milik halaman Posts.
+      expect(_navbar, findsNothing);
+      expect(find.byType(RepairBottomNavBar), findsOneWidget);
+
+      for (final (tab, page) in [
+        ('cart', find.byType(CartPage)),
+        ('settings', find.text('Profil & Pengaturan')),
+        ('home', find.byType(BarterPage)),
+      ]) {
+        await tester.tap(_postsNav(tab));
+        await tester.pumpAndSettle();
+        expect(page, findsOneWidget, reason: tab);
+        expect(find.byType(PostPage), findsNothing, reason: tab);
+        expect(_navbar, findsOneWidget, reason: tab);
+        expect(
+          tester.getSemantics(_tab(tab)),
+          isSemantics(isSelected: true),
+          reason: tab,
+        );
+        await _open(tester, 'posts');
+      }
+
+      // Tab Posts di navbar-nya sendiri tetap di halaman Posts.
+      await tester.tap(_postsNav('posts'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PostPage), findsOneWidget);
+    },
+  );
 
   testWidgets('Settings shows Profil & Pengaturan above the navbar', (
     tester,
@@ -205,5 +272,146 @@ void main() {
 
     expect(find.byKey(const ValueKey('login_username')), findsOneWidget);
     expect(_navbar, findsNothing);
+  });
+
+  testWidgets('MainShell shows unified rounded header without back button on all tabs', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+
+    for (final tab in ['home', 'cart', 'settings', 'posts']) {
+      if (tab != 'home') await _open(tester, tab);
+      final header = find.byKey(const ValueKey('repair_header_bar'));
+      expect(header, findsOneWidget, reason: tab);
+      final widget = tester.widget<RepairHeaderBar>(header);
+      expect(widget.showBackButton, isFalse, reason: tab);
+      expect(widget.roundedBottom, isTrue, reason: tab);
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.byIcon(Icons.arrow_back_ios_new_rounded),
+        ),
+        findsNothing,
+        reason: tab,
+      );
+      expect(find.byType(material.AppBar), findsNothing, reason: tab);
+      expect(find.byType(AppBar), findsNothing, reason: tab);
+    }
+  });
+
+  testWidgets('Theme toggle switches between Light and Emerald Pine dark mode', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+
+    final toggle = find.byKey(const ValueKey('theme_mode_toggle'));
+    expect(toggle, findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<Scaffold>(find.byType(Scaffold).first)
+          .backgroundColor,
+      RepairPalette.darkScaffold,
+    );
+
+    await _open(tester, 'posts');
+    expect(
+      tester
+          .widget<DecoratedBox>(
+            find
+                .descendant(
+                  of: find.byType(RepairBottomNavBar),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          )
+          .decoration,
+      isA<BoxDecoration>().having(
+        (d) => d.color,
+        'dark navbar surface',
+        RepairPalette.darkSurface,
+      ),
+    );
+
+    await tester.tap(_postsNav('settings'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Scaffold>(find.byKey(const ValueKey('settings_page'))).backgroundColor,
+      RepairPalette.darkScaffold,
+    );
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(find.byKey(const ValueKey('settings_page'))).backgroundColor,
+      Colors.white,
+    );
+  });
+
+  testWidgets('Tab pages extend behind RepairHeaderBar without clipping content', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+    await _open(tester, 'posts');
+
+    final header = find.byKey(const ValueKey('repair_header_bar'));
+    final headerRect = tester.getRect(header);
+    expect(headerRect.top, 0.0);
+    expect(headerRect.bottom, RepairHeaderBar.barHeight);
+
+    final bannerRect = tester.getRect(find.byType(ProfileBanner));
+    expect(bannerRect.top, 0.0);
+
+    final avatarRect = tester.getRect(
+      find.descendant(
+        of: find.byType(ProfileBanner),
+        matching: find.byType(CircleAvatar),
+      ),
+    );
+    expect(avatarRect.top, greaterThanOrEqualTo(headerRect.bottom));
+
+    await tester.tap(_postsNav('cart'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('Your Saved Items')).top,
+      greaterThanOrEqualTo(headerRect.bottom),
+    );
+
+    await tester.tap(_navbar.evaluate().isNotEmpty ? find.byKey(const ValueKey('nav_settings')) : _postsNav('settings'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.text('Profil & Pengaturan')).top,
+      greaterThanOrEqualTo(headerRect.bottom),
+    );
+  });
+
+  testWidgets('RepairHeaderBar respects mobile status bar inset inside MainShell', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 24);
+    await _pumpApp(tester, _SignedIn());
+    await _open(tester, 'posts');
+
+    final headerRect = tester.getRect(find.byKey(const ValueKey('repair_header_bar')));
+    expect(headerRect.top, 0.0);
+    expect(headerRect.bottom, 24.0 + RepairHeaderBar.barHeight);
+    expect(tester.getRect(find.byType(ProfileBanner)).top, 0.0);
+    expect(
+      tester
+          .getRect(
+            find.descendant(
+              of: find.byType(ProfileBanner),
+              matching: find.byType(CircleAvatar),
+            ),
+          )
+          .top,
+      greaterThanOrEqualTo(headerRect.bottom),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

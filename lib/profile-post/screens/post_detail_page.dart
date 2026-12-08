@@ -195,7 +195,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         }
       },
       child: Scaffold(
-        backgroundColor: ProfilePostColors.pageBackground,
+        backgroundColor: ProfilePostColors.pageBackgroundOf(context),
         body: Column(
           children: [
             RepairHeaderBar(
@@ -205,7 +205,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
             ),
             Expanded(
               child: RefreshIndicator(
-                color: ProfilePostColors.brandGreen,
+                color: ProfilePostColors.brandGreenOf(context),
                 onRefresh: _refreshDetail,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -230,44 +230,53 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Widget _buildStatusSection() {
+    final surface = ProfilePostColors.surfaceOf(context);
+    final border = ProfilePostColors.borderOf(context);
+    final textPrimary = ProfilePostColors.textPrimaryOf(context);
+    final textBody = ProfilePostColors.textBodyOf(context);
+    final muted = ProfilePostColors.mutedTextOf(context);
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
+    final negotiatingBg = ProfilePostColors.negotiatingBgOf(context);
+    final negotiatingText = ProfilePostColors.negotiatingTextOf(context);
+
     if (_post.status == PostStatus.negotiating && _post.selectedOffer != null) {
       final offer = _post.selectedOffer!;
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: ProfilePostColors.negotiatingAmberBg.withValues(alpha: 0.5),
+          color: negotiatingBg.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: ProfilePostColors.negotiatingAmber.withValues(alpha: 0.35),
+            color: negotiatingText.withValues(alpha: 0.35),
           ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Penawar Terpilih',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: ProfilePostColors.negotiatingAmber,
+                color: negotiatingText,
               ),
             ),
             const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.person_outline_rounded,
                   size: 16,
-                  color: ProfilePostColors.black,
+                  color: textPrimary,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     offer.offererName,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: ProfilePostColors.black,
+                      color: textPrimary,
                     ),
                   ),
                 ),
@@ -276,46 +285,43 @@ class _PostDetailPageState extends State<PostDetailPage> {
             const SizedBox(height: 4),
             Text(
               'Menawarkan: ${offer.offeredItemTitle}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: ProfilePostColors.textBody,
+                color: textBody,
               ),
             ),
             if (offer.offeredItemDescription.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(
                 offer.offeredItemDescription,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: ProfilePostColors.mutedGrey,
-                ),
+                style: TextStyle(fontSize: 12.5, color: muted),
               ),
             ],
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: ProfilePostColors.white,
+                color: surface,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: ProfilePostColors.borderLight),
+                border: Border.all(color: border),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.chat_bubble_outline_rounded,
                     size: 14,
-                    color: ProfilePostColors.brandGreen,
+                    color: brandGreen,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       offer.offererContact,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: ProfilePostColors.textBody,
+                        color: textBody,
                       ),
                     ),
                   ),
@@ -335,19 +341,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: ProfilePostColors.white,
+          color: surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: ProfilePostColors.borderLight),
+          border: Border.all(color: border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Ulasan Anda untuk $partnerName',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: ProfilePostColors.black,
+                color: textPrimary,
               ),
             ),
             const SizedBox(height: 6),
@@ -356,39 +362,33 @@ class _PostDetailPageState extends State<PostDetailPage> {
             else ...[
               Text(
                 'Anda belum memberi ulasan kepada $partnerName.',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: ProfilePostColors.mutedGrey,
-                ),
+                style: TextStyle(fontSize: 12.5, color: muted),
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
                 key: const ValueKey('detail_open_review_btn'),
-                style: ProfilePostStyles.primaryButton(),
+                style: ProfilePostStyles.primaryButton(context: context),
                 onPressed: _openReview,
                 icon: const Icon(Icons.star_outline_rounded, size: 17),
                 label: const Text('Beri Ulasan'),
               ),
             ],
-            const Divider(height: 24, color: ProfilePostColors.borderLight),
-            const Text(
+            Divider(height: 24, color: border),
+            Text(
               'Ulasan penawar untuk Anda',
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
-                color: ProfilePostColors.black,
+                color: textPrimary,
               ),
             ),
             const SizedBox(height: 6),
             if (toOwner != null)
               _ReviewDisplay(entry: toOwner)
             else
-              const Text(
+              Text(
                 'Penawar belum mengirim ulasan.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: ProfilePostColors.mutedGrey,
-                ),
+                style: TextStyle(fontSize: 12.5, color: muted),
               ),
           ],
         ),
@@ -399,13 +399,15 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Widget _buildActionButtons() {
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
+
     if (_post.status == PostStatus.available) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           FilledButton.icon(
             key: const ValueKey('detail_lock_barter_btn'),
-            style: ProfilePostStyles.primaryButton(),
+            style: ProfilePostStyles.primaryButton(context: context),
             onPressed: _isBusy ? null : _openOffers,
             icon: const Icon(Icons.lock_outline_rounded, size: 18),
             label: Text('Lock Barter (${_post.offersCount} tawaran)'),
@@ -417,8 +419,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 child: OutlinedButton.icon(
                   key: const ValueKey('detail_edit_btn'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: ProfilePostColors.brandGreen,
-                    side: const BorderSide(color: ProfilePostColors.brandGreen),
+                    foregroundColor: brandGreen,
+                    side: BorderSide(color: brandGreen),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -433,7 +435,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               Expanded(
                 child: FilledButton.icon(
                   key: const ValueKey('detail_delete_btn'),
-                  style: ProfilePostStyles.dangerButton(),
+                  style: ProfilePostStyles.dangerButton(context: context),
                   onPressed: _isBusy ? null : _deletePost,
                   icon: const Icon(Icons.delete_outline_rounded, size: 18),
                   label: const Text('Hapus'),
@@ -451,7 +453,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         children: [
           FilledButton.icon(
             key: const ValueKey('detail_complete_btn'),
-            style: ProfilePostStyles.primaryButton(),
+            style: ProfilePostStyles.primaryButton(context: context),
             onPressed: _isBusy ? null : _completeBarter,
             icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
             label: const Text('Selesaikan Barter'),
@@ -463,8 +465,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 child: OutlinedButton.icon(
                   key: const ValueKey('detail_change_offer_btn'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: ProfilePostColors.brandGreen,
-                    side: const BorderSide(color: ProfilePostColors.brandGreen),
+                    foregroundColor: brandGreen,
+                    side: BorderSide(color: brandGreen),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 12,
@@ -486,7 +488,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
               Expanded(
                 child: FilledButton.icon(
                   key: const ValueKey('detail_cancel_negotiation_btn'),
-                  style: ProfilePostStyles.dangerButton().copyWith(
+                  style: ProfilePostStyles.dangerButton(context: context).copyWith(
                     padding: const WidgetStatePropertyAll(
                       EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                     ),
@@ -517,14 +519,23 @@ class _DetailCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ProfilePostColors.isDark(context);
+    final surface = ProfilePostColors.surfaceOf(context);
+    final border = ProfilePostColors.borderOf(context);
+    final textPrimary = ProfilePostColors.textPrimaryOf(context);
+    final textBody = ProfilePostColors.textBodyOf(context);
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
+
     return Container(
       decoration: BoxDecoration(
-        color: ProfilePostColors.white,
+        color: surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: ProfilePostColors.borderLight),
+        border: Border.all(color: border),
         boxShadow: [
           BoxShadow(
-            color: ProfilePostColors.black.withValues(alpha: 0.05),
+            color: ProfilePostColors.black.withValues(
+              alpha: isDark ? 0.28 : 0.05,
+            ),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -542,12 +553,12 @@ class _DetailCard extends StatelessWidget {
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) {
                 return Container(
-                  color: const Color(0xFFF3F4F6),
-                  child: const Center(
+                  color: ProfilePostColors.imagePlaceholderBgOf(context),
+                  child: Center(
                     child: Icon(
                       Icons.inventory_2_outlined,
                       size: 48,
-                      color: ProfilePostColors.mutedGrey,
+                      color: ProfilePostColors.mutedTextOf(context),
                     ),
                   ),
                 );
@@ -563,10 +574,10 @@ class _DetailCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   post.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    color: ProfilePostColors.black,
+                    color: textPrimary,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -595,24 +606,24 @@ class _DetailCard extends StatelessWidget {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: ProfilePostColors.brandGreenSoft,
+                    color: ProfilePostColors.brandGreenSoftOf(context),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.swap_horiz_rounded,
                         size: 18,
-                        color: ProfilePostColors.brandGreen,
+                        color: brandGreen,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Dicari: ${post.itemReplacement.isNotEmpty ? post.itemReplacement : 'Terbuka untuk barter'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: ProfilePostColors.brandGreen,
+                            color: brandGreen,
                           ),
                         ),
                       ),
@@ -620,12 +631,12 @@ class _DetailCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
+                Text(
                   'Deskripsi',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
-                    color: ProfilePostColors.black,
+                    color: textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -633,16 +644,16 @@ class _DetailCard extends StatelessWidget {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: ProfilePostColors.pageBackground,
+                    color: ProfilePostColors.pageBackgroundOf(context),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: ProfilePostColors.borderLight),
+                    border: Border.all(color: border),
                   ),
                   child: Text(
                     post.description,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       height: 1.5,
-                      color: ProfilePostColors.textBody,
+                      color: textBody,
                     ),
                   ),
                 ),
@@ -668,29 +679,27 @@ class _DetailInfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = ProfilePostColors.mutedTextOf(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: ProfilePostColors.mutedGrey),
+          Icon(icon, size: 16, color: muted),
           const SizedBox(width: 8),
           SizedBox(
             width: 78,
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: ProfilePostColors.mutedGrey,
-              ),
+              style: TextStyle(fontSize: 12.5, color: muted),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: ProfilePostColors.black,
+                color: ProfilePostColors.textPrimaryOf(context),
               ),
             ),
           ),
@@ -707,6 +716,7 @@ class _ReviewDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = ProfilePostColors.mutedTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -720,15 +730,15 @@ class _ReviewDisplay extends StatelessWidget {
                 size: 18,
                 color: i < entry.rating
                     ? ProfilePostColors.starAmber
-                    : ProfilePostColors.mutedGrey,
+                    : muted,
               ),
             const SizedBox(width: 6),
             Text(
               '${entry.rating}/5',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: ProfilePostColors.mutedGrey,
+                color: muted,
               ),
             ),
           ],
@@ -737,9 +747,9 @@ class _ReviewDisplay extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             entry.comment,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: ProfilePostColors.textBody,
+              color: ProfilePostColors.textBodyOf(context),
             ),
           ),
         ],

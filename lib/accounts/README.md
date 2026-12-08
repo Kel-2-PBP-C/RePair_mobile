@@ -2,7 +2,7 @@
 
 PIC: Noe Andrew JM. Silalahi
 
-Aplikasi dibuka di halaman Login (`auth_gate.dart`) dengan tampilan yang sama seperti halaman masuk web: latar, logo, tagline, font Plus Jakarta Sans, dan tombol hijau. Google tersedia sebagai pilihan di Login dan Register. Login dengan username/password langsung masuk ke halaman utama (revisi dosen). Akun baru, yaitu setelah register atau saat pertama kali masuk dengan Google, mengisi **Lengkapi Profil** dulu (`screens/complete_profile_page.dart`), sama seperti `complete_profile.html` di web: username, lokasi dari dropdown BogorTech, dan kategori barang pilihan, lalu **Simpan & Lanjutkan** atau **Lewati Dulu**. Halaman utama memakai navbar bawah bersama (`lib/shared/repair_navbar.dart` dan `lib/shared/main_shell.dart`) dengan tab Home, Cart, Posts, dan Settings, sama seperti navbar mobile web. Tab **Settings** membuka Profil & Settings (`accounts_module.dart`); tab lainnya masih berisi placeholder sampai modul lain memasang halamannya. Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
+Aplikasi dibuka di halaman Login (`auth_gate.dart`) dengan tampilan yang sama seperti halaman masuk web: latar, logo, tagline, font Plus Jakarta Sans, dan tombol hijau. Google tersedia sebagai pilihan di Login dan Register. Login dengan username/password langsung masuk ke halaman utama (revisi dosen). Akun baru, yaitu setelah register atau saat pertama kali masuk dengan Google, mengisi **Lengkapi Profil** dulu (`screens/complete_profile_page.dart`), sama seperti `complete_profile.html` di web: username, lokasi dari dropdown BogorTech, dan kategori barang pilihan, lalu **Simpan & Lanjutkan** atau **Lewati Dulu**. Halaman utama memakai navbar bawah bersama (`lib/shared/repair_navbar.dart` dan `lib/shared/main_shell.dart`) dengan tab Home, Cart, Posts, dan Settings, sama seperti navbar mobile web. Tab **Settings** membuka **Profil & Pengaturan** (`screens/settings_page.dart`), sama seperti halaman `/accounts/profile/` web tetapi berlatar putih. Tab lainnya menampilkan halaman modul lain: Home → Barter (`lib/barter/`), Cart → Keranjang (`lib/cart/`), dan Posts → Profile Post (`lib/profile-post/`, yang memakai navbar miliknya sendiri). Flutter mengirim formulir ke aplikasi `accounts` di proyek Django Re&Pair. Django menyimpan akun dan profil di database yang juga dipakai situs web.
 
 ## Terminal 1 — Django
 
@@ -34,9 +34,9 @@ Untuk Android Emulator, nyalakan emulator, jalankan `flutter devices`, lalu `flu
 ## Mencoba alur akun
 
 1. Di halaman Login, tekan **Belum punya akun? Register**, lalu isi username, email, dan password. Aplikasi membuka **Lengkapi Profil**: ubah username bila perlu, pilih lokasi dari dropdown (atau ketik sendiri), pilih kategori, lalu tekan **Simpan & Lanjutkan**. Akun situs yang memakai username dan password juga bisa langsung login.
-2. Buka tab **Settings** di navbar bawah, lengkapi nama, domisili, dan kontak media sosial, lalu tekan **Simpan Profil**.
-3. Buka **Edit Profil**, ubah domisili, lalu simpan.
-4. Tekan **Logout**. Aplikasi kembali ke halaman Login. Masuk kembali dengan akun yang sama dan periksa domisili. Untuk membandingkan hasilnya, login ke situs Django dengan akun tersebut.
+2. Buka tab **Settings** di navbar bawah dan tekan **Edit Profil**. Ubah username, lokasi (dropdown BogorTech), nama lengkap, email, tanggal lahir, kontak pilihan, atau kategori, lalu tekan **Simpan Profil** (atau **Batal**).
+3. Buka **Preferensi** untuk notifikasi email, visibilitas profil, dan bahasa, lalu tekan **Simpan Preferensi**. Di **Keamanan**, ubah kata sandi RePair. **Hapus akun** menghapus akun secara permanen setelah password dimasukkan (akun Google tanpa password memilih ulang akun Google-nya).
+4. Tekan **Keluar dari Akun**. Aplikasi kembali ke halaman Login. Masuk kembali dan periksa perubahannya; untuk membandingkan, buka halaman profil di situs Django dengan akun yang sama.
 
 ## Endpoint
 
@@ -52,7 +52,12 @@ Semua endpoint berada di bawah `/api/accounts/`.
 | GET | `regions/?q=` | Read | Mencari kota/kabupaten BogorTech untuk dropdown lokasi; `q` kosong memberi daftar awal. |
 | POST | `profile/complete/` | Update | Lengkapi Profil: menyimpan `username`, `domicile`, `domicile_code`, dan `preferred_categories` dengan aturan form web, lalu menandai profil selesai. |
 | POST | `profile/skip/` | Update | Lewati Dulu: menandai profil selesai tanpa menyimpan isian. |
-| PUT/PATCH | `profile/` | Update | Menyimpan `full_name`, `domicile`, dan `social_contact` (Lengkapi Profil dan Settings). |
+| PUT/PATCH | `profile/` | Update | Menyimpan `full_name`, `domicile`, dan `social_contact`. |
+| GET | `settings/` | Read | Semua isi Profil & Pengaturan: data profil, `initials`, preferensi, status akun Google, statistik, dan aturan password. |
+| PUT | `settings/profile/` | Update | Edit Profil dengan `ProfileForm` web: `username`, `full_name`, `email`, `domicile`, `domicile_code`, `preferred_categories`, `birth_date`, `social_contact`. |
+| PUT | `settings/preferences/` | Update | Simpan Preferensi: `email_notifications`, `profile_visibility`, `language`. |
+| POST | `settings/password/` | Update | Ubah kata sandi dengan `PasswordChangeForm` Django; sesi app tetap berlaku. |
+| POST | `settings/delete/` | Delete | Hapus akun permanen dengan `password` dan `confirm`, atau `id_token`/`code` Google untuk akun Google tanpa password. |
 | POST | `logout/` | Delete | Menghapus sesi Django. |
 
 Contoh `profile`:
@@ -62,7 +67,7 @@ Contoh `profile`:
  "domicile": "Depok", "social_contact": "@noe", "is_complete": true}
 ```
 
-Klien memakai cookie sesi Django dan mengirim token melalui header `X-CSRFToken`. Di Android/iOS, `AccountApiService` menyimpan cookie sendiri; di Flutter Web, browser yang menyimpannya (CORS untuk `http://localhost:7357` sudah diizinkan saat `DEBUG`). Modul lain dapat memakai `AccountApiService.sessionCookies` sebagai `cookieProvider` agar request mereka ikut terautentikasi. Kode HTTP ada di `services/account_api_service.dart`. Alur Login/Register ada di `auth_gate.dart`; Lengkapi Profil dan Settings ada di `accounts_module.dart`; tampilan formulir ada di `screens/`.
+Klien memakai cookie sesi Django dan mengirim token melalui header `X-CSRFToken`. Di Android/iOS, `AccountApiService` menyimpan cookie sendiri; di Flutter Web, browser yang menyimpannya (CORS untuk `http://localhost:7357` sudah diizinkan saat `DEBUG`). Modul lain dapat memakai `AccountApiService.moduleClient()` sebagai `http.Client` agar request mereka ikut membawa sesi dan token CSRF; tab Posts memakainya untuk `HttpProfilePostRepository`. Kode HTTP ada di `services/account_api_service.dart`. Alur Login/Register ada di `auth_gate.dart`; Lengkapi Profil ada di `screens/complete_profile_page.dart` dan Profil & Pengaturan di `screens/settings_page.dart`.
 
 ## Syarat & Ketentuan dan Kebijakan Privasi
 
