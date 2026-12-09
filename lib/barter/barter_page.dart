@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
+import 'package:repair_mobile/barter_details/screens/cart_repository.dart';
+import 'package:repair_mobile/cart/models/cart_item.dart';
+import 'package:repair_mobile/cart/screens/cart_page.dart';
+import 'package:repair_mobile/cart/services/cart_store.dart' as cart_services;
 import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
@@ -18,6 +22,8 @@ class BarterPage extends StatefulWidget {
     this.authProvider,
     this.client,
     this.postRepository,
+    this.cartRepository,
+    this.cartStore,
     this.showAppBar = true,
   });
 
@@ -39,6 +45,12 @@ class BarterPage extends StatefulWidget {
   /// Repository profil/post agar detail item milik pembuat bisa menampilkan
   /// aksi Lock/Edit/Hapus dengan sesi login yang sama.
   final ProfilePostRepository? postRepository;
+
+  /// Repository backend `/api/v1/cart/` untuk tombol tambah keranjang.
+  final CartRepository? cartRepository;
+
+  /// Store keranjang lokal agar kartu pada Main Page sinkron ke tab Keranjang.
+  final cart_services.CartStore? cartStore;
 
   /// False saat dipasang di MainShell, yang sudah punya header bersama.
   final bool showAppBar;
@@ -228,8 +240,14 @@ class _BarterPageState extends State<BarterPage> {
   String? errorMessage;
   String? _currentUsername;
   bool _usingPostFallback = false;
+  final Set<String> _addingToCartIds = {};
 
   late final BarterApiService _service;
+  late final CartRepository _cartRepository;
+  http.Client? _ownedCartClient;
+
+  cart_services.CartStore get _cartStore =>
+      widget.cartStore ?? cart_services.cartStore;
 
   @override
   void initState() {
@@ -237,14 +255,28 @@ class _BarterPageState extends State<BarterPage> {
     final httpRepo = widget.postRepository is HttpProfilePostRepository
         ? widget.postRepository as HttpProfilePostRepository
         : null;
+    final sharedClient = widget.client ?? httpRepo?.sessionClient;
+    final resolvedBaseUrl =
+        widget.baseUrl ?? httpRepo?.baseUrl ?? barterDefaultBaseUrl;
     _service =
         widget.service ??
         BarterApiService(
-          client:
-              widget.client ?? httpRepo?.sessionClient ?? _createHttpClient(),
-          baseUrl: widget.baseUrl ?? httpRepo?.baseUrl ?? barterDefaultBaseUrl,
+          client: sharedClient ?? _createHttpClient(),
+          baseUrl: resolvedBaseUrl,
           authProvider: widget.authProvider,
         );
+    if (widget.cartRepository != null) {
+      _cartRepository = widget.cartRepository!;
+    } else {
+      final cartClient = sharedClient ?? _createHttpClient();
+      if (sharedClient == null) {
+        _ownedCartClient = cartClient;
+      }
+      _cartRepository = CartRepository(
+        baseUrl: widget.service?.baseUrl ?? resolvedBaseUrl,
+        client: cartClient,
+      );
+    }
     fetchBarters();
   }
 
@@ -256,6 +288,7 @@ class _BarterPageState extends State<BarterPage> {
         widget.postRepository is! HttpProfilePostRepository) {
       _service.close();
     }
+    _ownedCartClient?.close();
     super.dispose();
   }
 
@@ -483,6 +516,85 @@ class _BarterPageState extends State<BarterPage> {
     }
   }
 
+  void _openCartPage() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => CartPage(store: _cartStore)));
+  }
+
+  Future<void> _addToCart(Map<String, dynamic> item) async {
+    final id = (item['id'] ?? '').toString();
+    if (id.isEmpty) {
+      _showSnackBar('Data barang tidak lengkap.');
+      return;
+    }
+    if (_canModify(item)) {
+      _showSnackBar('Tidak dapat menyimpan barang sendiri.');
+      return;
+    }
+
+    final store = _cartStore;
+    if (store.contains(id)) {
+      _showSnackBar('Barang sudah ada di keranjang.');
+      return;
+    }
+    if (_addingToCartIds.contains(id)) return;
+    _addingToCartIds.add(id);
+
+    final raw = item['raw'] is Map<String, dynamic>
+        ? item['raw'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final ownerUsername = (item['owner_username'] ?? '').toString().trim();
+    var ownerId = ownerUsername.isNotEmpty
+        ? ownerUsername
+        : (raw['owner'] ?? '').toString().trim();
+    if (ownerId.isEmpty || ownerId == store.currentUserId) {
+      ownerId = 'barter_owner_$id';
+    }
+
+    final category = (raw['category'] ?? '').toString().trim();
+    final conditionLabel = (item['condition_label'] ?? '').toString().trim();
+    final conditionText = item['condition'] is int
+        ? '${item['condition']}%'
+        : (conditionLabel.isNotEmpty ? conditionLabel : '-');
+
+    final cartItem = CartItem(
+      id: id,
+      ownerId: ownerId,
+      name: (item['name'] ?? '').toString(),
+      description: (item['description'] ?? '').toString(),
+      category: category.isNotEmpty ? category : conditionText,
+      location: (item['location'] ?? '').toString(),
+      condition: conditionText,
+      status: (item['status'] ?? 'Tersedia').toString(),
+      imageUrl: (item['thumbnail'] ?? '').toString(),
+    );
+
+    String? backendNote;
+    try {
+      await _cartRepository.add(id);
+    } on CartException catch (e) {
+      backendNote = e.message;
+    } finally {
+      _addingToCartIds.remove(id);
+    }
+
+    if (!mounted) return;
+    final duplicateOrSelfError = store.addItem(cartItem);
+    if (duplicateOrSelfError != null) {
+      _showSnackBar(duplicateOrSelfError);
+      return;
+    }
+
+    final itemName = cartItem.name.isNotEmpty ? cartItem.name : 'Barang';
+    if (backendNote == null ||
+        backendNote.contains('kode 404') ||
+        backendNote.contains('Tidak bisa terhubung')) {
+      _showSnackBar('$itemName ditambahkan ke keranjang.');
+    } else {
+      _showSnackBar('$itemName disimpan ke keranjang ($backendNote).');
+    }
+  }
+
   // READ: ambil daftar barang dari Django REST Framework (GET).
   Future<void> fetchBarters() async {
     setState(() {
@@ -573,8 +685,9 @@ class _BarterPageState extends State<BarterPage> {
               ),
               actions: [
                 IconButton(
+                  tooltip: 'Buka Keranjang',
                   icon: const Icon(Icons.shopping_cart_outlined),
-                  onPressed: () {},
+                  onPressed: _openCartPage,
                 ),
               ],
             )
@@ -850,7 +963,7 @@ class _BarterPageState extends State<BarterPage> {
                                           Icons.add_shopping_cart,
                                           color: primaryColor,
                                         ),
-                                        onPressed: () {},
+                                        onPressed: () => _addToCart(item),
                                       ),
                                     ],
                                   ),
