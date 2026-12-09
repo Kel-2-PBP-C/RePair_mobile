@@ -12,6 +12,7 @@ class BarterPage extends StatefulWidget {
     this.service,
     this.baseUrl,
     this.authProvider,
+    this.showAppBar = true,
   });
 
   /// Bisa diisi service lain (misalnya untuk testing). Kalau diisi,
@@ -25,6 +26,9 @@ class BarterPage extends StatefulWidget {
   /// Sesi login dari modul accounts (cookie `sessionid` + `csrftoken`).
   /// Kalau null, Main Page hanya bisa Read (Post/Edit/Hapus butuh login).
   final BarterAuthProvider? authProvider;
+
+  /// False saat dipasang di MainShell, yang sudah punya header bersama.
+  final bool showAppBar;
 
   @override
   State<BarterPage> createState() => _BarterPageState();
@@ -334,7 +338,7 @@ class _BarterPageState extends State<BarterPage> {
     return Scaffold(
       backgroundColor: backgroundColor,
 
-      appBar: AppBar(
+      appBar: widget.showAppBar ? AppBar(
         backgroundColor: primaryColor,
         foregroundColor: Colors.white,
         title: const Text(
@@ -350,7 +354,7 @@ class _BarterPageState extends State<BarterPage> {
             onPressed: () {},
           ),
         ],
-      ),
+      ) : null,
 
       body: RefreshIndicator(
         onRefresh: fetchBarters,

@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
     as material
-    show DefaultMaterialLocalizations;
+    show DefaultMaterialLocalizations, Theme;
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/auth_gate.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
@@ -12,6 +12,7 @@ import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/shared/main_shell.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 void main() {
   // Di web, SDK Google dimuat lebih awal agar popup terbuka saat tombol ditekan.
@@ -77,8 +78,11 @@ class _MyAppState extends State<MyApp> {
         ),
       };
 
+  late final RepairThemeController _themeController = RepairThemeController();
+
   @override
   void dispose() {
+    _themeController.dispose();
     if (widget.accountService == null) _accountService.close();
     final legal = _legalService;
     if (legal is LegalApiService) legal.close();
@@ -103,23 +107,40 @@ class _MyAppState extends State<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Re&Pair',
-      // Barter dan Keranjang memakai package:flutter/material; dialog dan
-      // bottom sheet-nya butuh terjemahan Material dari package itu juga.
-      localizationsDelegates: const [
-        material.DefaultMaterialLocalizations.delegate,
-      ],
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: AuthGate(
-        service: _accountService,
-        legalService: _legalService,
-        regionService: _regionService,
-        settingsService: _settingsService,
-        mainBuilder: (context, settings) =>
-            MainShell(settings: settings, postRepository: _postRepository),
+    return RepairThemeScope(
+      controller: _themeController,
+      child: ValueListenableBuilder<ThemeMode>(
+        valueListenable: _themeController,
+        builder: (context, themeMode, _) {
+          return MaterialApp(
+            title: 'Re&Pair',
+            theme: RepairAppTheme.light(),
+            darkTheme: RepairAppTheme.dark(),
+            themeMode: themeMode,
+            // Barter dan Keranjang memakai package:flutter/material; dialog dan
+            // bottom sheet-nya butuh terjemahan serta tema Material yang selaras.
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            builder: (context, child) {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              return material.Theme(
+                data: RepairMaterialBridge.themeData(isDark: isDark),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
+            home: AuthGate(
+              service: _accountService,
+              legalService: _legalService,
+              regionService: _regionService,
+              settingsService: _settingsService,
+              mainBuilder: (context, settings) => MainShell(
+                settings: settings,
+                postRepository: _postRepository,
+              ),
+            ),
+          );
+        },
       ),
     );
   }

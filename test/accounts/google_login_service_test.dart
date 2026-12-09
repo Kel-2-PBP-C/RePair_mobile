@@ -72,6 +72,8 @@ void main() {
     final profile = await service.loginWithGoogle();
 
     expect(profile?.username, 'noe.andrew');
+    // Server lama tanpa new_account dianggap akun yang sudah pernah masuk.
+    expect(profile?.isNewAccount, isFalse);
     final google = requests.last;
     expect(google.method, 'POST');
     expect(google.url.path, '/api/accounts/google/');
@@ -80,6 +82,26 @@ void main() {
 
     await service.logout();
     expect(requests.last.headers['X-CSRFToken'], 'token-2');
+  });
+
+  test('Django says whether Google just created the account', () async {
+    for (final created in [true, false]) {
+      final service = serviceWith(
+        _FakeGoogle(_idToken),
+        (request) => request.url.path.endsWith('/csrf/')
+            ? _json({'csrfToken': 'token-1'})
+            : _json({
+                'csrfToken': 'token-2',
+                'profile': _profile,
+                'new_account': created,
+              }),
+      );
+
+      final profile = await service.loginWithGoogle();
+
+      expect(profile?.isNewAccount, created);
+      expect(profile?.username, 'noe.andrew');
+    }
   });
 
   test('the web popup code is sent to Django as a code', () async {

@@ -289,5 +289,98 @@ void main() {
         ),
       );
     });
+
+    test('fetchUserSummary parses live accounts profile response', () async {
+      late http.Request capturedRequest;
+      final client = MockClient((request) async {
+        capturedRequest = request;
+        return http.Response(
+          jsonEncode({
+            'username': 'rasyanoe',
+            'full_name': 'Rasya Noe Aisha',
+            'domicile': 'Kota Depok, Jawa Barat',
+            'domicile_code': '3276',
+          }),
+          200,
+        );
+      });
+
+      final repo = HttpProfilePostRepository(
+        baseUrl: 'https://noe-andrew-repair.pws.cs.ui.ac.id/',
+        client: client,
+      );
+      final summary = await repo.fetchUserSummary();
+
+      expect(capturedRequest.method, 'GET');
+      expect(capturedRequest.url.toString(), 'https://noe-andrew-repair.pws.cs.ui.ac.id/api/accounts/profile/');
+      expect(summary.displayName, 'Rasya Noe Aisha');
+      expect(summary.subtitle, '@rasyanoe');
+      expect(summary.defaultLocationCode, '3276');
+      expect(summary.defaultLocationLabel, 'Kota Depok, Jawa Barat');
+    });
+
+    test('fetchUserSummary falls back to username and preserves manual domicile without code', () async {
+      final client = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'username': 'aishap',
+            'full_name': '',
+            'domicile': 'Jl. Margonda Raya',
+            'domicile_code': '',
+          }),
+          200,
+        );
+      });
+
+      final repo = HttpProfilePostRepository(
+        client: client,
+        fallbackUserSummary: const ProfileUserSummary(
+          displayName: 'Fallback User',
+          defaultLocationCode: '3276',
+          defaultLocationLabel: 'Kota Depok, Jawa Barat',
+        ),
+      );
+      final summary = await repo.fetchUserSummary();
+
+      expect(summary.displayName, 'aishap');
+      expect(summary.subtitle, '@aishap');
+      expect(summary.defaultLocationCode, '');
+      expect(summary.defaultLocationLabel, 'Jl. Margonda Raya');
+    });
+
+    test('fetchUserSummary returns fallback on unauthorized response or client error', () async {
+      const fallback = ProfileUserSummary(
+        displayName: 'Pengguna RePair',
+        defaultLocationCode: '3174',
+        defaultLocationLabel: 'Jakarta Selatan',
+      );
+
+      final unauthorizedRepo = HttpProfilePostRepository(
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({'detail': 'Authentication credentials were not provided.'}),
+            401,
+          ),
+        ),
+        fallbackUserSummary: fallback,
+      );
+      final unauthorizedSummary = await unauthorizedRepo.fetchUserSummary();
+
+      expect(unauthorizedSummary.displayName, fallback.displayName);
+      expect(unauthorizedSummary.subtitle, '');
+      expect(unauthorizedSummary.defaultLocationCode, fallback.defaultLocationCode);
+      expect(unauthorizedSummary.defaultLocationLabel, fallback.defaultLocationLabel);
+
+      final failingRepo = HttpProfilePostRepository(
+        client: MockClient((_) async => throw http.ClientException('network down')),
+        fallbackUserSummary: fallback,
+      );
+      final failingSummary = await failingRepo.fetchUserSummary();
+
+      expect(failingSummary.displayName, fallback.displayName);
+      expect(failingSummary.subtitle, '');
+      expect(failingSummary.defaultLocationCode, fallback.defaultLocationCode);
+      expect(failingSummary.defaultLocationLabel, fallback.defaultLocationLabel);
+    });
   });
 }

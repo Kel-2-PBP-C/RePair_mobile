@@ -11,8 +11,8 @@ class RegisterPage extends StatefulWidget {
     required this.onOpenTerms,
   });
 
-  final Future<String?> Function(String username, String email, String password)
-  onSubmit;
+  /// Register asks only for a username and password (plus its confirmation).
+  final Future<String?> Function(String username, String password) onSubmit;
 
   /// Returns an error message, or null when signed in or the picker closed.
   final Future<String?> Function() onGoogle;
@@ -28,7 +28,6 @@ class RegisterPage extends StatefulWidget {
 class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
   final _username = TextEditingController();
-  final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirmPassword = TextEditingController();
   bool _obscurePassword = true;
@@ -38,7 +37,6 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   void dispose() {
     _username.dispose();
-    _email.dispose();
     _password.dispose();
     _confirmPassword.dispose();
     super.dispose();
@@ -47,11 +45,7 @@ class _RegisterPageState extends State<RegisterPage> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    final error = await widget.onSubmit(
-      _username.text.trim(),
-      _email.text.trim(),
-      _password.text,
-    );
+    final error = await widget.onSubmit(_username.text.trim(), _password.text);
     if (mounted && error != null) {
       setState(() => _error = error);
     }
@@ -109,25 +103,6 @@ class _RegisterPageState extends State<RegisterPage> {
                           value == null || value.trim().isEmpty
                           ? 'Masukkan username.'
                           : null,
-                    ),
-                    gap,
-                    BrandTextField(
-                      fieldKey: const ValueKey('register_email'),
-                      label: 'Email',
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autofillHints: const [AutofillHints.email],
-                      textInputAction: TextInputAction.next,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Masukkan email.';
-                        }
-                        if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                            .hasMatch(value.trim())) {
-                          return 'Masukkan alamat email yang valid.';
-                        }
-                        return null;
-                      },
                     ),
                     gap,
                     BrandTextField(

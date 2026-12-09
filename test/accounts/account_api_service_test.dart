@@ -93,11 +93,16 @@ void main() {
       }
     });
 
-    await service.register(
+    final profile = await service.register(
       username: 'noe',
-      email: 'noe@example.com',
       password: 'rahasia',
     );
+    // Revisi: Register hanya mengirim username dan password.
+    expect(jsonDecode(requests.last.body), {
+      'username': 'noe',
+      'password': 'rahasia',
+    });
+    expect(profile.isNewAccount, isFalse);
     expect(requests.last.headers['X-CSRFToken'], 'token-1');
     expect(service.sessionCookies['sessionid'], 'abc');
 
@@ -148,7 +153,7 @@ void main() {
     });
 
     expect(
-      () => service.register(username: 'a', email: 'a@b.c', password: '1'),
+      () => service.register(username: 'a', password: '1'),
       throwsA(
         isA<AccountApiException>().having(
           (error) => error.message,

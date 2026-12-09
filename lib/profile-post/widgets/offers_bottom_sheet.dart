@@ -14,7 +14,7 @@ Future<bool> showOffersBottomSheet(
   final changed = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: ProfilePostColors.white,
+    backgroundColor: ProfilePostColors.surfaceOf(context),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
@@ -103,6 +103,13 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
   @override
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.78;
+    final textPrimary = ProfilePostColors.textPrimaryOf(context);
+    final textBody = ProfilePostColors.textBodyOf(context);
+    final muted = ProfilePostColors.mutedTextOf(context);
+    final border = ProfilePostColors.borderOf(context);
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
+    final negotiatingBg = ProfilePostColors.negotiatingBgOf(context);
+    final negotiatingText = ProfilePostColors.negotiatingTextOf(context);
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
@@ -117,7 +124,7 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: ProfilePostColors.borderLight,
+                  color: border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -129,12 +136,12 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Pilih Penawar',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
-                          color: ProfilePostColors.black,
+                          color: textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -142,9 +149,9 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                         widget.post.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: ProfilePostColors.mutedGrey,
+                          color: muted,
                         ),
                       ),
                     ],
@@ -152,19 +159,17 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                 ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(false),
-                  icon: const Icon(Icons.close_rounded),
+                  icon: Icon(Icons.close_rounded, color: textPrimary),
                 ),
               ],
             ),
-            const Divider(color: ProfilePostColors.borderLight),
+            Divider(color: border),
             const SizedBox(height: 8),
             if (_isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 36),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 36),
                 child: Center(
-                  child: CircularProgressIndicator(
-                    color: ProfilePostColors.brandGreen,
-                  ),
+                  child: CircularProgressIndicator(color: brandGreen),
                 ),
               )
             else if (_error != null)
@@ -175,7 +180,9 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                     Text(
                       _error!,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: ProfilePostColors.dangerRed),
+                      style: TextStyle(
+                        color: ProfilePostColors.dangerTextOf(context),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton(
@@ -186,15 +193,12 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                 ),
               )
             else if (_offers.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 36),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 36),
                 child: Text(
                   'Belum ada tawaran untuk barang ini.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: ProfilePostColors.mutedGrey,
-                  ),
+                  style: TextStyle(fontSize: 13.5, color: muted),
                 ),
               )
             else
@@ -210,15 +214,13 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: offer.isSelected
-                            ? ProfilePostColors.negotiatingAmberBg
-                                .withValues(alpha: 0.45)
-                            : ProfilePostColors.offWhite,
+                            ? negotiatingBg.withValues(alpha: 0.45)
+                            : ProfilePostColors.offWhiteOf(context),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: offer.isSelected
-                              ? ProfilePostColors.negotiatingAmber
-                                  .withValues(alpha: 0.4)
-                              : ProfilePostColors.borderLight,
+                              ? negotiatingText.withValues(alpha: 0.4)
+                              : border,
                         ),
                       ),
                       child: Column(
@@ -226,19 +228,19 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                         children: [
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.person_outline_rounded,
                                 size: 17,
-                                color: ProfilePostColors.brandGreen,
+                                color: brandGreen,
                               ),
                               const SizedBox(width: 6),
                               Expanded(
                                 child: Text(
                                   offer.offererName,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
-                                    color: ProfilePostColors.black,
+                                    color: textPrimary,
                                   ),
                                 ),
                               ),
@@ -249,15 +251,15 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                                     vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: ProfilePostColors.negotiatingAmberBg,
+                                    color: negotiatingBg,
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     'Dipilih',
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w700,
-                                      color: ProfilePostColors.negotiatingAmber,
+                                      color: negotiatingText,
                                     ),
                                   ),
                                 ),
@@ -266,20 +268,17 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                           const SizedBox(height: 6),
                           Text(
                             offer.offeredItemTitle,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w600,
-                              color: ProfilePostColors.textBody,
+                              color: textBody,
                             ),
                           ),
                           if (offer.offeredItemDescription.isNotEmpty) ...[
                             const SizedBox(height: 3),
                             Text(
                               offer.offeredItemDescription,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: ProfilePostColors.mutedGrey,
-                              ),
+                              style: TextStyle(fontSize: 12.5, color: muted),
                             ),
                           ],
                           const SizedBox(height: 8),
@@ -304,7 +303,9 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                             alignment: Alignment.centerRight,
                             child: FilledButton(
                               key: ValueKey('select_offer_${offer.id}'),
-                              style: ProfilePostStyles.primaryButton(),
+                              style: ProfilePostStyles.primaryButton(
+                                context: context,
+                              ),
                               onPressed: _selectingOfferId != null
                                   ? null
                                   : () => _selectOffer(offer),
@@ -335,16 +336,16 @@ class _OfferMeta extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 13, color: ProfilePostColors.mutedGrey),
+        Icon(icon, size: 13, color: ProfilePostColors.mutedTextOf(context)),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
             text,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
-              color: ProfilePostColors.textBody,
+              color: ProfilePostColors.textBodyOf(context),
             ),
           ),
         ),

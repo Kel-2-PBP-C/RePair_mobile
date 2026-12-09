@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// Theme, Back handling, and the "processing" overlay shared by account screens.
 class AccountShell extends StatelessWidget {
@@ -21,13 +22,18 @@ class AccountShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = RepairPalette.isDark(context);
     return Theme(
       data: theme.copyWith(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Brand.greenDark,
-          primary: Brand.greenDark,
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF6F8F5),
+        colorScheme: isDark
+            ? theme.colorScheme
+            : ColorScheme.fromSeed(
+                seedColor: Brand.greenDark,
+                primary: Brand.greenDark,
+              ),
+        scaffoldBackgroundColor: isDark
+            ? RepairPalette.darkScaffold
+            : const Color(0xFFF6F8F5),
         textTheme: theme.textTheme.apply(fontFamily: Brand.fontFamily),
         inputDecorationTheme: const InputDecorationTheme(
           border: OutlineInputBorder(),
