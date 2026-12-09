@@ -38,6 +38,9 @@ class HttpProfilePostRepository implements ProfilePostRepository {
   final String baseUrl;
   final http.Client _client;
   final bool _ownsClient;
+
+  /// Exposes the session-backed HTTP client shared from `AccountApiService`.
+  http.Client get sessionClient => _client;
   final Map<String, String> Function()? cookieProvider;
   final ProfileUserSummary _fallbackUserSummary;
   final Map<String, String> _cookies = {};

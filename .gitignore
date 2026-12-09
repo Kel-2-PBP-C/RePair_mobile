@@ -50,3 +50,6 @@ app.*.map.json
 # Kunci rilis Android: jangan pernah di-commit (lihat release-apk-on-merge.yml).
 **/android/key.properties
 **/*.jks
+#dev_test
+lib/barter_details/dev_config.dart
+lib/barter_details/dev_main.dart

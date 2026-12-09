@@ -1,19 +1,647 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:material_ui/material_ui.dart';
+import 'package:http/http.dart' as http;
 
-class BarterPage extends StatelessWidget {
-  const BarterPage({super.key, this.showAppBar = true});
+import 'barter_api_service.dart';
+import 'barter_config.dart';
+import 'barter_form_dialog.dart';
 
+class BarterPage extends StatefulWidget {
+  const BarterPage({
+    super.key,
+    this.service,
+    this.baseUrl,
+    this.authProvider,
+    this.showAppBar = true,
+  });
+
+  /// Bisa diisi service lain (misalnya untuk testing). Kalau diisi,
+  /// [baseUrl] dan [authProvider] diabaikan.
+  final BarterApiService? service;
+
+  /// Alamat backend Django. Kalau null memakai [barterDefaultBaseUrl].
+  /// Saat diintegrasikan, isi dengan `AccountApiService.baseUrl`.
+  final String? baseUrl;
+
+  /// Sesi login dari modul accounts (cookie `sessionid` + `csrftoken`).
+  /// Kalau null, Main Page hanya bisa Read (Post/Edit/Hapus butuh login).
+  final BarterAuthProvider? authProvider;
+
+  /// False saat dipasang di MainShell, yang sudah punya header bersama.
   final bool showAppBar;
 
   @override
+  State<BarterPage> createState() => _BarterPageState();
+}
+
+class _BarterPageState extends State<BarterPage> {
+  static const Color primaryColor = Color(0xFF305D49);
+  static const Color backgroundColor = Color(0xFFF5F7F3);
+
+  String searchQuery = '';
+  String selectedFilter = 'Semua';
+
+  // CREATE: dialog Post Barang -> POST ke Django.
+  Future<void> showAddDialog() async {
+    final auth = await _service.currentAuth();
+    if (!mounted) return;
+    if (auth == null) {
+      _showSnackBar('Silakan login terlebih dahulu untuk memposting barang.');
+      return;
+    }
+
+    final created = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => BarterFormDialog(
+        title: 'Post Barang',
+        submitLabel: 'Post Barang',
+        onSubmit: _service.createItem,
+      ),
+    );
+    if (created == null || !mounted) return;
+
+    setState(() => selectedFilter = 'Semua');
+    _showSnackBar('Barang berhasil diposting');
+    // Ambil ulang dari Django supaya daftar sama persis dengan database.
+    await fetchBarters();
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // UPDATE: dialog Edit -> PATCH ke Django (hanya untuk pemilik barang).
+  Future<void> showEditDialog(Map<String, dynamic> item) async {
+    final id = item['id']?.toString() ?? '';
+    final raw = item['raw'];
+    if (id.isEmpty || raw is! Map<String, dynamic>) {
+      _showSnackBar('Data barang tidak lengkap, tidak bisa diedit.');
+      return;
+    }
+
+    final updated = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => BarterFormDialog(
+        title: 'Edit Barang',
+        submitLabel: 'Simpan Perubahan',
+        initialData: raw,
+        onSubmit: (changes) => _service.updateItem(id, changes),
+      ),
+    );
+    // null = dibatalkan atau tidak ada perubahan -> data tidak berubah.
+    if (updated == null || !mounted) return;
+
+    _showSnackBar('Barang berhasil diperbarui');
+    await fetchBarters();
+  }
+
+  /// Tombol Edit/Delete hanya untuk pemilik. Ini hanya tampilan:
+  /// backend tetap menolak (403) kalau bukan pemilik.
+  bool _canModify(Map<String, dynamic> item) {
+    if (item['is_owner'] == true) return true;
+    final username = _currentUsername;
+    return username != null &&
+        username.isNotEmpty &&
+        item['owner_username'] == username;
+  }
+
+  // DELETE: dialog konfirmasi -> DELETE ke Django (hanya untuk pemilik).
+  Future<void> showDeleteDialog(Map<String, dynamic> item) async {
+    final id = item['id']?.toString() ?? '';
+    if (id.isEmpty) {
+      _showSnackBar('Data barang tidak lengkap, tidak bisa dihapus.');
+      return;
+    }
+
+    var deleting = false;
+    String? deleteError;
+
+    final deleted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            Future<void> confirmDelete() async {
+              if (deleting) return; // cegah request ganda
+              setDialogState(() {
+                deleting = true;
+                deleteError = null;
+              });
+              try {
+                await _service.deleteItem(id);
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext, true);
+              } on BarterApiException catch (e) {
+                if (!dialogContext.mounted) return;
+                setDialogState(() {
+                  deleting = false;
+                  deleteError = e.message;
+                });
+              }
+            }
+
+            return PopScope(
+              canPop: !deleting,
+              child: AlertDialog(
+                backgroundColor: Colors.white,
+                title: const Text(
+                  'Hapus Barang',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.red,
+                  ),
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Apakah kamu yakin ingin menghapus ${item['name']}?'),
+                    if (deleteError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        deleteError ?? '',
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: deleting
+                        ? null
+                        : () => Navigator.pop(dialogContext, false),
+                    child: const Text('Batal'),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: deleting ? null : confirmDelete,
+                    child: deleting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Hapus'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    // Batal / gagal -> daftar tidak diubah sama sekali.
+    if (deleted != true || !mounted) return;
+
+    _showSnackBar('Barang berhasil dihapus');
+    await fetchBarters();
+  }
+
+  // Data sekarang diambil dari Django (bukan data statis lagi).
+  final List<Map<String, dynamic>> items = [];
+  bool isLoading = true;
+  String? errorMessage;
+  String? _currentUsername;
+
+  late final BarterApiService _service;
+
+  @override
+  void initState() {
+    super.initState();
+    _service =
+        widget.service ??
+        BarterApiService(
+          client: _createHttpClient(),
+          baseUrl: widget.baseUrl ?? barterDefaultBaseUrl,
+          authProvider: widget.authProvider,
+        );
+    fetchBarters();
+  }
+
+  @override
+  void dispose() {
+    // Service bawaan halaman ditutup di sini; service dari luar tidak.
+    if (widget.service == null) _service.close();
+    super.dispose();
+  }
+
+  static http.Client _createHttpClient() {
+    final client = http.Client();
+    if (kIsWeb) {
+      // Di web, cookie sesi Django hanya ikut terkirim kalau
+      // withCredentials aktif (sama seperti session_client_web milik accounts).
+      (client as dynamic).withCredentials = true;
+    }
+    return client;
+  }
+
+  int? _toIntOrNull(dynamic value) {
+    if (value is int) return value;
+    return int.tryParse((value ?? '').toString());
+  }
+
+  // Ubah JSON dari Django ke bentuk Map yang dipakai UI halaman ini.
+  Map<String, dynamic> _fromJson(Map<String, dynamic> json) {
+    return {
+      'id': (json['id'] ?? '').toString(),
+      'owner_username': (json['owner_username'] ?? '').toString(),
+      'is_owner': json['is_owner'] == true,
+      'name': (json['title'] ?? '').toString(),
+      'description': (json['description'] ?? '').toString(),
+      // null = persentase belum diisi (boleh kosong di model Django terbaru).
+      'condition': _toIntOrNull(json['condition_percentage']),
+      'condition_label': json['condition'],
+      'year': _toIntOrNull(json['item_year']),
+      'thumbnail': (json['thumbnail'] ?? '').toString(),
+      'replacement': (json['item_replacement'] ?? '').toString(),
+      'location': (json['item_location'] ?? '').toString(),
+      'status': json['status'],
+      'raw': json, // data asli dari Django, dipakai untuk form Edit
+    };
+  }
+
+  // READ: ambil daftar barang dari Django REST Framework (GET).
+  Future<void> fetchBarters() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    String? error;
+    List<Map<String, dynamic>> fetched = [];
+    final auth = await _service.currentAuth();
+
+    try {
+      final rawItems = await _service.fetchItems();
+      fetched = rawItems.map(_fromJson).toList();
+    } on BarterApiException catch (e) {
+      error = e.message;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      // Kalau gagal, data lama tetap dipertahankan (tidak dikosongkan).
+      if (error == null) {
+        items
+          ..clear()
+          ..addAll(fetched);
+      }
+      _currentUsername = auth?.username;
+      errorMessage = error;
+      isLoading = false;
+    });
+  }
+
+  List<Map<String, dynamic>> get filteredItems {
+    return items.where((item) {
+      final name = item['name'].toString().toLowerCase();
+      final condition = item['condition'];
+
+      final matchesSearch = name.contains(searchQuery.toLowerCase());
+
+      bool matchesFilter = true;
+
+      if (condition is! int) {
+        // Tanpa persentase: hanya tampil di filter "Semua".
+        matchesFilter = selectedFilter == 'Semua';
+      } else if (selectedFilter == 'Baik') {
+        matchesFilter = condition >= 80;
+      } else if (selectedFilter == 'Cukup') {
+        matchesFilter = condition >= 50 && condition < 80;
+      } else if (selectedFilter == 'Kurang') {
+        matchesFilter = condition < 50;
+      }
+
+      return matchesSearch && matchesFilter;
+    }).toList();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final displayedItems = filteredItems;
+
     return Scaffold(
-      appBar: showAppBar ? AppBar(title: const Text('Barter Barang')) : null,
-      body: const Center(
-        child: Text(
-          'Halaman Barter Aisha',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+      backgroundColor: backgroundColor,
+
+      appBar: widget.showAppBar
+          ? AppBar(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+              title: const Text(
+                'RePair',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
+              ),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.shopping_cart_outlined),
+                  onPressed: () {},
+                ),
+              ],
+            )
+          : null,
+
+      body: RefreshIndicator(
+        onRefresh: fetchBarters,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Search Bar
+              TextField(
+                onChanged: (value) {
+                  setState(() {
+                    searchQuery = value;
+                  });
+                },
+                decoration: InputDecoration(
+                  hintText: 'Cari barang...',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Filter kondisi
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: ['Semua', 'Baik', 'Cukup', 'Kurang'].map((filter) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(filter),
+                        selected: selectedFilter == filter,
+                        selectedColor: primaryColor,
+                        backgroundColor: Colors.white,
+                        checkmarkColor: Colors.white,
+                        labelStyle: TextStyle(
+                          color: selectedFilter == filter
+                              ? Colors.white
+                              : Colors.black87,
+                        ),
+                        onSelected: (selected) {
+                          setState(() {
+                            selectedFilter = filter;
+                          });
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // Banner
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCEBDD),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Tukar Barang,\nKurangi Limbah!',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: primaryColor,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.recycling, size: 60, color: primaryColor),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              const Text(
+                'Rekomendasi Barang',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Daftar barang
+              if (isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: CircularProgressIndicator(color: primaryColor),
+                  ),
+                )
+              else if (errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: Column(
+                      children: [
+                        Text(
+                          errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.red),
+                        ),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryColor,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: fetchBarters,
+                          child: const Text('Coba Lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else if (displayedItems.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: Text(
+                      items.isEmpty
+                          ? 'Belum ada barang yang tersedia untuk dibarter'
+                          : 'Barang tidak ditemukan',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              else
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: displayedItems.length,
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 250,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 240,
+                  ),
+                  itemBuilder: (context, index) {
+                    final item = displayedItems[index];
+
+                    return Card(
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade200,
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(12),
+                                ),
+                              ),
+                              child:
+                                  (item['thumbnail'] ?? '')
+                                      .toString()
+                                      .isNotEmpty
+                                  ? ClipRRect(
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(12),
+                                      ),
+                                      child: Image.network(
+                                        item['thumbnail'].toString(),
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                              return const Icon(
+                                                Icons.broken_image_outlined,
+                                                size: 60,
+                                                color: Colors.grey,
+                                              );
+                                            },
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.image_outlined,
+                                      size: 60,
+                                      color: Colors.grey,
+                                    ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item['name'].toString(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  item['condition'] is int
+                                      ? "Kondisi: ${item['condition']}%"
+                                      : 'Kondisi: -',
+                                  style: const TextStyle(color: primaryColor),
+                                ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    if (_canModify(item))
+                                      IconButton(
+                                        constraints: const BoxConstraints(),
+                                        padding: const EdgeInsets.all(4),
+                                        tooltip: 'Edit Barang',
+                                        // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                        style: const ButtonStyle(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          color: primaryColor,
+                                        ),
+                                        onPressed: () => showEditDialog(item),
+                                      ),
+                                    if (_canModify(item))
+                                      IconButton(
+                                        constraints: const BoxConstraints(),
+                                        padding: const EdgeInsets.all(4),
+                                        tooltip: 'Hapus Barang',
+                                        // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                        style: const ButtonStyle(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: Colors.red,
+                                        ),
+                                        onPressed: () => showDeleteDialog(item),
+                                      ),
+                                    IconButton(
+                                      constraints: const BoxConstraints(),
+                                      padding: const EdgeInsets.all(4),
+                                      tooltip: 'Keranjang',
+                                      // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                      style: const ButtonStyle(
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.add_shopping_cart,
+                                        color: primaryColor,
+                                      ),
+                                      onPressed: () {},
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+
+              const SizedBox(height: 80),
+            ],
+          ),
         ),
+      ),
+
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: primaryColor,
+        foregroundColor: Colors.white,
+        onPressed: showAddDialog,
+        icon: const Icon(Icons.add),
+        label: const Text('Post Barang'),
       ),
     );
   }
