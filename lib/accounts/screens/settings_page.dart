@@ -8,32 +8,32 @@ import 'package:repair_mobile/accounts/services/region_service.dart';
 import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
 import 'package:repair_mobile/accounts/widgets/location_picker.dart';
+import 'package:repair_mobile/profile-post/theme/profile_post_theme.dart';
+import 'package:repair_mobile/profile-post/widgets/repair_header_bar.dart';
 
-/// Colors of the web's `accounts/css/settings.css`. The web cards are cream
-/// (`--surface: #fffefa`); the app uses white instead.
+/// Colors taken from Profile Post ([ProfilePostColors]), so Profil &
+/// Pengaturan looks like the Posts tab next to it.
 abstract final class _Web {
-  static const ink = Color(0xFF244B37);
-  static const muted = Color(0xFF677266);
-  static const line = Color(0xFFE0E5D7);
-  static const field = Color(0xFFD6DDCE);
-  static const focus = Color(0xFF8FAA64);
-  static const invalid = Color(0xFFA63E36);
-  static const formError = Color(0xFFA32D37);
-  static const soft = Color(0xFFF7F9F4);
-  static const softInk = Color(0xFF596456);
-  static const avatar = Color(0xFFE8F1E2);
-  static const leaf = Color(0xFF315B3B);
-  static const chipLine = Color(0xFFDFE4D9);
-  static const chipInk = Color(0xFF52614F);
-  static const chipOnLine = Color(0xFFCFE0BF);
-  static const chipOn = Color(0xFFEDF3E5);
-  static const marker = Color(0xFF527B4A);
-  static const dangerLine = Color(0xFFF0D7D2);
-  static const dangerSoft = Color(0xFFFFF7F5);
-  static const dangerButton = Color(0xFFC0392B);
-  static const dangerButtonLine = Color(0xFFA92C36);
-  static const messageLine = Color(0xFFD2DFC1);
-  static const reauthHint = Color(0xFF945E4A);
+  static const ink = ProfilePostColors.black;
+  static const muted = ProfilePostColors.mutedGrey;
+  static const line = ProfilePostColors.borderLight;
+  static const focus = ProfilePostColors.brandGreen;
+  static const invalid = ProfilePostColors.dangerRed;
+  static const formError = ProfilePostColors.dangerRed;
+  static const soft = ProfilePostColors.pageBackground;
+  static const softInk = ProfilePostColors.textBody;
+  static const leaf = ProfilePostColors.brandGreen;
+  static const chipLine = ProfilePostColors.borderLight;
+  static const chipInk = ProfilePostColors.textBody;
+  static const chipOnLine = ProfilePostColors.successBadgeBg;
+  static const chipOn = ProfilePostColors.brandGreenSoft;
+  static const marker = ProfilePostColors.brandGreen;
+  static const dangerLine = ProfilePostColors.dangerRedSoft;
+  static const dangerSoft = Color(0xFFFDF2F2);
+  static const dangerButton = ProfilePostColors.dangerRed;
+  static const dangerButtonLine = Color(0xFFB00000);
+  static const messageLine = ProfilePostColors.successBadgeBg;
+  static const reauthHint = ProfilePostColors.negotiatingAmber;
 }
 
 /// Plus Jakarta Sans at any weight the web uses (650 included).
@@ -346,31 +346,39 @@ class _SettingsPageState extends State<SettingsPage> {
       // Date picker dan dropdown memakai hijau RePair, bukan ungu bawaan.
       data: theme.copyWith(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Brand.greenDark,
-          primary: Brand.greenDark,
+          seedColor: ProfilePostColors.brandGreen,
+          primary: ProfilePostColors.brandGreen,
           surface: Colors.white,
         ),
         textTheme: theme.textTheme.apply(fontFamily: Brand.fontFamily),
       ),
       child: Scaffold(
         key: const ValueKey('settings_page'),
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          bottom: false,
-          child: Stack(
-            children: [
-              ExcludeFocus(excluding: _busy, child: body),
-              if (_busy) ...[
-                const ModalBarrier(dismissible: false, color: Colors.white54),
-                const Center(
-                  child: CircularProgressIndicator(
-                    color: Brand.greenDark,
-                    semanticsLabel: 'Memproses permintaan',
-                  ),
-                ),
-              ],
-            ],
-          ),
+        // Sama dengan latar abu-abu muda Profile Post.
+        backgroundColor: ProfilePostColors.pageBackground,
+        body: Column(
+          children: [
+            const RepairHeaderBar(),
+            Expanded(
+              child: Stack(
+                children: [
+                  ExcludeFocus(excluding: _busy, child: body),
+                  if (_busy) ...[
+                    const ModalBarrier(
+                      dismissible: false,
+                      color: Colors.white54,
+                    ),
+                    const Center(
+                      child: CircularProgressIndicator(
+                        color: ProfilePostColors.brandGreen,
+                        semanticsLabel: 'Memproses permintaan',
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -378,134 +386,72 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _page(BuildContext context, AccountSettings settings) {
     final compact = Brand.isCompact(context);
-    final width = MediaQuery.sizeOf(context).width;
     final profileCard = _profileCard(settings, compact);
     final activityCard = _activityCard(settings, compact);
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: compact
-          ? const EdgeInsets.fromLTRB(16, 4, 16, 28)
-          : const EdgeInsets.fromLTRB(32, 12, 32, 48),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1120),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (compact)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
-                  child: Center(
-                    child: Image.asset(
-                      'assets/images/repair_logo.png',
-                      width: 150,
-                      semanticLabel: 'RePair',
-                    ),
-                  ),
-                ),
-              Text(
-                'Profil & Pengaturan',
-                style: _text(
-                  compact ? 30 : math.min(50, math.max(32, width * .042)),
-                  650,
-                  height: 1.15,
-                  letterSpacing: compact ? -1 : -1.5,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Kelola data diri, kategori favorit, dan keamanan akunmu.',
-                style: _text(14, 400, color: _Web.muted, height: 1.6),
-              ),
-              SizedBox(height: compact ? 18 : 24),
-              if (compact) ...[
-                profileCard,
-                const SizedBox(height: 14),
-                activityCard,
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.only(bottom: 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ProfileBanner(settings: settings),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1120),
+              child: Padding(
+                padding: compact
+                    ? const EdgeInsets.fromLTRB(16, 16, 16, 0)
+                    : const EdgeInsets.fromLTRB(32, 20, 32, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(flex: 86, child: profileCard),
-                    const SizedBox(width: 22),
-                    Expanded(flex: 114, child: activityCard),
+                    Text('Profil & Pengaturan', style: _text(16.5, 700)),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Kelola data diri, kategori favorit, dan keamanan akunmu.',
+                      style: _text(12.5, 400, color: _Web.muted, height: 1.5),
+                    ),
+                    const SizedBox(height: 12),
+                    if (compact) ...[
+                      profileCard,
+                      const SizedBox(height: 12),
+                      activityCard,
+                    ] else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 86, child: profileCard),
+                          const SizedBox(width: 16),
+                          Expanded(flex: 114, child: activityCard),
+                        ],
+                      ),
+                    const SizedBox(height: 16),
+                    ..._additionalSettings(settings, compact),
                   ],
                 ),
-              SizedBox(height: compact ? 18 : 28),
-              ..._additionalSettings(settings, compact),
-            ],
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 
-  /// `.settings-profile-card`: avatar, name, email, Username and Lokasi, plus
-  /// the other profile fields while editing.
+  /// `.settings-profile-card`: Username and Lokasi, plus the other profile
+  /// fields while editing. Name, email and avatar sit in [_ProfileBanner].
   Widget _profileCard(AccountSettings settings, bool compact) {
-    final initials = settings.initials.isNotEmpty
-        ? settings.initials
-        : settings.username
-              .substring(0, math.min(2, settings.username.length))
-              .toUpperCase();
-    final gap = SizedBox(height: compact ? 18 : 20);
+    final gap = SizedBox(height: compact ? 16 : 18);
 
     return _Card(
       padding: compact
-          ? const EdgeInsets.fromLTRB(16, 18, 16, 22)
-          : const EdgeInsets.fromLTRB(24, 28, 24, 32),
-      radius: compact ? 13 : 16,
-      shadowAlpha: .07,
+          ? const EdgeInsets.fromLTRB(16, 16, 16, 20)
+          : const EdgeInsets.fromLTRB(22, 22, 22, 26),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            margin: EdgeInsets.only(bottom: compact ? 20 : 28),
-            padding: EdgeInsets.only(bottom: compact ? 16 : 22),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: _Web.line)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: compact ? 50 : 58,
-                  height: compact ? 50 : 58,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: _Web.avatar,
-                    shape: BoxShape.circle,
-                  ),
-                  child: ExcludeSemantics(
-                    child: Text(
-                      initials,
-                      style: _text(compact ? 19 : 22, 700, color: _Web.leaf),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        settings.fullName.isNotEmpty
-                            ? settings.fullName
-                            : settings.username,
-                        style: _text(compact ? 17 : 19, 650, height: 1.45),
-                      ),
-                      Text(
-                        settings.email.isNotEmpty
-                            ? settings.email
-                            : 'Email belum diisi',
-                        style: _text(13, 400, color: _Web.muted, height: 1.45),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          Text('Data Profil', style: _text(15, 700)),
+          const SizedBox(height: 14),
           if (_profileError != null) ...[
             _FormError(_profileError!),
             const SizedBox(height: 12),
@@ -613,10 +559,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
     return _Card(
       padding: compact
-          ? const EdgeInsets.fromLTRB(16, 18, 16, 22)
-          : const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-      radius: compact ? 13 : 16,
-      shadowAlpha: .07,
+          ? const EdgeInsets.fromLTRB(16, 16, 16, 20)
+          : const EdgeInsets.symmetric(horizontal: 22, vertical: 22),
       child: Column(
         children: [
           Row(
@@ -922,20 +866,18 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 }
 
-/// `.settings-card`: white card with the web's soft green shadow.
+/// White card like Profile Post's form card: rounded, soft black shadow.
 class _Card extends StatelessWidget {
   const _Card({
     required this.child,
     required this.padding,
-    required this.radius,
-    required this.shadowAlpha,
+    this.radius = 16,
     this.borderColor = _Web.line,
   });
 
   final Widget child;
   final EdgeInsets padding;
   final double radius;
-  final double shadowAlpha;
   final Color borderColor;
 
   @override
@@ -943,19 +885,122 @@ class _Card extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: ProfilePostColors.white,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            // box-shadow: 0 8px 26px rgb(36 75 55 / 7%)
-            color: const Color(0xFF244B37).withValues(alpha: shadowAlpha),
-            offset: const Offset(0, 8),
-            blurRadius: 26,
+            color: ProfilePostColors.black.withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: child,
+    );
+  }
+}
+
+/// Green banner like Profile Post's `ProfileBanner`: avatar with initials,
+/// name, @username, email and the domicile (daerah).
+class _ProfileBanner extends StatelessWidget {
+  const _ProfileBanner({required this.settings});
+
+  final AccountSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = settings.initials.isNotEmpty
+        ? settings.initials
+        : settings.username
+              .substring(0, math.min(2, settings.username.length))
+              .toUpperCase();
+    final soft = ProfilePostColors.white.withValues(alpha: 0.9);
+
+    return Container(
+      key: const ValueKey('settings_banner'),
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: ProfilePostColors.bannerGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: ProfilePostColors.white,
+                      child: ExcludeSemantics(
+                        child: Text(
+                          initials,
+                          style: _text(18, 800, color: _Web.leaf),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            settings.fullName.isNotEmpty
+                                ? settings.fullName
+                                : settings.username,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _text(17, 700, color: Colors.white),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '@${settings.username}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _text(12.5, 500, color: Colors.white),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            settings.email.isNotEmpty
+                                ? settings.email
+                                : 'Email belum diisi',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: _text(12, 400, color: soft),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(Icons.location_on_outlined, size: 13, color: soft),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        settings.domicile.isNotEmpty
+                            ? settings.domicile
+                            : 'Lokasi belum diisi',
+                        key: const ValueKey('settings_banner_location'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _text(11.5, 500, color: soft),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1014,7 +1059,7 @@ class _Field extends StatelessWidget {
   }
 }
 
-/// `.settings-field input`: white, 46px tall, rounded green-grey border.
+/// Grey filled input like Profile Post's `ProfilePostStyles.filledInput`.
 class _Input extends StatelessWidget {
   const _Input({
     required this.fieldKey,
@@ -1045,29 +1090,31 @@ class _Input extends StatelessWidget {
   static final style = _text(14, 400, height: 1.4);
 
   static InputDecoration decoration({
-    double radius = 10,
+    double radius = 12,
     String? hintText,
     Widget? suffixIcon,
   }) {
-    OutlineInputBorder border(Color color) => OutlineInputBorder(
+    OutlineInputBorder border(BorderSide side) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius),
-      borderSide: BorderSide(color: color),
+      borderSide: side,
     );
     return InputDecoration(
       isDense: true,
       filled: true,
-      fillColor: Colors.white,
+      fillColor: ProfilePostColors.inputFill,
       hoverColor: Colors.transparent,
       hintText: hintText,
-      hintStyle: _text(14, 400, color: const Color(0xFF8B9585)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      hintStyle: _text(13, 400, color: _Web.muted),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       suffixIcon: suffixIcon,
-      border: border(_Web.field),
-      enabledBorder: border(_Web.field),
-      disabledBorder: border(_Web.field),
-      focusedBorder: border(_Web.focus),
-      errorBorder: border(_Web.invalid),
-      focusedErrorBorder: border(_Web.invalid),
+      border: border(BorderSide.none),
+      enabledBorder: border(BorderSide.none),
+      disabledBorder: border(BorderSide.none),
+      focusedBorder: border(const BorderSide(color: _Web.focus, width: 1.5)),
+      errorBorder: border(const BorderSide(color: _Web.invalid, width: 1.2)),
+      focusedErrorBorder: border(
+        const BorderSide(color: _Web.invalid, width: 1.5),
+      ),
     );
   }
 
@@ -1091,7 +1138,7 @@ class _Input extends StatelessWidget {
       decoration: decoration(
         hintText: hintText,
         suffixIcon: suffixIcon,
-      ).copyWith(fillColor: enabled ? Colors.white : _Web.soft),
+      ).copyWith(fillColor: enabled ? null : _Web.soft),
     );
   }
 }
@@ -1398,11 +1445,10 @@ class _Details extends StatelessWidget {
   Widget build(BuildContext context) {
     final line = danger ? _Web.dangerLine : _Web.line;
     final color = danger ? _Web.invalid : _Web.ink;
-    final radius = compact ? 13.0 : 14.0;
+    const radius = 16.0;
     return _Card(
       padding: EdgeInsets.zero,
       radius: radius,
-      shadowAlpha: .05,
       borderColor: line,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

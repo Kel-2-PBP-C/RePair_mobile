@@ -37,9 +37,11 @@ class _MainShellState extends State<MainShell> {
     final page = switch (_tab) {
       RepairTab.home => const _MaterialModule(child: BarterPage()),
       RepairTab.cart => const _MaterialModule(child: CartPage()),
-      // Navbar Profile Post memakai tab yang sama, jadi pindah tab di sini.
+      // Navbar bersama di bawah dipakai juga untuk Posts agar ukuran dan jarak
+      // tabnya sama; tombol "Buka Pengaturan Akun" Profile Post pindah tab di sini.
       RepairTab.posts => PostPage(
         repository: widget.postRepository,
+        showNavBar: false,
         onNavTabSelected: (tab) => _select(RepairTab.values.byName(tab.name)),
       ),
       RepairTab.settings => widget.settings,
@@ -48,14 +50,11 @@ class _MainShellState extends State<MainShell> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: KeyedSubtree(key: ValueKey('page_${_tab.name}'), child: page),
-      // Profile Post sudah menggambar navbar yang sama di halamannya sendiri.
-      bottomNavigationBar: _tab == RepairTab.posts
-          ? null
-          : RepairNavbar(
-              key: const ValueKey('repair_navbar'),
-              current: _tab,
-              onSelect: _select,
-            ),
+      bottomNavigationBar: RepairNavbar(
+        key: const ValueKey('repair_navbar'),
+        current: _tab,
+        onSelect: _select,
+      ),
     );
   }
 }
