@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
+import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
 import 'package:repair_mobile/cart/screens/cart_page.dart';
 
 import 'models/profile_post_models.dart';
-import 'screens/post_detail_page.dart';
 import 'screens/post_form_page.dart';
 import 'services/http_profile_post_repository.dart';
 import 'services/profile_post_repository.dart';
@@ -266,13 +266,21 @@ class _PostPageState extends State<PostPage> {
   }
 
   Future<void> _openPostDetail(ProfilePost post) async {
+    final repository = _repository;
+    final httpRepo = repository is HttpProfilePostRepository
+        ? repository
+        : null;
+    final otherPosts = _posts.where((item) => item.id != post.id).toList();
     final changed = await Navigator.of(context).push<bool>(
-      // Owner actions remain in PostDetailPage, which also opens BarterDetailsPage.
       MaterialPageRoute(
-        builder: (_) => PostDetailPage(
+        builder: (_) => BarterDetailsPage(
+          barterId: post.id,
           initialPost: post,
-          repository: _repository,
+          postRepository: repository,
           userSummary: _userSummary,
+          otherPosts: otherPosts,
+          baseUrl: httpRepo?.baseUrl,
+          client: httpRepo?.sessionClient,
         ),
       ),
     );

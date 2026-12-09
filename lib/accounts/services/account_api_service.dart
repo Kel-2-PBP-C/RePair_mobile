@@ -104,7 +104,20 @@ class AccountApiService
   final Map<String, String> _cookies = {};
   final GoogleSignInClient _google;
   String? _csrfToken;
+  AccountProfile? _currentProfile;
   bool _googleSession = false;
+
+  /// Last profile returned by login/session restore, cleared on sign-out.
+  AccountProfile? get currentProfile => _currentProfile;
+
+  /// Latest CSRF token received from Django for the active session.
+  String? get csrfToken => _csrfToken;
+
+  /// Ensures a CSRF token is loaded for the active session.
+  Future<String?> ensureCsrfToken() async {
+    await _ensureCsrfToken();
+    return _csrfToken;
+  }
 
   /// Session cookies for other modules' HTTP clients (empty on Flutter Web,
   /// where the browser attaches them automatically).
@@ -118,8 +131,15 @@ class AccountApiService
   @override
   Future<AccountProfile?> getProfile() async {
     final response = await _send('GET', 'profile/');
-    if (response.statusCode == 401) return null;
-    return _profileFrom(_expectSuccess(response, 'Profil belum dapat dimuat.'));
+    if (response.statusCode == 401) {
+      _currentProfile = null;
+      return null;
+    }
+    final profile = _profileFrom(
+      _expectSuccess(response, 'Profil belum dapat dimuat.'),
+    );
+    _currentProfile = profile;
+    return profile;
   }
 
   @override
@@ -167,9 +187,11 @@ class AccountApiService
       'domicile': domicile,
       'social_contact': socialContact,
     });
-    return _profileFrom(
+    final profile = _profileFrom(
       _expectSuccess(response, 'Profil belum dapat disimpan.'),
     );
+    _currentProfile = profile;
+    return profile;
   }
 
   @override
@@ -185,15 +207,21 @@ class AccountApiService
       'domicile_code': domicileCode,
       'preferred_categories': categories,
     });
-    return _profileFrom(
+    final profile = _profileFrom(
       _expectSuccess(response, 'Profil belum dapat disimpan.'),
     );
+    _currentProfile = profile;
+    return profile;
   }
 
   @override
   Future<AccountProfile> skipProfileCompletion() async {
     final response = await _send('POST', 'profile/skip/');
-    return _profileFrom(_expectSuccess(response, 'Belum dapat melanjutkan.'));
+    final profile = _profileFrom(
+      _expectSuccess(response, 'Belum dapat melanjutkan.'),
+    );
+    _currentProfile = profile;
+    return profile;
   }
 
   @override
@@ -311,6 +339,7 @@ class AccountApiService
   Future<void> _endSession() async {
     _cookies.clear();
     _csrfToken = null;
+    _currentProfile = null;
     if (_googleSession) {
       _googleSession = false;
       await _google.signOut();
@@ -343,8 +372,12 @@ class AccountApiService
     // Django mengganti token CSRF setiap kali sesi login dibuat.
     _csrfToken = body['csrfToken'] as String?;
     final profile = _profileFrom(body['profile']);
+    final resolved = body['new_account'] == true
+        ? profile.asNewAccount()
+        : profile;
+    _currentProfile = resolved;
     // Hanya login Google yang mengirim new_account.
-    return body['new_account'] == true ? profile.asNewAccount() : profile;
+    return resolved;
   }
 
   Future<void> _ensureCsrfToken() async {
@@ -419,6 +452,7 @@ class AccountApiService
     }
     if (response.statusCode == 401) {
       _cookies.remove('sessionid');
+      _currentProfile = null;
       throw const AccountApiException(
         'Sesi berakhir. Silakan login kembali.',
         sessionExpired: true,

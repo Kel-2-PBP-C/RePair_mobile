@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart'
     as material
     show DefaultMaterialLocalizations, Theme;
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/auth_gate.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
@@ -9,6 +10,7 @@ import 'package:repair_mobile/accounts/services/google_sign_in_client.dart';
 import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
 import 'package:repair_mobile/accounts/services/settings_service.dart';
+import 'package:repair_mobile/barter/barter_api_service.dart';
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/shared/main_shell.dart';
@@ -80,6 +82,38 @@ class _MyAppState extends State<MyApp> {
 
   late final RepairThemeController _themeController = RepairThemeController();
 
+  late final http.Client? _barterClient = switch (_accountService) {
+    final AccountApiService api => api.moduleClient(),
+    _ => null,
+  };
+
+  Future<BarterAuth?> _buildBarterAuth() async {
+    final accountService = _accountService;
+    if (accountService is! AccountApiService) return null;
+    final profile =
+        accountService.currentProfile ?? await accountService.getProfile();
+    if (profile == null) return null;
+    final cookies = accountService.sessionCookies;
+    final cookieHeader = cookies.isEmpty
+        ? null
+        : cookies.entries
+              .map((entry) => '${entry.key}=${entry.value}')
+              .join('; ');
+    var csrf = cookies['csrftoken'] ?? accountService.csrfToken;
+    if (csrf == null) {
+      try {
+        csrf = await accountService.ensureCsrfToken();
+      } on AccountApiException {
+        csrf = null;
+      }
+    }
+    return BarterAuth(
+      cookieHeader: cookieHeader,
+      csrfToken: csrf,
+      username: profile.username,
+    );
+  }
+
   @override
   void dispose() {
     _themeController.dispose();
@@ -134,10 +168,19 @@ class _MyAppState extends State<MyApp> {
               legalService: _legalService,
               regionService: _regionService,
               settingsService: _settingsService,
-              mainBuilder: (context, settings) => MainShell(
-                settings: settings,
-                postRepository: _postRepository,
-              ),
+              mainBuilder: (context, settings) {
+                final api = switch (_accountService) {
+                  final AccountApiService service => service,
+                  _ => null,
+                };
+                return MainShell(
+                  settings: settings,
+                  postRepository: _postRepository,
+                  barterBaseUrl: api?.baseUrl,
+                  barterAuthProvider: api != null ? _buildBarterAuth : null,
+                  barterClient: _barterClient,
+                );
+              },
             ),
           );
         },

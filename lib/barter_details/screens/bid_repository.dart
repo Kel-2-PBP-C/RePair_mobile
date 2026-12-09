@@ -20,16 +20,24 @@ class BidRepository {
   final Future<String?> Function()? getToken;
   final http.Client _client;
 
+  String get _trimmedBaseUrl => baseUrl.endsWith('/')
+      ? baseUrl.substring(0, baseUrl.length - 1)
+      : baseUrl;
+
   Future<Bid> submit(BidRequest request) async {
     final token = await getToken?.call();
+    final apiHeaders = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      if (!kIsWeb) 'Referer': '$_trimmedBaseUrl/',
+      if (token != null) 'Authorization': 'Token $token',
+    };
+
     final http.Response res;
     try {
       res = await _client.post(
-        Uri.parse('$baseUrl/api/v1/bids/'),
-        headers: {
-          'Content-Type': 'application/json',
-          if (token != null) 'Authorization': 'Token $token',
-        },
+        Uri.parse('$_trimmedBaseUrl/api/v1/bids/'),
+        headers: apiHeaders,
         body: jsonEncode(request.toJson()),
       );
     } catch (e) {
@@ -37,26 +45,126 @@ class BidRepository {
       throw BidException('Tidak bisa terhubung ke server.');
     }
 
-    dynamic body;
-    try {
-      body = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
-    } catch (_) {
-      body = null;
+    if (res.statusCode == 404) {
+      return _submitWebAjaxFallback(request, token: token);
     }
 
-    if (res.statusCode == 201 && body is Map<String, dynamic>) {
+    final body = _decodeBody(res);
+    if ((res.statusCode == 200 || res.statusCode == 201) &&
+        body is Map<String, dynamic>) {
       return Bid.fromJson(body);
     }
     throw BidException(_errorMessage(res.statusCode, body));
   }
 
+  /// Live PWS deployments expose `POST /barter/<uuid>/bid/` (form-encoded
+  /// Django AJAX view creating `BarterOffer`) when `/api/v1/bids/` returns 404.
+  Future<Bid> _submitWebAjaxFallback(
+    BidRequest request, {
+    String? token,
+  }) async {
+    final location =
+        request.replacementLocation != null &&
+            request.replacementLocation!.trim().isNotEmpty
+        ? request.replacementLocation!.trim()
+        : 'Kota Depok, Jawa Barat';
+    final locationCode =
+        request.replacementLocationCode != null &&
+            request.replacementLocationCode!.trim().isNotEmpty
+        ? request.replacementLocationCode!.trim()
+        : '3276';
+    final category =
+        request.replacementCategory != null &&
+            request.replacementCategory!.trim().isNotEmpty
+        ? request.replacementCategory!.trim()
+        : 'hobi';
+    final condition = request.condition.trim().isNotEmpty
+        ? request.condition.trim()
+        : BidCondition.good;
+
+    final http.Response res;
+    try {
+      res = await _client.post(
+        Uri.parse(
+          '$_trimmedBaseUrl/barter/${Uri.encodeComponent(request.target)}/bid/',
+        ),
+        headers: {
+          'Accept': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          if (!kIsWeb) 'Referer': '$_trimmedBaseUrl/',
+          if (token != null) 'Authorization': 'Token $token',
+        },
+        body: <String, String>{
+          'replacement_type': request.replacementType,
+          'replacement_item': request.replacementItem,
+          'replacement_description': request.replacementDescription,
+          'replacement_thumbnail': request.replacementThumbnail ?? '',
+          'replacement_location': location,
+          'replacement_location_code': locationCode,
+          'replacement_category': category,
+          'condition': condition,
+        },
+      );
+    } catch (e) {
+      debugPrint('bid fallback error: $e');
+      throw BidException('Tidak bisa terhubung ke server.');
+    }
+
+    final body = _decodeBody(res);
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      if (body is Map<String, dynamic> && body.containsKey('id')) {
+        return Bid.fromJson(body);
+      }
+      return Bid(
+        id: 'bid-${DateTime.now().millisecondsSinceEpoch}',
+        target: request.target,
+        replacementType: request.replacementType,
+        replacementItem: request.replacementItem,
+        replacementDescription: request.replacementDescription,
+        replacementThumbnail: request.replacementThumbnail ?? '',
+        replacementLocation: location,
+        replacementLocationCode: locationCode,
+        replacementCategory: category,
+        itemYear: request.itemYear,
+        condition: condition,
+        conditionPercentage: request.conditionPercentage,
+        status: BidStatus.pending,
+        createdAt: DateTime.now(),
+      );
+    }
+    throw BidException(_errorMessage(res.statusCode, body));
+  }
+
+  dynamic _decodeBody(http.Response res) {
+    try {
+      return res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+    } catch (_) {
+      return null;
+    }
+  }
+
   String _errorMessage(int status, dynamic body) {
     if (status == 401 || status == 403) {
-      final detail = body is Map ? body['detail']?.toString() : null;
+      final detail = body is Map
+          ? (body['detail'] ?? body['message'])?.toString()
+          : null;
       return detail ?? 'Silakan login terlebih dahulu.';
     }
     if (body is Map && body.isNotEmpty) {
       if (body['detail'] != null) return body['detail'].toString();
+      if (body['message'] != null) return body['message'].toString();
+      final errors = body['errors'];
+      if (errors is Map && errors.isNotEmpty) {
+        final firstField = errors.entries.first;
+        final fieldErrors = firstField.value;
+        if (fieldErrors is List && fieldErrors.isNotEmpty) {
+          final firstError = fieldErrors.first;
+          if (firstError is Map && firstError['message'] != null) {
+            return '${firstField.key}: ${firstError['message']}';
+          }
+          return '${firstField.key}: $firstError';
+        }
+      }
       final entry = body.entries.first;
       final value = entry.value is List && (entry.value as List).isNotEmpty
           ? (entry.value as List).first
