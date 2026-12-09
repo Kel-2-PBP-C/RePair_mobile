@@ -16,7 +16,6 @@ class BarterDetailData {
   final String thumbnailUrl;
   final String ownerContact;
   final String ownerInitials;
-  final String itemYear;
   final String brand;
   final String condition;
   final String location;
@@ -30,7 +29,6 @@ class BarterDetailData {
     required this.thumbnailUrl,
     this.ownerContact = '',
     this.ownerInitials = '',
-    required this.itemYear,
     required this.brand,
     required this.condition,
     required this.location,
@@ -44,7 +42,6 @@ class BarterDetailData {
 class OtherItemData {
   final String title;
   final String thumbnailUrl;
-  final String itemYear;
   final String brand;
   final String condition;
   final String location;
@@ -52,7 +49,6 @@ class OtherItemData {
   const OtherItemData({
     required this.title,
     required this.thumbnailUrl,
-    required this.itemYear,
     required this.brand,
     required this.condition,
     required this.location,
@@ -270,11 +266,6 @@ class _InfoCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _MetaRow(
-                      icon: Icons.calendar_month_outlined,
-                      text: data.itemYear,
-                    ),
-                    const SizedBox(height: 10),
                     _MetaRow(icon: Icons.autorenew, text: data.brand),
                     const SizedBox(height: 10),
                     _MetaRow(icon: Icons.help, text: data.condition),
@@ -537,12 +528,6 @@ class _OtherItemCard extends StatelessWidget {
                     runSpacing: 4,
                     children: [
                       _MetaRow(
-                        icon: Icons.calendar_month_outlined,
-                        text: item.itemYear,
-                        iconSize: 12,
-                        fontSize: 11,
-                      ),
-                      _MetaRow(
                         icon: Icons.autorenew,
                         text: item.brand,
                         iconSize: 12,
@@ -759,10 +744,15 @@ class _NetworkImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
     final placeholder = Container(
-      color: Colors.grey[300],
+      color: isDark ? RepairPalette.darkInputFill : Colors.grey[300],
       alignment: Alignment.center,
-      child: const Icon(Icons.image_outlined, size: 40, color: Colors.grey),
+      child: Icon(
+        Icons.image_outlined,
+        size: 40,
+        color: isDark ? RepairPalette.darkTextMuted : Colors.grey,
+      ),
     );
     if (url.isEmpty) return placeholder;
     return Image.network(

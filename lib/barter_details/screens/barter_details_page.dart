@@ -705,7 +705,6 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
       final data = OtherItemData(
         title: other.title,
         thumbnailUrl: other.thumbnail,
-        itemYear: other.yearText,
         brand: other.itemReplacement.isNotEmpty ? other.itemReplacement : '-',
         condition: other.conditionText.isNotEmpty ? other.conditionText : '-',
         location: other.itemLocation.isNotEmpty ? other.itemLocation : '-',
@@ -750,7 +749,6 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
       data: BarterDetailData(
         title: item.title,
         thumbnailUrl: item.thumbnail,
-        itemYear: item.yearText,
         brand: item.itemReplacement.isNotEmpty ? item.itemReplacement : '-',
         condition: item.conditionText.isNotEmpty ? item.conditionText : '-',
         location: item.itemLocation.isNotEmpty ? item.itemLocation : '-',
@@ -820,8 +818,11 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
     final ok = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            BidFormScreen(targetId: widget.barterId, repository: _bidRepo),
+        builder: (_) => BidFormScreen(
+          targetId: widget.barterId,
+          repository: _bidRepo,
+          postRepository: _postRepository,
+        ),
       ),
     );
 
