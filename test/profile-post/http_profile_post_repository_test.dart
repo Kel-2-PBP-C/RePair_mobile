@@ -14,6 +14,9 @@ void main() {
       () async {
         late Uri capturedUri;
         final client = MockClient((request) async {
+          if (request.url.path == '/api/v1/bids/') {
+            return http.Response('[]', 200);
+          }
           capturedUri = request.url;
           return http.Response(
             jsonEncode({
@@ -441,5 +444,444 @@ void main() {
         fallback.defaultLocationLabel,
       );
     });
+
+    test('fetchPosts and fetchPostDetail merge incoming /api/v1/bids/ counts and accepted bid summary', () async {
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/profile-post/posts/') {
+          return http.Response(
+            jsonEncode({
+              'count': 2,
+              'next': null,
+              'results': [
+                {
+                  'id': 'post-1',
+                  'owner': 1,
+                  'title': 'Kamera Analog',
+                  'description': 'Mulus',
+                  'thumbnail': '',
+                  'item_location': 'Kota Depok, Jawa Barat',
+                  'location_code': '3276',
+                  'category': 'elektronik',
+                  'category_label': 'Elektronik',
+                  'condition': 'GOOD',
+                  'condition_label': 'Bekas - Layak Pakai',
+                  'status': 'AVAILABLE',
+                  'status_label': 'Tersedia',
+                  'item_replacement': 'Lensa',
+                  'selected_offer': null,
+                  'offers_count': 0,
+                  'created_at': '2026-12-09T10:00:00Z',
+                },
+                {
+                  'id': 'post-2',
+                  'owner': 1,
+                  'title': 'Sepeda Lipat',
+                  'description': 'Siap gowes',
+                  'thumbnail': '',
+                  'item_location': 'Kota Depok, Jawa Barat',
+                  'location_code': '3276',
+                  'category': 'hobi',
+                  'category_label': 'Hobi',
+                  'condition': 'GOOD',
+                  'condition_label': 'Bekas - Layak Pakai',
+                  'status': 'BARTERED',
+                  'status_label': 'Sudah Dibarter',
+                  'item_replacement': 'Monitor',
+                  'selected_offer': null,
+                  'offers_count': 0,
+                  'created_at': '2026-12-08T10:00:00Z',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (path == '/api/profile-post/posts/post-2/') {
+          return http.Response(
+            jsonEncode({
+              'id': 'post-2',
+              'owner': 1,
+              'title': 'Sepeda Lipat',
+              'description': 'Siap gowes',
+              'thumbnail': '',
+              'item_location': 'Kota Depok, Jawa Barat',
+              'location_code': '3276',
+              'category': 'hobi',
+              'category_label': 'Hobi',
+              'condition': 'GOOD',
+              'condition_label': 'Bekas - Layak Pakai',
+              'status': 'BARTERED',
+              'status_label': 'Sudah Dibarter',
+              'item_replacement': 'Monitor',
+              'selected_offer': null,
+              'offers_count': 0,
+              'created_at': '2026-12-08T10:00:00Z',
+            }),
+            200,
+          );
+        }
+        if (path == '/api/v1/bids/') {
+          final target = request.url.queryParameters['target'];
+          final allBids = [
+            {
+              'id': 'bid-1',
+              'target': 'post-1',
+              'bidder': 9,
+              'replacement_item': 'Tripod',
+              'replacement_description': 'Kokoh',
+              'status': 'pending',
+            },
+            {
+              'id': 'bid-2',
+              'target': 'post-1',
+              'bidder': 10,
+              'replacement_item': 'Tas Kamera',
+              'replacement_description': 'Anti air',
+              'status': 'rejected',
+            },
+            {
+              'id': 'bid-3',
+              'target': 'post-2',
+              'bidder': 11,
+              'replacement_item': 'Monitor 24"',
+              'replacement_description': 'IPS Full HD',
+              'status': 'accepted',
+            },
+            {
+              'id': 'bid-other',
+              'target': 'somebody-elses-post',
+              'bidder': 1,
+              'replacement_item': 'Mouse',
+              'replacement_description': 'Bagus',
+              'status': 'pending',
+            },
+          ];
+          final filtered = target == null
+              ? allBids
+              : allBids.where((b) => b['target'] == target).toList();
+          return http.Response(jsonEncode(filtered), 200);
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final repo = HttpProfilePostRepository(client: client);
+      final page = await repo.fetchPosts(
+        const PostFilterQuery(sort: PostSortOrder.offer),
+      );
+      expect(page.results.length, 2);
+      expect(page.results.firstWhere((p) => p.id == 'post-1').offersCount, 1);
+      expect(page.results.firstWhere((p) => p.id == 'post-2').offersCount, 1);
+
+      final detail = await repo.fetchPostDetail('post-2');
+      expect(detail.offersCount, 1);
+      expect(detail.selectedOffer, isNotNull);
+      expect(detail.selectedOffer!.offeredItemTitle, 'Monitor 24"');
+      expect(detail.selectedOffer!.offererName, 'Penawar #11');
+    });
+
+    test('fetchOffers combines legacy offers with /api/v1/bids/ and selectOffer calls /accept/ for bids', () async {
+      final acceptCalls = <http.Request>[];
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/profile-post/posts/post-1/offers/') {
+          return http.Response(
+            jsonEncode({
+              'post_title': 'Kamera Analog',
+              'offers': [
+                {
+                  'id': 5,
+                  'offerer_name': 'Aisha',
+                  'offerer_domicile': 'Jakarta Selatan',
+                  'offerer_contact': '@aisha',
+                  'offered_item_title': 'Flash Eksternal',
+                  'offered_item_description': 'Masih nyala terang',
+                  'is_selected': false,
+                  'created_at': '2026-12-09T11:00:00Z',
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (path == '/api/v1/bids/') {
+          expect(request.url.queryParameters['target'], 'post-1');
+          return http.Response(
+            jsonEncode([
+              // Duplicate synced offer matching Flash Eksternal should be deduped.
+              {
+                'id': 'bid-dup',
+                'target': 'post-1',
+                'bidder': 4,
+                'replacement_item': 'Flash Eksternal',
+                'replacement_description': 'Masih nyala terang',
+                'status': 'pending',
+                'created_at': '2026-12-09T11:00:02Z',
+              },
+              {
+                'id': 'bid-uuid-99',
+                'target': 'post-1',
+                'bidder': 7,
+                'replacement_item': 'Lensa 35mm',
+                'replacement_description': 'Tajam dan bebas jamur',
+                'replacement_location': 'Kota Bandung',
+                'condition': 'GOOD',
+                'status': 'pending',
+                'created_at': '2026-12-09T12:00:00Z',
+              },
+            ]),
+            200,
+          );
+        }
+        if (path == '/api/v1/bids/bid-uuid-99/accept/') {
+          acceptCalls.add(request);
+          return http.Response(jsonEncode({'status': 'accepted'}), 200);
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final repo = HttpProfilePostRepository(
+        client: client,
+        cookieProvider: () => {'sessionid': 'sess-1', 'csrftoken': 'csrf-1'},
+      );
+      final offers = await repo.fetchOffers('post-1');
+
+      expect(offers.length, 2);
+      expect(offers.first.isBid, isFalse);
+      expect(offers.first.offeredItemTitle, 'Flash Eksternal');
+      expect(offers.last.isBid, isTrue);
+      expect(offers.last.bidId, 'bid-uuid-99');
+      expect(offers.last.offererDomicile, 'Kota Bandung');
+      expect(offers.last.offeredItemTitle, 'Lensa 35mm');
+
+      await repo.selectOffer('post-1', offers.last.id);
+      expect(acceptCalls.length, 1);
+      expect(acceptCalls.single.method, 'POST');
+      expect(acceptCalls.single.headers['X-CSRFToken'], 'csrf-1');
+    });
+
+    test(
+      'fetchPosts and fetchPostDetail merge incoming /api/v1/bids/ counts and accepted bid summary',
+      () async {
+        final client = MockClient((request) async {
+          final path = request.url.path;
+          if (path == '/api/profile-post/posts/') {
+            return http.Response(
+              jsonEncode({
+                'count': 2,
+                'next': null,
+                'results': [
+                  {
+                    'id': 'post-1',
+                    'owner': 1,
+                    'title': 'Kamera Analog',
+                    'description': 'Mulus',
+                    'thumbnail': '',
+                    'item_location': 'Kota Depok, Jawa Barat',
+                    'location_code': '3276',
+                    'category': 'elektronik',
+                    'category_label': 'Elektronik',
+                    'condition': 'GOOD',
+                    'condition_label': 'Bekas - Layak Pakai',
+                    'status': 'AVAILABLE',
+                    'status_label': 'Tersedia',
+                    'item_replacement': 'Lensa',
+                    'selected_offer': null,
+                    'offers_count': 0,
+                    'created_at': '2026-12-09T10:00:00Z',
+                  },
+                  {
+                    'id': 'post-2',
+                    'owner': 1,
+                    'title': 'Sepeda Lipat',
+                    'description': 'Siap gowes',
+                    'thumbnail': '',
+                    'item_location': 'Kota Depok, Jawa Barat',
+                    'location_code': '3276',
+                    'category': 'hobi',
+                    'category_label': 'Hobi',
+                    'condition': 'GOOD',
+                    'condition_label': 'Bekas - Layak Pakai',
+                    'status': 'BARTERED',
+                    'status_label': 'Sudah Dibarter',
+                    'item_replacement': 'Monitor',
+                    'selected_offer': null,
+                    'offers_count': 0,
+                    'created_at': '2026-12-08T10:00:00Z',
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          if (path == '/api/profile-post/posts/post-2/') {
+            return http.Response(
+              jsonEncode({
+                'id': 'post-2',
+                'owner': 1,
+                'title': 'Sepeda Lipat',
+                'description': 'Siap gowes',
+                'thumbnail': '',
+                'item_location': 'Kota Depok, Jawa Barat',
+                'location_code': '3276',
+                'category': 'hobi',
+                'category_label': 'Hobi',
+                'condition': 'GOOD',
+                'condition_label': 'Bekas - Layak Pakai',
+                'status': 'BARTERED',
+                'status_label': 'Sudah Dibarter',
+                'item_replacement': 'Monitor',
+                'selected_offer': null,
+                'offers_count': 0,
+                'created_at': '2026-12-08T10:00:00Z',
+              }),
+              200,
+            );
+          }
+          if (path == '/api/v1/bids/') {
+            final target = request.url.queryParameters['target'];
+            final allBids = [
+              {
+                'id': 'bid-1',
+                'target': 'post-1',
+                'bidder': 9,
+                'replacement_item': 'Tripod',
+                'replacement_description': 'Kokoh',
+                'status': 'pending',
+              },
+              {
+                'id': 'bid-2',
+                'target': 'post-1',
+                'bidder': 10,
+                'replacement_item': 'Tas Kamera',
+                'replacement_description': 'Anti air',
+                'status': 'rejected',
+              },
+              {
+                'id': 'bid-3',
+                'target': 'post-2',
+                'bidder': 11,
+                'replacement_item': 'Monitor 24"',
+                'replacement_description': 'IPS Full HD',
+                'status': 'accepted',
+              },
+              {
+                'id': 'bid-other',
+                'target': 'somebody-elses-post',
+                'bidder': 1,
+                'replacement_item': 'Mouse',
+                'replacement_description': 'Bagus',
+                'status': 'pending',
+              },
+            ];
+            final filtered = target == null
+                ? allBids
+                : allBids.where((b) => b['target'] == target).toList();
+            return http.Response(jsonEncode(filtered), 200);
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        final repo = HttpProfilePostRepository(client: client);
+        final page = await repo.fetchPosts(
+          const PostFilterQuery(sort: PostSortOrder.offer),
+        );
+        expect(page.results.length, 2);
+        expect(page.results.firstWhere((p) => p.id == 'post-1').offersCount, 1);
+        expect(page.results.firstWhere((p) => p.id == 'post-2').offersCount, 1);
+
+        final detail = await repo.fetchPostDetail('post-2');
+        expect(detail.offersCount, 1);
+        expect(detail.selectedOffer, isNotNull);
+        expect(detail.selectedOffer!.offeredItemTitle, 'Monitor 24"');
+        expect(detail.selectedOffer!.offererName, 'Penawar #11');
+      },
+    );
+
+    test(
+      'fetchOffers combines legacy offers with /api/v1/bids/ and selectOffer calls /accept/ for bids',
+      () async {
+        final acceptCalls = <http.Request>[];
+        final client = MockClient((request) async {
+          final path = request.url.path;
+          if (path == '/api/profile-post/posts/post-1/offers/') {
+            return http.Response(
+              jsonEncode({
+                'post_title': 'Kamera Analog',
+                'offers': [
+                  {
+                    'id': 5,
+                    'offerer_name': 'Aisha',
+                    'offerer_domicile': 'Jakarta Selatan',
+                    'offerer_contact': '@aisha',
+                    'offered_item_title': 'Flash Eksternal',
+                    'offered_item_description': 'Masih nyala terang',
+                    'is_selected': false,
+                    'created_at': '2026-12-09T11:00:00Z',
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          if (path == '/api/v1/bids/') {
+            expect(request.url.queryParameters['target'], 'post-1');
+            return http.Response(
+              jsonEncode([
+                // Duplicate synced offer matching Flash Eksternal should be deduped.
+                {
+                  'id': 'bid-dup',
+                  'target': 'post-1',
+                  'bidder': 4,
+                  'replacement_item': 'Flash Eksternal',
+                  'replacement_description': 'Masih nyala terang',
+                  'status': 'pending',
+                  'created_at': '2026-12-09T11:00:02Z',
+                },
+                {
+                  'id': 'bid-uuid-99',
+                  'target': 'post-1',
+                  'bidder': 7,
+                  'replacement_item': 'Lensa 35mm',
+                  'replacement_description': 'Tajam dan bebas jamur',
+                  'replacement_location': 'Kota Bandung',
+                  'condition': 'GOOD',
+                  'status': 'pending',
+                  'created_at': '2026-12-09T12:00:00Z',
+                },
+              ]),
+              200,
+            );
+          }
+          if (path == '/api/v1/bids/bid-uuid-99/accept/') {
+            acceptCalls.add(request);
+            return http.Response(jsonEncode({'status': 'accepted'}), 200);
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        final repo = HttpProfilePostRepository(
+          client: client,
+          cookieProvider: () => {
+            'sessionid': 'sess-1',
+            'csrftoken': 'csrf-1',
+          },
+        );
+        final offers = await repo.fetchOffers('post-1');
+
+        expect(offers.length, 2);
+        expect(offers.first.isBid, isFalse);
+        expect(offers.first.offeredItemTitle, 'Flash Eksternal');
+        expect(offers.last.isBid, isTrue);
+        expect(offers.last.bidId, 'bid-uuid-99');
+        expect(offers.last.offererDomicile, 'Kota Bandung');
+        expect(offers.last.offeredItemTitle, 'Lensa 35mm');
+
+        await repo.selectOffer('post-1', offers.last.id);
+        expect(acceptCalls.length, 1);
+        expect(acceptCalls.single.method, 'POST');
+        expect(acceptCalls.single.headers['X-CSRFToken'], 'csrf-1');
+      },
+    );
   });
 }
