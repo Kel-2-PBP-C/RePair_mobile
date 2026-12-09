@@ -1,12 +1,27 @@
 import 'dart:convert';
 
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart'
+    as material
+    show DefaultMaterialLocalizations;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/barter/barter_api_service.dart';
 import 'package:repair_mobile/barter/barter_config.dart';
+import 'package:repair_mobile/barter/barter_form_dialog.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
+import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
+import 'package:repair_mobile/barter_details/screens/cart_repository.dart';
+import 'package:repair_mobile/cart/screens/cart_page.dart';
+import 'package:repair_mobile/cart/services/cart_store.dart';
+import 'package:repair_mobile/main.dart';
+import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
+import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
+import 'package:repair_mobile/shared/repair_header_bar.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 const _base = 'http://test.local';
 
@@ -835,5 +850,496 @@ void main() {
       await service.fetchItems();
       expect(url.toString(), 'https://contoh.test/add_items/api/barter/');
     });
+  });
+
+  group('KERANJANG - sinkronisasi CartRepository, CartStore, & CartPage', () {
+    testWidgets(
+      'tambah barang lain memanggil CartRepository dan menambah ke CartStore',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+
+        final store = CartStore(currentUserId: 'noe');
+        late http.Request cartReq;
+        final cartRepo = CartRepository(
+          baseUrl: _base,
+          client: MockClient((req) async {
+            cartReq = req;
+            return jsonResponse({'detail': 'ok'}, 201);
+          }),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            home: BarterPage(
+              service: serviceWith(
+                (_) async => jsonResponse([
+                  barterJson(
+                    id: 'item-1',
+                    title: 'nokia',
+                    percentage: 70,
+                    owner: 'aishaaa',
+                  ),
+                ], 200),
+                loggedIn: true,
+                username: 'noe',
+              ),
+              cartRepository: cartRepo,
+              cartStore: store,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Keranjang'));
+        await tester.pumpAndSettle();
+
+        expect(cartReq.url.toString(), '$_base/api/v1/cart/');
+        expect(jsonDecode(cartReq.body), {'barter': 'item-1'});
+        expect(store.contains('item-1'), isTrue);
+        expect(find.text('nokia ditambahkan ke keranjang.'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Buka Keranjang'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CartPage), findsOneWidget);
+        expect(find.text('nokia'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'tetap sinkron ke CartStore saat /api/v1/cart/ mengembalikan 404 & cegah duplikat/barang sendiri',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+
+        final store = CartStore(currentUserId: 'noe');
+        var cartHits = 0;
+        final cartRepo = CartRepository(
+          baseUrl: _base,
+          client: MockClient((_) async {
+            cartHits++;
+            return http.Response('', 404);
+          }),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            home: BarterPage(
+              service: serviceWith(
+                (_) async => jsonResponse([
+                  barterJson(
+                    id: 'other-1',
+                    title: 'sepeda',
+                    percentage: 85,
+                    owner: 'aishaaa',
+                  ),
+                  barterJson(
+                    id: 'own-1',
+                    title: 'kamera',
+                    percentage: 90,
+                    owner: 'noe',
+                  ),
+                ], 200),
+                loggedIn: true,
+                username: 'noe',
+              ),
+              cartRepository: cartRepo,
+              cartStore: store,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final cartButtons = find.byTooltip('Keranjang');
+        await tester.tap(cartButtons.at(0));
+        await tester.pumpAndSettle();
+        expect(cartHits, 1);
+        expect(store.contains('other-1'), isTrue);
+        expect(find.text('sepeda ditambahkan ke keranjang.'), findsOneWidget);
+
+        // Duplikat tidak memanggil backend lagi.
+        await tester.tap(cartButtons.at(0));
+        await tester.pumpAndSettle();
+        expect(cartHits, 1);
+        expect(find.text('Barang sudah ada di keranjang.'), findsOneWidget);
+
+        // Barang sendiri ditolak sebelum memanggil backend atau mengubah store.
+        await tester.tap(cartButtons.at(1));
+        await tester.pumpAndSettle();
+        expect(cartHits, 1);
+        expect(store.contains('own-1'), isFalse);
+        expect(
+          find.text('Tidak dapat menyimpan barang sendiri.'),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('FALLBACK 404 & DETAIL - PostRepository & refresh otomatis', () {
+    testWidgets(
+      'saat /add_items/api/barter/ 404, jatuh ke PostRepository untuk Read/Create/Edit/Delete',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+
+        final repo = DemoProfilePostRepository(
+          initialPosts: [
+            ProfilePost(
+              id: 'p-1',
+              title: 'Kamera Analog',
+              description: 'Masih mulus',
+              thumbnail: 'https://placehold.co/600x400.png',
+              itemLocation: 'Depok',
+              locationCode: '3276',
+              categoryCode: 'hobi',
+              categoryLabel: 'Hobi',
+              condition: PostCondition.good,
+              conditionLabel: PostCondition.good.label,
+              status: PostStatus.available,
+              statusLabel: PostStatus.available.label,
+              itemReplacement: 'Lensa 50mm',
+              createdAt: DateTime(2025, 1, 1),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            home: BarterPage(
+              service: serviceWith(
+                (_) async => http.Response('Not Found', 404),
+                loggedIn: true,
+                username: 'noe',
+              ),
+              postRepository: repo,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Kamera Analog'), findsOneWidget);
+
+        // Create via fallback PostRepository
+        await tester.tap(find.text('Post Barang'));
+        await tester.pumpAndSettle();
+        await fillCreateForm(tester);
+        await tapDialogButton(tester, 'Post Barang');
+        await tester.pumpAndSettle();
+        expect(find.text('Barang berhasil diposting'), findsOneWidget);
+        expect(find.text('Sepeda Lipat'), findsOneWidget);
+
+        // Edit via fallback PostRepository
+        await tester.tap(find.byTooltip('Edit Barang').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('barter_title')),
+          'Sepeda Lipat Baru',
+        );
+        await tester.pumpAndSettle();
+        await tapDialogButton(tester, 'Simpan Perubahan');
+        await tester.pumpAndSettle();
+        expect(find.text('Barang berhasil diperbarui'), findsOneWidget);
+        expect(find.text('Sepeda Lipat Baru'), findsOneWidget);
+
+        // Delete via fallback PostRepository
+        await tester.tap(find.byTooltip('Hapus Barang').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Hapus'));
+        await tester.pumpAndSettle();
+        expect(find.text('Barang berhasil dihapus'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'membuka BarterDetailsPage lalu kembali memuat ulang daftar barang',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+
+        var fetchCount = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            home: BarterPage(
+              service: serviceWith((req) async {
+                if (req.url.path == '/add_items/api/barter/') {
+                  fetchCount++;
+                  return jsonResponse([
+                    barterJson(
+                      id: 'd-1',
+                      title: 'Mouse Wireless',
+                      percentage: 90,
+                      owner: 'aishaaa',
+                    ),
+                  ], 200);
+                }
+                return http.Response('Not Found', 404);
+              }),
+              cartStore: CartStore(currentUserId: 'noe'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(fetchCount, 1);
+
+        await tester.tap(find.text('Mouse Wireless'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BarterDetailsPage), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+        await tester.pumpAndSettle();
+        expect(fetchCount, 2);
+      },
+    );
+  });
+
+  group('INTEGRASI AUTH & DARK MODE', () {
+    test('AccountApiService menyimpan currentProfile dan csrfToken', () async {
+      final api = AccountApiService(
+        baseUrl: _base,
+        client: MockClient((req) async {
+          if (req.url.path.endsWith('/csrf/')) {
+            return jsonResponse({'csrfToken': 'csrf-123'}, 200);
+          }
+          if (req.url.path.endsWith('/login/')) {
+            return http.Response(
+              jsonEncode({
+                'csrfToken': 'csrf-login',
+                'profile': {
+                  'username': 'noe',
+                  'email': 'noe@example.com',
+                  'full_name': 'Noe',
+                  'domicile': 'Kota Depok',
+                  'social_contact': '@noe',
+                  'is_complete': true,
+                },
+              }),
+              200,
+              headers: {
+                'content-type': 'application/json',
+                'set-cookie': 'sessionid=sess-1; Path=/, csrftoken=csrf-login',
+              },
+            );
+          }
+          if (req.url.path.endsWith('/logout/')) {
+            return jsonResponse({'detail': 'ok'}, 200);
+          }
+          return http.Response('', 404);
+        }),
+      );
+
+      final profile = await api.login(username: 'noe', password: 'secret');
+      expect(profile.username, 'noe');
+      expect(api.currentProfile?.username, 'noe');
+      expect(api.csrfToken, 'csrf-login');
+
+      await api.logout();
+      expect(api.currentProfile, isNull);
+      expect(api.csrfToken, isNull);
+    });
+
+    testWidgets(
+      'MyApp meneruskan sesi AccountApiService ke MainShell BarterPage',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+
+        http.Request? postBarterReq;
+        final db = [
+          barterJson(
+            id: 'auth-1',
+            title: 'Headphone Studio',
+            percentage: 88,
+            owner: 'noe',
+          ),
+        ];
+
+        final api = AccountApiService(
+          baseUrl: _base,
+          client: MockClient((req) async {
+            final path = req.url.path;
+            if (path.endsWith('/accounts/csrf/')) {
+              return jsonResponse({'csrfToken': 'csrf-tok'}, 200);
+            }
+            if (path.endsWith('/accounts/login/')) {
+              return http.Response(
+                jsonEncode({
+                  'csrfToken': 'csrf-tok',
+                  'profile': {
+                    'username': 'noe',
+                    'email': 'noe@example.com',
+                    'full_name': 'Noe',
+                    'domicile': 'Kota Depok',
+                    'social_contact': '@noe',
+                    'is_complete': true,
+                  },
+                }),
+                200,
+                headers: {
+                  'content-type': 'application/json',
+                  'set-cookie': 'sessionid=sess-abc; Path=/',
+                },
+              );
+            }
+            if (path.endsWith('/accounts/profile/')) {
+              return jsonResponse({
+                'username': 'noe',
+                'email': 'noe@example.com',
+                'full_name': 'Noe',
+                'domicile': 'Kota Depok',
+                'social_contact': '@noe',
+                'is_complete': true,
+              }, 200);
+            }
+            if (path == '/add_items/api/barter/' && req.method == 'GET') {
+              return jsonResponse(db, 200);
+            }
+            if (path == '/add_items/api/barter/' && req.method == 'POST') {
+              postBarterReq = req;
+              final body = jsonDecode(req.body) as Map<String, dynamic>;
+              final created = {
+                ...barterJson(
+                  id: 'auth-2',
+                  title: body['title'] as String,
+                  percentage: body['condition_percentage'] as int,
+                  owner: 'noe',
+                  isOwner: true,
+                ),
+              };
+              db.add(created);
+              return jsonResponse(created, 201);
+            }
+            return jsonResponse({'detail': 'Not Found'}, 404);
+          }),
+        );
+
+        await api.login(username: 'noe', password: 'secret');
+        await tester.pumpWidget(
+          MyApp(
+            accountService: api,
+            postRepository: DemoProfilePostRepository(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Headphone Studio'), findsOneWidget);
+        final headerBottom = tester
+            .getRect(find.byKey(const ValueKey('repair_header_bar')))
+            .bottom;
+        expect(
+          tester.getRect(find.byType(TextField)).top,
+          greaterThanOrEqualTo(headerBottom),
+        );
+
+        // Pemilik terdeteksi dari username AccountApiService.
+        expect(find.byTooltip('Edit Barang'), findsOneWidget);
+        expect(find.byTooltip('Hapus Barang'), findsOneWidget);
+
+        // Create mengirim session cookie & X-CSRFToken dari AccountApiService.
+        await tester.tap(find.text('Post Barang'));
+        await tester.pumpAndSettle();
+        await fillCreateForm(tester);
+        await tapDialogButton(tester, 'Post Barang');
+        await tester.pumpAndSettle();
+
+        expect(postBarterReq, isNotNull);
+        expect(
+          postBarterReq!.headers['Cookie'],
+          contains('sessionid=sess-abc'),
+        );
+        expect(postBarterReq!.headers['X-CSRFToken'], 'csrf-tok');
+        expect(find.text('Sepeda Lipat'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Emerald Pine Dark Mode menata Scaffold, Card, Banner, Form, dan Delete dialog tanpa overflow',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 700);
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: RepairAppTheme.light(),
+            darkTheme: RepairAppTheme.dark(),
+            themeMode: ThemeMode.dark,
+            home: Scaffold(
+              extendBodyBehindAppBar: true,
+              appBar: const RepairHeaderBar(
+                showBackButton: false,
+                roundedBottom: true,
+              ),
+              body: BarterPage(
+                showAppBar: false,
+                service: serviceWith(
+                  (_) async => jsonResponse([
+                    barterJson(
+                      id: 'dark-1',
+                      title: 'Laptop Bekas',
+                      percentage: 82,
+                      isOwner: true,
+                    ),
+                  ], 200),
+                  loggedIn: true,
+                  username: 'noe',
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final innerScaffold = tester.widget<Scaffold>(
+          find
+              .descendant(
+                of: find.byType(BarterPage),
+                matching: find.byType(Scaffold),
+              )
+              .first,
+        );
+        expect(innerScaffold.backgroundColor, RepairPalette.darkScaffold);
+
+        final card = tester.widget<Card>(find.byType(Card).first);
+        expect(card.color, RepairPalette.darkSurface);
+
+        // Buka form Post Barang dalam dark mode.
+        await tester.tap(find.text('Post Barang'));
+        await tester.pumpAndSettle();
+        final formDialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
+        expect(formDialog.backgroundColor, RepairPalette.darkSurface);
+        expect(find.byType(BarterFormDialog), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text('Batal'));
+        await tester.pumpAndSettle();
+
+        // Buka dialog hapus dalam dark mode.
+        await tester.tap(find.byTooltip('Hapus Barang'));
+        await tester.pumpAndSettle();
+        final deleteDialog = tester.widget<AlertDialog>(
+          find.byType(AlertDialog),
+        );
+        expect(deleteDialog.backgroundColor, RepairPalette.darkSurface);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

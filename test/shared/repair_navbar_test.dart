@@ -367,12 +367,18 @@ void main() {
     'Tab pages extend behind RepairHeaderBar without clipping content',
     (tester) async {
       await _pumpApp(tester, _SignedIn());
-      await _open(tester, 'posts');
 
       final header = find.byKey(const ValueKey('repair_header_bar'));
       final headerRect = tester.getRect(header);
       expect(headerRect.top, 0.0);
       expect(headerRect.bottom, RepairHeaderBar.barHeight);
+
+      expect(
+        tester.getRect(find.byType(TextField)).top,
+        greaterThanOrEqualTo(headerRect.bottom),
+      );
+
+      await _open(tester, 'posts');
 
       final bannerRect = tester.getRect(find.byType(ProfileBanner));
       expect(bannerRect.top, 0.0);
