@@ -414,13 +414,17 @@ class _BarterPageState extends State<BarterPage> {
       return (rawFallback?[key] ?? '').toString();
     }
 
+    final rawCategory = pickText('category', basePost?.categoryCode).trim();
+    final resolvedCategory =
+        PostCategory.fromCode(rawCategory)?.code ?? PostCategory.hobi.code;
+
     return PostDraft(
       title: pickText('title', basePost?.title),
       description: pickText('description', basePost?.description),
       thumbnail: pickText('thumbnail', basePost?.thumbnail),
       itemLocation: pickText('item_location', basePost?.itemLocation),
       locationCode: pickText('location_code', basePost?.locationCode),
-      category: pickText('category', basePost?.categoryCode),
+      category: resolvedCategory,
       condition: PostCondition.fromCode(
         pickText('condition', basePost?.condition.code),
       ),
