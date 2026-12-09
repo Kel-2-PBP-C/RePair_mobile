@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 // Endpoint DRF list & create barang (lihat add_items/urls.py di Django).
@@ -101,6 +102,34 @@ class BarterApiService {
         .toList();
   }
 
+  /// READ: `GET /api/profile-post/posts/forum/` -> daftar item marketplace publik
+  /// yang aktif di server Django (`RePair/profile_post/api_views.py`).
+  Future<List<Map<String, dynamic>>> fetchForumPosts() async {
+    final headers = await _headers();
+    final uri = Uri.parse('$baseUrl/api/profile-post/posts/forum/');
+    final response = await _send(() => _client.get(uri, headers: headers));
+
+    if (response.statusCode != 200) {
+      throw BarterApiException(
+        _messageForStatus(response.statusCode),
+        statusCode: response.statusCode,
+      );
+    }
+
+    final decoded = _decodeJson(response);
+    final rawList = decoded is Map ? decoded['forum_posts'] : null;
+    if (rawList is! List) {
+      throw const BarterApiException(
+        'Format data forum dari server tidak sesuai.',
+      );
+    }
+
+    return rawList
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   /// CREATE: POST /add_items/api/barter/ -> barang baru (HTTP 201).
   ///
   /// `owner` tidak dikirim: backend mengisinya dari user yang login.
@@ -159,8 +188,10 @@ class BarterApiService {
 
     if (write) {
       headers['Content-Type'] = 'application/json; charset=UTF-8';
-      // Django mengecek Referer untuk request HTTPS (misalnya PWS).
-      headers['Referer'] = '$baseUrl/';
+      // Django mengecek Referer untuk request HTTPS; browser menolak header ini di web.
+      if (!kIsWeb) {
+        headers['Referer'] = '$baseUrl/';
+      }
     }
     if (auth != null) {
       final cookie = auth.cookieHeader;
@@ -258,13 +289,15 @@ class BarterApiService {
     'title': 'Nama barang',
     'thumbnail': 'URL foto',
     'description': 'Deskripsi',
-    'condition': 'Kategori kondisi',
+    'category': 'Kategori barang',
+    'condition': 'Kondisi barang',
     'condition_percentage': 'Kondisi (%)',
     'shipping_method': 'Metode pengiriman',
     'status': 'Status',
     'item_year': 'Tahun barang',
     'item_replacement': 'Barang yang diinginkan',
     'item_location': 'Lokasi',
+    'location_code': 'Kode lokasi',
     'non_field_errors': 'Error',
     'detail': 'Error',
   };
