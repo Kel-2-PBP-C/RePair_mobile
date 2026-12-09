@@ -19,7 +19,9 @@ import 'package:repair_mobile/cart/screens/cart_page.dart';
 import 'package:repair_mobile/cart/services/cart_store.dart';
 import 'package:repair_mobile/main.dart';
 import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
+import 'package:repair_mobile/profile-post/screens/post_form_page.dart';
 import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
 import 'package:repair_mobile/shared/repair_theme.dart';
 
@@ -123,6 +125,8 @@ Future<void> fillCreateForm(
   await enter('barter_location', location);
   await tester.pumpAndSettle();
 }
+
+Finder findCreateFab() => find.byKey(const ValueKey('barter_create_fab'));
 
 Future<void> tapDialogButton(WidgetTester tester, String label) async {
   final button = find.descendant(
@@ -347,7 +351,7 @@ void main() {
         tester,
         serviceWith((_) async => jsonResponse(sampleItems, 200)),
       );
-      await tester.tap(find.text('Post Barang'));
+      await tester.tap(findCreateFab());
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.textContaining('login terlebih dahulu'), findsOneWidget);
@@ -364,7 +368,7 @@ void main() {
           return jsonResponse(sampleItems, 200);
         }, loggedIn: true),
       );
-      await tester.tap(find.text('Post Barang'));
+      await tester.tap(findCreateFab());
       await tester.pumpAndSettle();
       await fillCreateForm(tester, thumbnail: 'bukan-url', pickCategory: false);
       await tapDialogButton(tester, 'Post Barang');
@@ -400,7 +404,7 @@ void main() {
         }, loggedIn: true),
       );
 
-      await tester.tap(find.text('Post Barang'));
+      await tester.tap(findCreateFab());
       await tester.pumpAndSettle();
       await fillCreateForm(tester);
       await tapDialogButton(tester, 'Post Barang');
@@ -440,7 +444,7 @@ void main() {
         }, loggedIn: true),
       );
 
-      await tester.tap(find.text('Post Barang'));
+      await tester.tap(findCreateFab());
       await tester.pumpAndSettle();
       await fillCreateForm(tester);
       await tapDialogButton(tester, 'Post Barang');
@@ -471,7 +475,7 @@ void main() {
         }, loggedIn: true),
       );
 
-      await tester.tap(find.text('Post Barang'));
+      await tester.tap(findCreateFab());
       await tester.pumpAndSettle();
       await fillCreateForm(tester);
       await tapDialogButton(tester, 'Post Barang');
@@ -832,7 +836,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
 
-          await tester.tap(find.text('Post Barang'));
+          await tester.tap(findCreateFab());
           await tester.pumpAndSettle();
           // Simulasi keyboard HP terbuka.
           tester.view.viewInsets = const FakeViewPadding(bottom: 280);
@@ -1090,17 +1094,19 @@ void main() {
 
         expect(find.text('Kamera Analog'), findsOneWidget);
 
-        // Create via fallback PostRepository (foto kosong opsional + Domisili akun + autocomplete)
-        await tester.tap(find.text('Post Barang'));
+        // Create via PostFormPage (foto kosong opsional + Domisili akun + autocomplete)
+        await tester.tap(findCreateFab());
         await tester.pumpAndSettle();
+        expect(find.byType(PostFormPage), findsOneWidget);
+
         final locationCtrl = tester
             .widget<TextFormField>(
-              find.byKey(const ValueKey('barter_location')),
+              find.byKey(const ValueKey('post_form_location')),
             )
             .controller;
         expect(locationCtrl?.text, 'Kota Depok, Jawa Barat');
         await tester.enterText(
-          find.byKey(const ValueKey('barter_location')),
+          find.byKey(const ValueKey('post_form_location')),
           'Bandung',
         );
         await tester.pump(const Duration(milliseconds: 300));
@@ -1108,31 +1114,45 @@ void main() {
         await tester.tap(find.text('Kota Bandung, Jawa Barat').first);
         await tester.pumpAndSettle();
         expect(locationCtrl?.text, 'Kota Bandung, Jawa Barat');
-        await tester.tap(find.byKey(const ValueKey('barter_use_domicile')));
+        await tester.tap(find.text('Domisili akun'));
         await tester.pumpAndSettle();
         expect(locationCtrl?.text, 'Kota Depok, Jawa Barat');
 
-        await fillCreateForm(
-          tester,
-          thumbnail: '',
-          location: 'Kota Depok, Jawa Barat',
+        await tester.enterText(
+          find.byKey(const ValueKey('post_form_title')),
+          'Sepeda Lipat',
         );
-        await tapDialogButton(tester, 'Post Barang');
+        await tester.enterText(
+          find.byKey(const ValueKey('post_form_description')),
+          'Sepeda lipat masih bagus',
+        );
+        final categoryField = find.byKey(const ValueKey('post_form_category'));
+        await tester.ensureVisible(categoryField);
+        await tester.tap(categoryField);
         await tester.pumpAndSettle();
-        expect(find.text('Barang berhasil diposting'), findsOneWidget);
+        await tester.tap(find.text('Hobi').last);
+        await tester.pumpAndSettle();
+
+        final submitBtn = find.byKey(const ValueKey('post_form_submit'));
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
         expect(find.text('Sepeda Lipat'), findsOneWidget);
 
-        // Edit via fallback PostRepository
+        // Edit via PostFormPage
         await tester.tap(find.byTooltip('Edit Barang').first);
         await tester.pumpAndSettle();
+        expect(find.byType(PostFormPage), findsOneWidget);
         await tester.enterText(
-          find.byKey(const ValueKey('barter_title')),
+          find.byKey(const ValueKey('post_form_title')),
           'Sepeda Lipat Baru',
         );
         await tester.pumpAndSettle();
-        await tapDialogButton(tester, 'Simpan Perubahan');
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
         await tester.pumpAndSettle();
-        expect(find.text('Barang berhasil diperbarui'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
         expect(find.text('Sepeda Lipat Baru'), findsOneWidget);
 
         // Delete via fallback PostRepository
@@ -1189,20 +1209,23 @@ void main() {
         expect(find.text('Lampu Belajar CORS'), findsOneWidget);
         expect(find.text('Kondisi: Baru'), findsOneWidget);
 
-        // Edit barang dengan default thumbnail tanpa mengubah foto.
+        // Edit barang membuka PostFormPage dengan default thumbnail dikosongkan.
         await tester.tap(find.byTooltip('Edit Barang').first);
         await tester.pumpAndSettle();
+        expect(find.byType(PostFormPage), findsOneWidget);
         final thumbField = tester.widget<TextFormField>(
-          find.byKey(const ValueKey('barter_thumbnail')),
+          find.byKey(const ValueKey('post_form_thumbnail')),
         );
         expect(thumbField.controller?.text, isEmpty);
         await tester.enterText(
-          find.byKey(const ValueKey('barter_title')),
+          find.byKey(const ValueKey('post_form_title')),
           'Lampu Belajar Updated',
         );
-        await tapDialogButton(tester, 'Simpan Perubahan');
+        final submitBtn = find.byKey(const ValueKey('post_form_submit'));
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
         await tester.pumpAndSettle();
-        expect(find.text('Barang berhasil diperbarui'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
         expect(find.text('Lampu Belajar Updated'), findsOneWidget);
       },
     );
@@ -1299,26 +1322,66 @@ void main() {
     });
 
     testWidgets(
-      'MyApp meneruskan sesi AccountApiService ke MainShell BarterPage',
+      'MyApp menghubungkan AccountApiService ke marketplace /forum/ + /posts/ dan PostFormPage tanpa /add_items/',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = const Size(412, 915);
         addTearDown(tester.view.reset);
 
-        http.Request? postBarterReq;
-        final db = [
-          barterJson(
-            id: 'auth-1',
-            title: 'Headphone Studio',
-            percentage: 88,
-            owner: 'noe',
-          ),
+        var addItemsCalled = false;
+        http.Request? postCreateReq;
+        final ownPostsDb = <Map<String, dynamic>>[
+          {
+            'id': 'own-1',
+            'owner': 1,
+            'title': 'Headphone Studio',
+            'description': 'Suara jernih',
+            'thumbnail': 'https://placehold.co/300x300.png',
+            'item_location': 'Kota Depok, Jawa Barat',
+            'location_code': '3276',
+            'category': 'elektronik',
+            'category_label': 'Elektronik',
+            'condition': 'GOOD',
+            'condition_label': 'Bekas - Layak Pakai',
+            'status': 'AVAILABLE',
+            'status_label': 'Tersedia',
+            'item_replacement': 'Mic condenser',
+            'created_at': '2026-12-01T10:00:00Z',
+            'offers_count': 0,
+          },
+        ];
+        final forumDb = <Map<String, dynamic>>[
+          {
+            'id': 'forum-other-1',
+            'title': 'Tas Selempang',
+            'owner': 'aishaaa',
+            'location_code': '3271',
+            'location': 'Kota Bogor, Jawa Barat',
+            'category_code': 'pakaian',
+            'category_label': 'Pakaian',
+            'preferred_barter': 'Buku Flutter',
+            'status': 'Tersedia',
+          },
+          {
+            'id': 'own-1',
+            'title': 'Headphone Studio',
+            'owner': 'noe',
+            'location_code': '3276',
+            'location': 'Kota Depok, Jawa Barat',
+            'category_code': 'elektronik',
+            'category_label': 'Elektronik',
+            'preferred_barter': 'Mic condenser',
+            'status': 'Tersedia',
+          },
         ];
 
         final api = AccountApiService(
           baseUrl: _base,
           client: MockClient((req) async {
             final path = req.url.path;
+            if (path.startsWith('/add_items/')) {
+              addItemsCalled = true;
+            }
             if (path.endsWith('/accounts/csrf/')) {
               return jsonResponse({'csrfToken': 'csrf-tok'}, 200);
             }
@@ -1330,7 +1393,8 @@ void main() {
                     'username': 'noe',
                     'email': 'noe@example.com',
                     'full_name': 'Noe',
-                    'domicile': 'Kota Depok',
+                    'domicile': 'Kota Depok, Jawa Barat',
+                    'domicile_code': '3276',
                     'social_contact': '@noe',
                     'is_complete': true,
                   },
@@ -1347,28 +1411,64 @@ void main() {
                 'username': 'noe',
                 'email': 'noe@example.com',
                 'full_name': 'Noe',
-                'domicile': 'Kota Depok',
+                'domicile': 'Kota Depok, Jawa Barat',
+                'domicile_code': '3276',
                 'social_contact': '@noe',
                 'is_complete': true,
               }, 200);
             }
-            if (path == '/add_items/api/barter/' && req.method == 'GET') {
-              return jsonResponse(db, 200);
+            if (path == '/api/profile-post/posts/forum/' &&
+                req.method == 'GET') {
+              return jsonResponse({'forum_posts': forumDb}, 200);
             }
-            if (path == '/add_items/api/barter/' && req.method == 'POST') {
-              postBarterReq = req;
+            if (path == '/api/profile-post/posts/' && req.method == 'GET') {
+              return jsonResponse({
+                'count': ownPostsDb.length,
+                'next': null,
+                'results': ownPostsDb,
+              }, 200);
+            }
+            if (path == '/api/profile-post/posts/regions/' &&
+                req.method == 'GET') {
+              return jsonResponse({
+                'results': [
+                  {'code': '3276', 'name': 'Kota Depok, Jawa Barat'},
+                ],
+              }, 200);
+            }
+            if (path == '/api/profile-post/posts/' && req.method == 'POST') {
+              postCreateReq = req;
               final body = jsonDecode(req.body) as Map<String, dynamic>;
               final created = {
-                ...barterJson(
-                  id: 'auth-2',
-                  title: body['title'] as String,
-                  category: body['category'] as String,
-                  condition: body['condition'] as String,
-                  owner: 'noe',
-                  isOwner: true,
-                ),
+                'id': 'own-2',
+                'owner': 1,
+                'title': body['title'],
+                'description': body['description'],
+                'thumbnail': (body['thumbnail'] ?? '').toString(),
+                'item_location': body['item_location'],
+                'location_code': body['location_code'] ?? '',
+                'category': body['category'],
+                'category_label': 'Hobi',
+                'condition': body['condition'] ?? 'GOOD',
+                'condition_label': 'Bekas - Layak Pakai',
+                'status': 'AVAILABLE',
+                'status_label': 'Tersedia',
+                'item_replacement': body['item_replacement'] ?? '',
+                'created_at': '2026-12-09T10:00:00Z',
+                'offers_count': 0,
               };
-              db.add(created);
+              ownPostsDb.insert(0, created);
+              forumDb.insert(0, {
+                'id': 'own-2',
+                'title': body['title'],
+                'owner': 'noe',
+                'location_code': body['location_code'] ?? '',
+                'location': body['item_location'],
+                'category_code': body['category'],
+                'category_label': 'Hobi',
+                'preferred_barter': body['item_replacement'] ?? '',
+                'status': 'Tersedia',
+              });
               return jsonResponse(created, 201);
             }
             return jsonResponse({'detail': 'Not Found'}, 404);
@@ -1379,12 +1479,18 @@ void main() {
         await tester.pumpWidget(
           MyApp(
             accountService: api,
-            postRepository: DemoProfilePostRepository(),
+            postRepository: HttpProfilePostRepository(
+              baseUrl: api.baseUrl,
+              client: api.moduleClient(),
+            ),
           ),
         );
         await tester.pumpAndSettle();
 
+        expect(addItemsCalled, isFalse);
+        expect(find.text('Tas Selempang'), findsOneWidget);
         expect(find.text('Headphone Studio'), findsOneWidget);
+
         final headerBottom = tester
             .getRect(find.byKey(const ValueKey('repair_header_bar')))
             .bottom;
@@ -1393,24 +1499,153 @@ void main() {
           greaterThanOrEqualTo(headerBottom),
         );
 
-        // Pemilik terdeteksi dari username AccountApiService.
+        // Hanya Headphone Studio milik 'noe' yang punya tombol Edit/Hapus.
         expect(find.byTooltip('Edit Barang'), findsOneWidget);
         expect(find.byTooltip('Hapus Barang'), findsOneWidget);
 
-        // Create mengirim session cookie & X-CSRFToken dari AccountApiService.
-        await tester.tap(find.text('Post Barang'));
+        // Membuka item marketplace orang lain dari /forum/ menampilkan aksi visitor.
+        await tester.tap(find.text('Tas Selempang'));
         await tester.pumpAndSettle();
-        await fillCreateForm(tester);
+        expect(find.byType(BarterDetailsPage), findsOneWidget);
+        expect(find.text('Tambah ke Keranjang'), findsOneWidget);
+        expect(find.text('Ajukan Penawaran'), findsOneWidget);
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+        await tester.pumpAndSettle();
+
+        // FAB memakai gaya circular + seperti Profile Post dan membuka PostFormPage.
+        final fabFinder = findCreateFab();
+        expect(
+          find.descendant(
+            of: fabFinder,
+            matching: find.byIcon(Icons.add_rounded),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(fabFinder);
+        await tester.pumpAndSettle();
+        expect(find.byType(PostFormPage), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('post_form_title')),
+          'Sepeda Lipat',
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('post_form_description')),
+          'Sepeda lipat terawat',
+        );
+        final categoryField = find.byKey(const ValueKey('post_form_category'));
+        await tester.ensureVisible(categoryField);
+        await tester.tap(categoryField);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Hobi').last);
+        await tester.pumpAndSettle();
+
+        final submitBtn = find.byKey(const ValueKey('post_form_submit'));
+        await tester.ensureVisible(submitBtn);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
+
+        expect(addItemsCalled, isFalse);
+        expect(postCreateReq, isNotNull);
+        expect(
+          postCreateReq!.headers['Cookie'],
+          contains('sessionid=sess-abc'),
+        );
+        expect(postCreateReq!.headers['X-CSRFToken'], 'csrf-tok');
+        final reqBody = jsonDecode(postCreateReq!.body) as Map<String, dynamic>;
+        expect(reqBody['title'], 'Sepeda Lipat');
+        expect(reqBody['category'], 'hobi');
+        expect(reqBody.containsKey('item_year'), isFalse);
+        expect(reqBody.containsKey('condition_percentage'), isFalse);
+        expect(find.text('Sepeda Lipat'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'BarterFormDialog mendukung foto opsional, Domisili akun, dan autocomplete wilayah',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+
+        Map<String, dynamic>? submittedPayload;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      showDialog<void>(
+                        context: context,
+                        builder: (_) => BarterFormDialog(
+                          title: 'Post Barang',
+                          submitLabel: 'Post Barang',
+                          userSummary: const ProfileUserSummary(
+                            displayName: 'Noe',
+                            defaultLocationCode: '3276',
+                            defaultLocationLabel: 'Kota Depok, Jawa Barat',
+                          ),
+                          onSearchRegions: (query) async => const [
+                            RegionOption(
+                              code: '3273',
+                              name: 'Kota Bandung, Jawa Barat',
+                            ),
+                          ],
+                          onSubmit: (payload) async {
+                            submittedPayload = payload;
+                            return payload;
+                          },
+                        ),
+                      );
+                    },
+                    child: const Text('Buka Form'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Buka Form'));
+        await tester.pumpAndSettle();
+
+        final locCtrl = tester
+            .widget<TextFormField>(
+              find.byKey(const ValueKey('barter_location')),
+            )
+            .controller;
+        expect(locCtrl?.text, 'Kota Depok, Jawa Barat');
+
+        await tester.enterText(
+          find.byKey(const ValueKey('barter_location')),
+          'Bandung',
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Kota Bandung, Jawa Barat').first);
+        await tester.pumpAndSettle();
+        expect(locCtrl?.text, 'Kota Bandung, Jawa Barat');
+
+        await tester.tap(find.byKey(const ValueKey('barter_use_domicile')));
+        await tester.pumpAndSettle();
+        expect(locCtrl?.text, 'Kota Depok, Jawa Barat');
+
+        await fillCreateForm(
+          tester,
+          thumbnail: '',
+          location: 'Kota Depok, Jawa Barat',
+        );
         await tapDialogButton(tester, 'Post Barang');
         await tester.pumpAndSettle();
 
-        expect(postBarterReq, isNotNull);
-        expect(
-          postBarterReq!.headers['Cookie'],
-          contains('sessionid=sess-abc'),
-        );
-        expect(postBarterReq!.headers['X-CSRFToken'], 'csrf-tok');
-        expect(find.text('Sepeda Lipat'), findsOneWidget);
+        expect(submittedPayload, isNotNull);
+        expect(submittedPayload!['title'], 'Sepeda Lipat');
+        expect(submittedPayload!['thumbnail'], '');
+        expect(submittedPayload!['category'], 'hobi');
+        expect(submittedPayload!.containsKey('item_year'), isFalse);
+        expect(submittedPayload!.containsKey('condition_percentage'), isFalse);
       },
     );
 
@@ -1466,7 +1701,7 @@ void main() {
         expect(card.color, RepairPalette.darkSurface);
 
         // Buka form Post Barang dalam dark mode.
-        await tester.tap(find.text('Post Barang'));
+        await tester.tap(findCreateFab());
         await tester.pumpAndSettle();
         final formDialog = tester.widget<AlertDialog>(find.byType(AlertDialog));
         expect(formDialog.backgroundColor, RepairPalette.darkSurface);
