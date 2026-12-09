@@ -11,6 +11,7 @@ import 'package:repair_mobile/main.dart';
 import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/theme/profile_post_theme.dart';
 import 'package:repair_mobile/profile-post/widgets/profile_banner.dart';
 import 'package:repair_mobile/profile-post/widgets/repair_bottom_navbar.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
@@ -75,7 +76,6 @@ class _SignedIn implements AccountService, SettingsService {
   @override
   Future<AccountProfile> register({
     required String username,
-    required String email,
     required String password,
   }) => throw UnimplementedError();
 
@@ -206,44 +206,53 @@ void main() {
     expect(find.byType(BarterPage), findsOneWidget);
   });
 
-  testWidgets(
-    'Posts shows Profile Post with its own navbar, which switches tabs',
-    (tester) async {
-      await _pumpApp(tester, _SignedIn());
+  testWidgets('Posts shows Profile Post above the same navbar as other tabs', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+    final homeNavbar = tester.getRect(_navbar);
+    final homeTab = tester.getRect(_tab('home'));
+    await _open(tester, 'posts');
+
+    expect(_page('posts'), findsOneWidget);
+    expect(find.byType(PostPage), findsOneWidget);
+    // Data Posts datang dari repository yang diberikan aplikasi.
+    expect(find.text('Akun Uji Posts'), findsWidgets);
+    // Satu navbar bersama, dengan ukuran dan jarak tab yang sama.
+    expect(_navbar, findsOneWidget);
+    expect(find.byType(RepairBottomNavBar), findsNothing);
+    expect(_postsNav('home'), findsNothing);
+    expect(tester.getRect(_navbar), homeNavbar);
+    expect(tester.getRect(_tab('home')), homeTab);
+    expect(_labelColor(tester, 'Posts'), _active);
+
+    for (final (tab, page) in [
+      ('cart', find.byType(CartPage)),
+      ('settings', find.text('Profil & Pengaturan')),
+      ('home', find.byType(BarterPage)),
+    ]) {
+      await _open(tester, tab);
+      expect(page, findsOneWidget, reason: tab);
+      expect(find.byType(PostPage), findsNothing, reason: tab);
+      expect(tester.getRect(_navbar), homeNavbar, reason: tab);
       await _open(tester, 'posts');
+      expect(find.byType(PostPage), findsOneWidget, reason: tab);
+    }
+  });
 
-      expect(_page('posts'), findsOneWidget);
-      expect(find.byType(PostPage), findsOneWidget);
-      // Data Posts datang dari repository yang diberikan aplikasi.
-      expect(find.text('Akun Uji Posts'), findsWidgets);
-      // Hanya satu navbar: milik halaman Posts.
-      expect(_navbar, findsNothing);
-      expect(find.byType(RepairBottomNavBar), findsOneWidget);
+  testWidgets('Profile Post on its own still shows its navbar', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PostPage(
+          repository: DemoProfilePostRepository(),
+          onNavTabSelected: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      for (final (tab, page) in [
-        ('cart', find.byType(CartPage)),
-        ('settings', find.text('Profil & Pengaturan')),
-        ('home', find.byType(BarterPage)),
-      ]) {
-        await tester.tap(_postsNav(tab));
-        await tester.pumpAndSettle();
-        expect(page, findsOneWidget, reason: tab);
-        expect(find.byType(PostPage), findsNothing, reason: tab);
-        expect(_navbar, findsOneWidget, reason: tab);
-        expect(
-          tester.getSemantics(_tab(tab)),
-          isSemantics(isSelected: true),
-          reason: tab,
-        );
-        await _open(tester, 'posts');
-      }
-
-      // Tab Posts di navbar-nya sendiri tetap di halaman Posts.
-      await tester.tap(_postsNav('posts'));
-      await tester.pumpAndSettle();
-      expect(find.byType(PostPage), findsOneWidget);
-    },
-  );
+    expect(find.byType(RepairBottomNavBar), findsOneWidget);
+  });
 
   testWidgets('Settings shows Profil & Pengaturan above the navbar', (
     tester,
@@ -318,12 +327,13 @@ void main() {
     );
 
     await _open(tester, 'posts');
+    // Posts memakai navbar bersama, yang ikut gelap.
     expect(
       tester
           .widget<DecoratedBox>(
             find
                 .descendant(
-                  of: find.byType(RepairBottomNavBar),
+                  of: _navbar,
                   matching: find.byType(DecoratedBox),
                 )
                 .first,
@@ -336,8 +346,7 @@ void main() {
       ),
     );
 
-    await tester.tap(_postsNav('settings'));
-    await tester.pumpAndSettle();
+    await _open(tester, 'settings');
     expect(
       tester.widget<Scaffold>(find.byKey(const ValueKey('settings_page'))).backgroundColor,
       RepairPalette.darkScaffold,
@@ -346,9 +355,10 @@ void main() {
     await tester.tap(toggle);
     await tester.pumpAndSettle();
 
+    // Terang: latar abu-abu muda Profile Post.
     expect(
       tester.widget<Scaffold>(find.byKey(const ValueKey('settings_page'))).backgroundColor,
-      Colors.white,
+      ProfilePostColors.pageBackground,
     );
   });
 
@@ -374,15 +384,27 @@ void main() {
     );
     expect(avatarRect.top, greaterThanOrEqualTo(headerRect.bottom));
 
-    await tester.tap(_postsNav('cart'));
-    await tester.pumpAndSettle();
+    await _open(tester, 'cart');
     expect(
       tester.getRect(find.text('Your Saved Items')).top,
       greaterThanOrEqualTo(headerRect.bottom),
     );
 
-    await tester.tap(_navbar.evaluate().isNotEmpty ? find.byKey(const ValueKey('nav_settings')) : _postsNav('settings'));
-    await tester.pumpAndSettle();
+    // Banner hijau Profil & Pengaturan juga naik ke balik header, seperti Posts.
+    await _open(tester, 'settings');
+    final settingsBanner = find.byKey(const ValueKey('settings_banner'));
+    expect(tester.getRect(settingsBanner).top, 0.0);
+    expect(
+      tester
+          .getRect(
+            find.descendant(
+              of: settingsBanner,
+              matching: find.byType(CircleAvatar),
+            ),
+          )
+          .top,
+      greaterThanOrEqualTo(headerRect.bottom),
+    );
     expect(
       tester.getRect(find.text('Profil & Pengaturan')).top,
       greaterThanOrEqualTo(headerRect.bottom),

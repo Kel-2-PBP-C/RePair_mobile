@@ -120,20 +120,16 @@ class _AuthGateState extends State<AuthGate> {
     needsProfile: (_) => false,
   );
 
-  Future<String?> _register(String username, String email, String password) =>
-      _signIn(
-        () => widget.service.register(
-          username: username,
-          email: email,
-          password: password,
-        ),
-        needsProfile: (_) => true,
-      );
+  Future<String?> _register(String username, String password) => _signIn(
+    () => widget.service.register(username: username, password: password),
+    needsProfile: (_) => true,
+  );
 
-  /// Google tetap tersedia sebagai pilihan; akun Google baru melengkapi profil.
+  /// Akun Google baru melengkapi profil dulu; akun yang pernah masuk (termasuk
+  /// akun Register dengan email Google yang sama) langsung ke halaman utama.
   Future<String?> _google() => _signIn(
     widget.service.loginWithGoogle,
-    needsProfile: (profile) => !profile.isComplete,
+    needsProfile: (profile) => profile.isNewAccount,
   );
 
   Future<String?> _completeProfile(
@@ -176,7 +172,6 @@ class _AuthGateState extends State<AuthGate> {
           accounts: widget.service,
           regions: widget.regionService,
           onSignedOut: _signedOut,
-          showLogo: false,
         ),
       ),
       _GateScreen.loading => const AccountLoadingPage(),

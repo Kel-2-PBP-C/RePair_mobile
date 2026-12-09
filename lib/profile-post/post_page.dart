@@ -24,6 +24,7 @@ class PostPage extends StatefulWidget {
     this.repository,
     this.onNavTabSelected,
     this.showHeaderBar = true,
+    this.showNavBar = true,
   });
 
   /// Defaults to the live Django DRF client when not injected.
@@ -35,6 +36,10 @@ class PostPage extends StatefulWidget {
   /// Whether to render the top [RepairHeaderBar]; disabled when [MainShell]
   /// already renders the unified app header above all tabs.
   final bool showHeaderBar;
+
+  /// False inside the app's main shell, which draws the shared navbar for
+  /// every tab so the Posts tab looks the same as the others.
+  final bool showNavBar;
 
   @override
   State<PostPage> createState() => _PostPageState();
@@ -384,10 +389,12 @@ class _PostPageState extends State<PostPage> {
               ),
       ),
       floatingActionButton: _CreatePostFab(onPressed: _openCreatePost),
-      bottomNavigationBar: RepairBottomNavBar(
-        activeTab: RepairNavTab.posts,
-        onSelectTab: _handleNavTap,
-      ),
+      bottomNavigationBar: widget.showNavBar
+          ? RepairBottomNavBar(
+              activeTab: RepairNavTab.posts,
+              onSelectTab: _handleNavTap,
+            )
+          : null,
     );
   }
 

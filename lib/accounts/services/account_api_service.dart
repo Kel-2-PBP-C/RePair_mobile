@@ -27,10 +27,11 @@ class AccountApiException implements Exception {
 abstract interface class AccountService {
   Future<AccountProfile?> getProfile();
 
-  /// Creates the account and signs it in, like [login].
+  /// Creates the account and signs it in, like [login]. Register asks only
+  /// for a username and password; the email is added later in Profil &
+  /// Pengaturan.
   Future<AccountProfile> register({
     required String username,
-    required String email,
     required String password,
   });
 
@@ -40,6 +41,7 @@ abstract interface class AccountService {
   });
 
   /// Signs in with the chosen Google account; null when the picker is closed.
+  /// [AccountProfile.isNewAccount] says whether Google just created it.
   Future<AccountProfile?> loginWithGoogle();
 
   Future<AccountProfile> updateProfile({
@@ -123,12 +125,10 @@ class AccountApiService
   @override
   Future<AccountProfile> register({
     required String username,
-    required String email,
     required String password,
   }) async {
     final response = await _send('POST', 'register/', {
       'username': username,
-      'email': email,
       'password': password,
     });
     return _signedIn(_expectSuccess(response, 'Akun belum dapat dibuat.'));
@@ -342,7 +342,9 @@ class AccountApiService
   AccountProfile _signedIn(Map<String, dynamic> body) {
     // Django mengganti token CSRF setiap kali sesi login dibuat.
     _csrfToken = body['csrfToken'] as String?;
-    return _profileFrom(body['profile']);
+    final profile = _profileFrom(body['profile']);
+    // Hanya login Google yang mengirim new_account.
+    return body['new_account'] == true ? profile.asNewAccount() : profile;
   }
 
   Future<void> _ensureCsrfToken() async {

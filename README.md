@@ -167,6 +167,6 @@ Dengan modul ini, harapannya user bisa berinteraksi dengan user lainnya untuk me
 <br><br>
 
 ## Link Proyek
-**Link Figma:** https://www.figma.com/design/DECET1J0NLpkkESRoc5YL0/PBP-%7C-Re.Pair?node-id=0-1&t=ETOfeGihmOFiVStt-1
+**Link Figma:** https://www.figma.com/design/xoWZBK5aNBJkULwmxIkhpL/RePair-Mobile?m=auto&t=zjszmcAHWujcX56P-6
 
 **Link APK:** _menyusul_
