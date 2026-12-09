@@ -203,9 +203,7 @@ class HttpProfilePostRepository implements ProfilePostRepository {
 
       final displayName = fullName.isNotEmpty
           ? fullName
-          : (username.isNotEmpty
-                ? username
-                : _fallbackUserSummary.displayName);
+          : (username.isNotEmpty ? username : _fallbackUserSummary.displayName);
       final hasLocation = domicile.isNotEmpty || domicileCode.isNotEmpty;
 
       return ProfileUserSummary(

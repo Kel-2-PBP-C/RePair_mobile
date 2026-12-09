@@ -30,9 +30,7 @@ class RepairBottomNavBar extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: RepairPalette.surface(context),
-        border: Border(
-          top: BorderSide(color: RepairPalette.border(context)),
-        ),
+        border: Border(top: BorderSide(color: RepairPalette.border(context))),
         boxShadow: [
           BoxShadow(
             color: isDark ? const Color(0x66000000) : const Color(0x38111827),

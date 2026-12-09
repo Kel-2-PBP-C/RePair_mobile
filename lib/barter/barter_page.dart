@@ -12,10 +12,7 @@ class BarterPage extends StatelessWidget {
       body: const Center(
         child: Text(
           'Halaman Barter Aisha',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
       ),
     );

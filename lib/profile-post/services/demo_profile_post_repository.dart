@@ -13,13 +13,14 @@ class DemoProfilePostRepository implements ProfilePostRepository {
     Map<String, List<BarterOffer>>? initialOffers,
     ProfileUserSummary? userSummary,
     this.pageSize = 5,
-  }) : _userSummary = userSummary ??
-            const ProfileUserSummary(
-              displayName: 'Rasya Noe Aisha',
-              defaultLocationCode: '3276',
-              defaultLocationLabel: 'Kota Depok, Jawa Barat',
-              subtitle: '@repair_depok',
-            ) {
+  }) : _userSummary =
+           userSummary ??
+           const ProfileUserSummary(
+             displayName: 'Rasya Noe Aisha',
+             defaultLocationCode: '3276',
+             defaultLocationLabel: 'Kota Depok, Jawa Barat',
+             subtitle: '@repair_depok',
+           ) {
     if (initialPosts != null) {
       _posts.addAll(initialPosts);
     } else {
@@ -57,8 +58,7 @@ class DemoProfilePostRepository implements ProfilePostRepository {
       ProfilePost(
         id: 'demo-post-1',
         title: 'Eiger Backpack 25L',
-        description:
-            'Tas ransel harian warna hijau army, resleting lancar dan jahitan masih sangat rapi.',
+        description: 'Tas ransel harian warna hijau army, resleting lancar dan jahitan masih sangat rapi.',
         thumbnail: 'https://cdn.dummyjson.com/product-images/mens-bags/blue-backpack/1.webp',
         itemLocation: 'Kota Depok, Jawa Barat',
         locationCode: '3276',
@@ -100,8 +100,7 @@ class DemoProfilePostRepository implements ProfilePostRepository {
       ProfilePost(
         id: 'demo-post-3',
         title: 'Kemeja Flanel Kotak',
-        description:
-            'Ukuran L, bahan katun tebal nyaman dipakai kuliah. Butuh cuci setrika saja.',
+        description: 'Ukuran L, bahan katun tebal nyaman dipakai kuliah. Butuh cuci setrika saja.',
         thumbnail: 'https://cdn.dummyjson.com/product-images/mens-shirts/man-plaid-shirt/1.webp',
         itemLocation: 'Kota Bogor, Jawa Barat',
         locationCode: '3271',
@@ -118,8 +117,7 @@ class DemoProfilePostRepository implements ProfilePostRepository {
       ProfilePost(
         id: 'demo-post-4',
         title: 'Keyboard Mechanical 65%',
-        description:
-            'Switch red, keycaps masih lengkap. Port USB-C agak longgar tapi masih terbaca.',
+        description: 'Switch red, keycaps masih lengkap. Port USB-C agak longgar tapi masih terbaca.',
         thumbnail: 'https://cdn.dummyjson.com/product-images/laptops/apple-macbook-pro-14-inch-space-grey/1.webp',
         itemLocation: 'Jakarta Selatan, DKI Jakarta',
         locationCode: '3174',
@@ -273,7 +271,10 @@ class DemoProfilePostRepository implements ProfilePostRepository {
   int _findPostIndex(String postId) {
     final index = _posts.indexWhere((post) => post.id == postId);
     if (index == -1) {
-      throw const ProfilePostException('Post tidak ditemukan.', statusCode: 404);
+      throw const ProfilePostException(
+        'Post tidak ditemukan.',
+        statusCode: 404,
+      );
     }
     return index;
   }
@@ -305,23 +306,30 @@ class DemoProfilePostRepository implements ProfilePostRepository {
     final currStart = now.subtract(Duration(days: days));
     final prevStart = now.subtract(Duration(days: days * 2));
 
-    final currPosts =
-        _posts.where((p) => !p.createdAt.isBefore(currStart)).length;
+    final currPosts = _posts
+        .where((p) => !p.createdAt.isBefore(currStart))
+        .length;
     final prevPosts = _posts
-        .where((p) =>
-            !p.createdAt.isBefore(prevStart) && p.createdAt.isBefore(currStart))
+        .where(
+          (p) =>
+              !p.createdAt.isBefore(prevStart) &&
+              p.createdAt.isBefore(currStart),
+        )
         .length;
 
     final currRatings = _posts
-        .where((p) =>
-            p.reviews.toOwner != null && !p.createdAt.isBefore(currStart))
+        .where(
+          (p) => p.reviews.toOwner != null && !p.createdAt.isBefore(currStart),
+        )
         .map((p) => p.reviews.toOwner!.rating)
         .toList();
     final prevRatings = _posts
-        .where((p) =>
-            p.reviews.toOwner != null &&
-            !p.createdAt.isBefore(prevStart) &&
-            p.createdAt.isBefore(currStart))
+        .where(
+          (p) =>
+              p.reviews.toOwner != null &&
+              !p.createdAt.isBefore(prevStart) &&
+              p.createdAt.isBefore(currStart),
+        )
         .map((p) => p.reviews.toOwner!.rating)
         .toList();
 
@@ -340,12 +348,18 @@ class DemoProfilePostRepository implements ProfilePostRepository {
     );
   }
 
-  StatMetric _calcDelta(double current, double previous, {bool isFloat = false}) {
+  StatMetric _calcDelta(
+    double current,
+    double previous, {
+    bool isFloat = false,
+  }) {
     final diff = isFloat
         ? double.parse((current - previous).toStringAsFixed(1))
         : (current - previous).roundToDouble();
     final pct = previous > 0
-        ? double.parse((((current - previous) / previous) * 100).toStringAsFixed(1))
+        ? double.parse(
+            (((current - previous) / previous) * 100).toStringAsFixed(1),
+          )
         : (current > 0 ? 100.0 : 0.0);
     return StatMetric(
       value: isFloat ? double.parse(current.toStringAsFixed(1)) : current,
@@ -409,7 +423,9 @@ class DemoProfilePostRepository implements ProfilePostRepository {
     final page = max(1, query.page);
     final start = (page - 1) * pageSize;
     final end = min(totalCount, start + pageSize);
-    final slice = start < totalCount ? sorted.sublist(start, end) : <ProfilePost>[];
+    final slice = start < totalCount
+        ? sorted.sublist(start, end)
+        : <ProfilePost>[];
 
     return PostsPageResult(
       count: totalCount,
@@ -427,22 +443,32 @@ class DemoProfilePostRepository implements ProfilePostRepository {
   @override
   Future<ProfilePost> createPost(PostDraft draft) async {
     if (draft.title.trim().isEmpty) {
-      throw const ProfilePostException('Nama barang wajib diisi.', statusCode: 400);
+      throw const ProfilePostException(
+        'Nama barang wajib diisi.',
+        statusCode: 400,
+      );
     }
     if (draft.description.trim().isEmpty) {
-      throw const ProfilePostException('Deskripsi wajib diisi.', statusCode: 400);
+      throw const ProfilePostException(
+        'Deskripsi wajib diisi.',
+        statusCode: 400,
+      );
     }
     final category = PostCategory.fromCode(draft.category.trim());
     if (category == null) {
-      throw const ProfilePostException('Kategori barang wajib dipilih.', statusCode: 400);
+      throw const ProfilePostException(
+        'Kategori barang wajib dipilih.',
+        statusCode: 400,
+      );
     }
 
-    final resolvedCode = draft.locationCode.trim().isEmpty &&
-            draft.itemLocation.trim().isEmpty
+    final resolvedCode =
+        draft.locationCode.trim().isEmpty && draft.itemLocation.trim().isEmpty
         ? _userSummary.defaultLocationCode
         : draft.locationCode.trim();
     final resolvedLabel = draft.itemLocation.trim().isEmpty
-        ? _resolveLabelForCode(resolvedCode) ?? _userSummary.defaultLocationLabel
+        ? _resolveLabelForCode(resolvedCode) ??
+              _userSummary.defaultLocationLabel
         : draft.itemLocation.trim();
     final thumb = draft.thumbnail.trim().isEmpty
         ? defaultPostThumbnailUrl
@@ -481,11 +507,14 @@ class DemoProfilePostRepository implements ProfilePostRepository {
     }
     final category = PostCategory.fromCode(draft.category.trim());
     if (existing.categoryCode.isNotEmpty && category == null) {
-      throw const ProfilePostException('Kategori barang wajib dipilih.', statusCode: 400);
+      throw const ProfilePostException(
+        'Kategori barang wajib dipilih.',
+        statusCode: 400,
+      );
     }
 
-    final resolvedCode = draft.locationCode.trim().isEmpty &&
-            draft.itemLocation.trim().isEmpty
+    final resolvedCode =
+        draft.locationCode.trim().isEmpty && draft.itemLocation.trim().isEmpty
         ? existing.locationCode
         : draft.locationCode.trim();
     final resolvedLabel = draft.itemLocation.trim().isEmpty
@@ -538,16 +567,23 @@ class DemoProfilePostRepository implements ProfilePostRepository {
     final index = _findPostIndex(postId);
     final post = _posts[index];
     if (post.status == PostStatus.bartered) {
-      throw const ProfilePostException('Barter sudah selesai.', statusCode: 400);
+      throw const ProfilePostException(
+        'Barter sudah selesai.',
+        statusCode: 400,
+      );
     }
     final offers = _offersByPost[postId] ?? const [];
     final chosenIndex = offers.indexWhere((o) => o.id == offerId);
     if (chosenIndex == -1) {
-      throw const ProfilePostException('Penawaran tidak ditemukan.', statusCode: 404);
+      throw const ProfilePostException(
+        'Penawaran tidak ditemukan.',
+        statusCode: 404,
+      );
     }
 
     final updatedOffers = [
-      for (final offer in offers) offer.copyWith(isSelected: offer.id == offerId),
+      for (final offer in offers)
+        offer.copyWith(isSelected: offer.id == offerId),
     ];
     _offersByPost[postId] = updatedOffers;
     final chosen = updatedOffers[chosenIndex];
@@ -622,10 +658,16 @@ class DemoProfilePostRepository implements ProfilePostRepository {
     final index = _findPostIndex(postId);
     final post = _posts[index];
     if (post.status != PostStatus.bartered) {
-      throw const ProfilePostException('Barter belum selesai.', statusCode: 400);
+      throw const ProfilePostException(
+        'Barter belum selesai.',
+        statusCode: 400,
+      );
     }
     if (post.selectedOffer == null) {
-      throw const ProfilePostException('Data penawar tidak ditemukan.', statusCode: 400);
+      throw const ProfilePostException(
+        'Data penawar tidak ditemukan.',
+        statusCode: 400,
+      );
     }
     final clampedRating = rating.clamp(1, 5);
     final entry = BarterReviewEntry(

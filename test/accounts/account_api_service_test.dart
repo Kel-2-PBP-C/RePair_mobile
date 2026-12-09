@@ -40,79 +40,91 @@ void main() {
     );
   }
 
-  test('login fetches a CSRF token, then sends it with the session cookie',
-      () async {
-    final service = serviceWith((request) {
-      if (request.url.path == '/api/accounts/csrf/') {
-        return _json(
-          {'csrfToken': 'token-1'},
-          headers: {'set-cookie': 'csrftoken=cookie-1; Path=/; SameSite=Lax'},
-        );
-      }
-      if (request.url.path == '/api/accounts/profile/') return _json(_profile);
-      return _json(
-        {'csrfToken': 'token-2', 'profile': _profile},
-        headers: {'set-cookie': 'sessionid=abc; HttpOnly; Path=/'},
-      );
-    });
-
-    final profile = await service.login(username: 'noe', password: 'rahasia');
-
-    expect(profile.fullName, 'Noe Andrew');
-    final login = requests.last;
-    expect(login.url.toString(), 'http://test.local/api/accounts/login/');
-    expect(login.headers['X-CSRFToken'], 'token-1');
-    expect(login.headers['Cookie'], 'csrftoken=cookie-1');
-    expect(jsonDecode(login.body), {'username': 'noe', 'password': 'rahasia'});
-    expect(service.sessionCookies, {'csrftoken': 'cookie-1', 'sessionid': 'abc'});
-
-    await service.updateProfile(
-      fullName: 'Noe',
-      domicile: 'Bogor',
-      socialContact: '@noe',
-    );
-    expect(requests.last.method, 'PUT');
-    expect(requests.last.headers['X-CSRFToken'], 'token-2');
-    expect(requests.last.headers['Cookie'], contains('sessionid=abc'));
-  });
-
-  test('register signs in and uses the rotated CSRF token afterwards',
-      () async {
-    final service = serviceWith((request) {
-      switch (request.url.path) {
-        case '/api/accounts/csrf/':
-          return _json({'csrfToken': 'token-1'});
-        case '/api/accounts/register/':
+  test(
+    'login fetches a CSRF token, then sends it with the session cookie',
+    () async {
+      final service = serviceWith((request) {
+        if (request.url.path == '/api/accounts/csrf/') {
           return _json(
-            {'csrfToken': 'token-2', 'profile': _profile},
-            status: 201,
-            headers: {'set-cookie': 'sessionid=abc; HttpOnly; Path=/'},
+            {'csrfToken': 'token-1'},
+            headers: {'set-cookie': 'csrftoken=cookie-1; Path=/; SameSite=Lax'},
           );
-        default:
+        }
+        if (request.url.path == '/api/accounts/profile/') {
           return _json(_profile);
-      }
-    });
+        }
+        return _json(
+          {'csrfToken': 'token-2', 'profile': _profile},
+          headers: {'set-cookie': 'sessionid=abc; HttpOnly; Path=/'},
+        );
+      });
 
-    final profile = await service.register(
-      username: 'noe',
-      password: 'rahasia',
-    );
-    // Revisi: Register hanya mengirim username dan password.
-    expect(jsonDecode(requests.last.body), {
-      'username': 'noe',
-      'password': 'rahasia',
-    });
-    expect(profile.isNewAccount, isFalse);
-    expect(requests.last.headers['X-CSRFToken'], 'token-1');
-    expect(service.sessionCookies['sessionid'], 'abc');
+      final profile = await service.login(username: 'noe', password: 'rahasia');
 
-    await service.updateProfile(
-      fullName: 'Noe',
-      domicile: 'Bogor',
-      socialContact: '@noe',
-    );
-    expect(requests.last.headers['X-CSRFToken'], 'token-2');
-  });
+      expect(profile.fullName, 'Noe Andrew');
+      final login = requests.last;
+      expect(login.url.toString(), 'http://test.local/api/accounts/login/');
+      expect(login.headers['X-CSRFToken'], 'token-1');
+      expect(login.headers['Cookie'], 'csrftoken=cookie-1');
+      expect(jsonDecode(login.body), {
+        'username': 'noe',
+        'password': 'rahasia',
+      });
+      expect(service.sessionCookies, {
+        'csrftoken': 'cookie-1',
+        'sessionid': 'abc',
+      });
+
+      await service.updateProfile(
+        fullName: 'Noe',
+        domicile: 'Bogor',
+        socialContact: '@noe',
+      );
+      expect(requests.last.method, 'PUT');
+      expect(requests.last.headers['X-CSRFToken'], 'token-2');
+      expect(requests.last.headers['Cookie'], contains('sessionid=abc'));
+    },
+  );
+
+  test(
+    'register signs in and uses the rotated CSRF token afterwards',
+    () async {
+      final service = serviceWith((request) {
+        switch (request.url.path) {
+          case '/api/accounts/csrf/':
+            return _json({'csrfToken': 'token-1'});
+          case '/api/accounts/register/':
+            return _json(
+              {'csrfToken': 'token-2', 'profile': _profile},
+              status: 201,
+              headers: {'set-cookie': 'sessionid=abc; HttpOnly; Path=/'},
+            );
+          default:
+            return _json(_profile);
+        }
+      });
+
+      final profile = await service.register(
+        username: 'noe',
+        password: 'rahasia',
+      );
+      // Revisi: Register hanya mengirim username dan password.
+      expect(jsonDecode(requests.last.body), {
+        'username': 'noe',
+        'password': 'rahasia',
+      });
+      expect(profile.isNewAccount, isFalse);
+      expect(requests.last.headers['X-CSRFToken'], 'token-1');
+      expect(service.sessionCookies['sessionid'], 'abc');
+
+      await service.updateProfile(
+        fullName: 'Noe',
+        domicile: 'Bogor',
+        socialContact: '@noe',
+      );
+      expect(requests.last.headers['X-CSRFToken'], 'token-2');
+    },
+  );
 
   test('an unreachable Django server says which address to start', () async {
     final service = AccountApiService(
@@ -135,8 +147,9 @@ void main() {
 
   test('getProfile returns null when Django reports no session', () async {
     final service = serviceWith(
-      (_) => _json({'detail': 'Authentication credentials were not provided.'},
-          status: 401),
+      (_) => _json({
+        'detail': 'Authentication credentials were not provided.',
+      }, status: 401),
     );
     expect(await service.getProfile(), isNull);
   });
@@ -165,50 +178,56 @@ void main() {
     );
   });
 
-  test('a rejected CSRF token is refreshed and the request retried once',
-      () async {
-    var csrfCalls = 0;
-    var logoutCalls = 0;
-    final service = serviceWith((request) {
-      if (request.url.path.endsWith('/csrf/')) {
-        return _json({'csrfToken': 'token-${++csrfCalls}'});
-      }
-      if (++logoutCalls == 1) {
-        return _json({'detail': 'CSRF Failed: CSRF token incorrect.'},
-            status: 403);
-      }
-      return _json({'detail': 'Kamu telah keluar dari akun.'});
-    });
+  test(
+    'a rejected CSRF token is refreshed and the request retried once',
+    () async {
+      var csrfCalls = 0;
+      var logoutCalls = 0;
+      final service = serviceWith((request) {
+        if (request.url.path.endsWith('/csrf/')) {
+          return _json({'csrfToken': 'token-${++csrfCalls}'});
+        }
+        if (++logoutCalls == 1) {
+          return _json({
+            'detail': 'CSRF Failed: CSRF token incorrect.',
+          }, status: 403);
+        }
+        return _json({'detail': 'Kamu telah keluar dari akun.'});
+      });
 
-    await service.logout();
+      await service.logout();
 
-    expect(csrfCalls, 2);
-    expect(requests.last.headers['X-CSRFToken'], 'token-2');
-  });
+      expect(csrfCalls, 2);
+      expect(requests.last.headers['X-CSRFToken'], 'token-2');
+    },
+  );
 
-  test('an expired session while saving asks the user to log in again',
-      () async {
-    final service = serviceWith((request) {
-      if (request.url.path.endsWith('/csrf/')) {
-        return _json({'csrfToken': 't'});
-      }
-      return _json({'detail': 'Authentication credentials were not provided.'},
-          status: 401);
-    });
+  test(
+    'an expired session while saving asks the user to log in again',
+    () async {
+      final service = serviceWith((request) {
+        if (request.url.path.endsWith('/csrf/')) {
+          return _json({'csrfToken': 't'});
+        }
+        return _json({
+          'detail': 'Authentication credentials were not provided.',
+        }, status: 401);
+      });
 
-    expect(
-      () => service.updateProfile(
-        fullName: 'Noe',
-        domicile: 'Depok',
-        socialContact: '@noe',
-      ),
-      throwsA(
-        isA<AccountApiException>().having(
-          (error) => error.sessionExpired,
-          'sessionExpired',
-          isTrue,
+      expect(
+        () => service.updateProfile(
+          fullName: 'Noe',
+          domicile: 'Depok',
+          socialContact: '@noe',
         ),
-      ),
-    );
-  });
+        throwsA(
+          isA<AccountApiException>().having(
+            (error) => error.sessionExpired,
+            'sessionExpired',
+            isTrue,
+          ),
+        ),
+      );
+    },
+  );
 }

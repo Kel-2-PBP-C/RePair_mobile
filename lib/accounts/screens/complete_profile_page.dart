@@ -176,9 +176,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                     child: TextButton(
                       key: const ValueKey('complete_skip'),
                       onPressed: _skip,
-                      style: TextButton.styleFrom(
-                        foregroundColor: ink,
-                      ),
+                      style: TextButton.styleFrom(foregroundColor: ink),
                       child: Text(
                         'Lewati Dulu',
                         style: Brand.text(
@@ -257,14 +255,16 @@ class _CategoryChip extends StatelessWidget {
               color: selected
                   ? null
                   : (isDark ? RepairPalette.darkInputFill : Brand.card),
-              gradient: selected ? RepairPalette.primaryGradient(context) : null,
+              gradient: selected
+                  ? RepairPalette.primaryGradient(context)
+                  : null,
               borderRadius: radius,
               border: Border.all(
                 color: selected
                     ? RepairPalette.brandGreen(context)
                     : (isDark
-                        ? RepairPalette.darkBorder
-                        : const Color(0xFF9B9793)),
+                          ? RepairPalette.darkBorder
+                          : const Color(0xFF9B9793)),
               ),
             ),
             child: Text(
@@ -274,9 +274,7 @@ class _CategoryChip extends StatelessWidget {
                 FontWeight.w600,
                 color: selected
                     ? Colors.white
-                    : (isDark
-                        ? RepairPalette.darkTextBody
-                        : Brand.profileInk),
+                    : (isDark ? RepairPalette.darkTextBody : Brand.profileInk),
                 height: 1.3,
               ),
             ),
