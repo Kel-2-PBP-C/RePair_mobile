@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/shared/repair_header_bar.dart';
 
 const Color _green = Color(0xFF3A7D3C);
 const Color _darkGreen = Color(0xFF1F5C34);
@@ -84,7 +85,9 @@ class BarterDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _pageGrey,
-      // TODO: pasang header di sini (appBar: ...).
+      appBar: Navigator.canPop(context)
+          ? const RepairHeaderBar(showBackButton: true, roundedBottom: true)
+          : null,
       body: SafeArea(
         child: Column(
           children: [
