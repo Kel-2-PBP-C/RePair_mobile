@@ -472,45 +472,48 @@ class _PostFormPageState extends State<PostFormPage> {
                                   constraints: const BoxConstraints(
                                     maxHeight: 150,
                                   ),
-                                  decoration: BoxDecoration(
+                                  child: Material(
                                     color: ProfilePostColors.offWhiteOf(
                                       context,
                                     ),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: border),
-                                  ),
-                                  child: ListView.separated(
-                                    shrinkWrap: true,
-                                    itemCount: _regionResults.length,
-                                    separatorBuilder: (_, _) =>
-                                        Divider(height: 1, color: border),
-                                    itemBuilder: (context, index) {
-                                      final region = _regionResults[index];
-                                      return ListTile(
-                                        dense: true,
-                                        visualDensity: VisualDensity.compact,
-                                        leading: Icon(
-                                          Icons.location_on_outlined,
-                                          size: 16,
-                                          color: brandGreen,
-                                        ),
-                                        title: Text(
-                                          region.name,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            color: textPrimary,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      side: BorderSide(color: border),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: ListView.separated(
+                                      shrinkWrap: true,
+                                      itemCount: _regionResults.length,
+                                      separatorBuilder: (_, _) =>
+                                          Divider(height: 1, color: border),
+                                      itemBuilder: (context, index) {
+                                        final region = _regionResults[index];
+                                        return ListTile(
+                                          dense: true,
+                                          visualDensity: VisualDensity.compact,
+                                          leading: Icon(
+                                            Icons.location_on_outlined,
+                                            size: 16,
+                                            color: brandGreen,
                                           ),
-                                        ),
-                                        onTap: () {
-                                          setState(() {
-                                            _locationCode = region.code;
-                                            _locationLabel = region.name;
-                                            _locationCtrl.text = region.name;
-                                            _regionResults = const [];
-                                          });
-                                        },
-                                      );
-                                    },
+                                          title: Text(
+                                            region.name,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              color: textPrimary,
+                                            ),
+                                          ),
+                                          onTap: () {
+                                            setState(() {
+                                              _locationCode = region.code;
+                                              _locationLabel = region.name;
+                                              _locationCtrl.text = region.name;
+                                              _regionResults = const [];
+                                            });
+                                          },
+                                        );
+                                      },
+                                    ),
                                   ),
                                 ),
                               const SizedBox(height: 24),
