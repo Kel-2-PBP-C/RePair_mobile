@@ -1,15 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/barter_details/screens/bid_repository.dart';
 import 'package:repair_mobile/barter_details/models/bid_response.dart';
+import '../../shared/repair_header_bar.dart';
+import '../../shared/repair_theme.dart';
 
-const Color _green = Color(0xFF3A7D3C);
-const Color _darkGreen = Color(0xFF1F5C34);
-const Color _pageGrey = Color(0xFFEFEFEF);
-const Color _fieldGrey = Color(0xFFE2E2E2);
-const Color _textDark = Color(0xFF111111);
-const Color _cancelRed = Color(0xFFC62828);
-
-/// Halaman "Ajukan Penawaran". Pop dengan `true` kalau berhasil disimpan.
 class BidFormScreen extends StatefulWidget {
   const BidFormScreen({
     super.key,
@@ -17,7 +11,7 @@ class BidFormScreen extends StatefulWidget {
     required this.repository,
   });
 
-  final String targetId; // id barter yang ditawar
+  final String targetId;
   final BidRepository repository;
 
   @override
@@ -116,7 +110,7 @@ class _BidFormScreenState extends State<BidFormScreen> {
 
   InputDecoration get _decoration => InputDecoration(
     filled: true,
-    fillColor: _fieldGrey,
+    fillColor: RepairPalette.inputFill(context),
     isDense: true,
     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     border: OutlineInputBorder(
@@ -139,10 +133,10 @@ class _BidFormScreenState extends State<BidFormScreen> {
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
-              color: _textDark,
+              color: RepairPalette.textPrimary(context),
             ),
           ),
           const SizedBox(height: 6),
@@ -167,28 +161,36 @@ class _BidFormScreenState extends State<BidFormScreen> {
     );
 
     return Scaffold(
-      backgroundColor: _pageGrey,
-      // TODO: pasang header logo RePair
+      backgroundColor: RepairPalette.scaffoldBg(context),
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(
+          RepairHeaderBar.barHeight + MediaQuery.of(context).padding.top,
+        ),
+        child: const RepairHeaderBar(
+          showBackButton: true,
+          roundedBottom: true,
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Ajukan Penawaran',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  color: _darkGreen,
+                  color: RepairPalette.brandGreen(context),
                 ),
               ),
               const SizedBox(height: 16),
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: RepairPalette.surface(context),
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Form(
@@ -234,8 +236,8 @@ class _BidFormScreenState extends State<BidFormScreen> {
                                 ? null
                                 : () => Navigator.pop(context),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _cancelRed,
-                              foregroundColor: Colors.white,
+                              backgroundColor: RepairPalette.dangerFill(context),
+                              foregroundColor: RepairPalette.surface(context),
                               elevation: 0,
                               shape: shape,
                             ),
@@ -245,18 +247,18 @@ class _BidFormScreenState extends State<BidFormScreen> {
                           ElevatedButton(
                             onPressed: _submitting ? null : _submit,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _green,
-                              foregroundColor: Colors.white,
+                              backgroundColor: RepairPalette.brandFill(context),
+                              foregroundColor: RepairPalette.surface(context),
                               elevation: 0,
                               shape: shape,
                             ),
                             child: _submitting
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 16,
                                     height: 16,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: Colors.white,
+                                      color: RepairPalette.surface(context),
                                     ),
                                   )
                                 : const Text('Simpan'),

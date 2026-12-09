@@ -1,13 +1,6 @@
 import 'package:material_ui/material_ui.dart';
-
-const Color _green = Color(0xFF3A7D3C);
-const Color _darkGreen = Color(0xFF1F5C34);
-const Color _pageGrey = Color(0xFFEFEFEF);
-const Color _listGrey = Color(0xFFE2E2E2);
-const Color _emptyGrey = Color(0xFFDDDDDD);
-const Color _textDark = Color(0xFF111111);
-const Color _textMuted = Color(0xFF6B6B6B);
-const Color _deleteRed = Color(0xFFD32F2F);
+import '../../shared/repair_header_bar.dart';
+import '../../shared/repair_theme.dart';
 
 class BarterDetailData {
   final String title;
@@ -83,8 +76,16 @@ class BarterDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _pageGrey,
-      // TODO: pasang header di sini (appBar: ...).
+      backgroundColor: RepairPalette.scaffoldBg(context),
+      appBar: PreferredSize(
+        preferredSize: Size.fromHeight(
+          RepairHeaderBar.barHeight + MediaQuery.of(context).padding.top,
+        ),
+        child: const RepairHeaderBar(
+          showBackButton: true,
+          roundedBottom: true,
+        ),
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -107,10 +108,10 @@ class BarterDetailsScreen extends StatelessWidget {
                           const SizedBox(height: 24),
                           Text(
                             'Barang Lain dari ${data.ownerName}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: _textDark,
+                              color: RepairPalette.textPrimary(context),
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -162,7 +163,7 @@ class _HeroWithInfo extends StatelessWidget {
                       right: 12,
                       child: _CircleIconButton(
                         icon: Icons.delete,
-                        color: _deleteRed,
+                        color: RepairPalette.dangerFill(context),
                         iconSize: 18,
                         onTap: onDelete,
                       ),
@@ -193,7 +194,7 @@ class _InfoCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: RepairPalette.surface(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
@@ -201,10 +202,10 @@ class _InfoCard extends StatelessWidget {
         children: [
           Text(
             data.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: _textDark,
+              color: RepairPalette.textPrimary(context),
             ),
           ),
           const SizedBox(height: 16),
@@ -240,23 +241,23 @@ class _InfoCard extends StatelessWidget {
                       maxLines: 6,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.justify,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         height: 1.5,
-                        color: _textMuted,
+                        color: RepairPalette.textMuted(context),
                       ),
                     ),
                     const SizedBox(height: 6),
                     GestureDetector(
                       onTap: onReadMore,
-                      child: const Text(
+                      child: Text(
                         'Read More',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: _darkGreen,
+                          color: RepairPalette.brandGreen(context),
                           decoration: TextDecoration.underline,
-                          decorationColor: _darkGreen,
+                          decorationColor: RepairPalette.brandGreen(context),
                         ),
                       ),
                     ),
@@ -294,14 +295,14 @@ class _OwnerRow extends StatelessWidget {
       children: [
         CircleAvatar(
           radius: 28,
-          backgroundColor: _darkGreen,
+          backgroundColor: RepairPalette.brandFill(context),
           backgroundImage: hasAvatar ? NetworkImage(data.ownerAvatarUrl) : null,
           child: hasAvatar
               ? null
               : Text(
                   _initials,
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: RepairPalette.lightSurface,
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                   ),
@@ -316,10 +317,10 @@ class _OwnerRow extends StatelessWidget {
                 data.ownerName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: _textDark,
+                  color: RepairPalette.textPrimary(context),
                 ),
               ),
               if (data.ownerContact.isNotEmpty) ...[
@@ -328,7 +329,7 @@ class _OwnerRow extends StatelessWidget {
                   data.ownerContact,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: _textMuted),
+                  style: TextStyle(fontSize: 13, color: RepairPalette.textMuted(context)),
                 ),
               ],
             ],
@@ -355,16 +356,16 @@ class _OtherItemsSection extends StatelessWidget {
         alignment: Alignment.center,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: _emptyGrey,
+          color: RepairPalette.inputFill(context),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: const Text(
+        child: Text(
           'Belum ada barang lain tersedia dari profil ini',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: _textDark,
+            color: RepairPalette.textPrimary(context),
           ),
         ),
       );
@@ -374,7 +375,7 @@ class _OtherItemsSection extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _listGrey,
+        color: RepairPalette.inputFill(context),
         borderRadius: BorderRadius.circular(16),
       ),
       child: GridView.builder(
@@ -409,7 +410,7 @@ class _OtherItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: RepairPalette.surface(context),
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -444,10 +445,10 @@ class _OtherItemCard extends StatelessWidget {
                     item.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: _textDark,
+                      color: RepairPalette.textPrimary(context),
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -498,8 +499,8 @@ class _OtherItemCard extends StatelessWidget {
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: _green,
-                          foregroundColor: Colors.white,
+                          backgroundColor: RepairPalette.brandFill(context),
+                          foregroundColor: RepairPalette.surface(context),
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           minimumSize: Size.zero,
@@ -534,7 +535,7 @@ class _BottomActions extends StatelessWidget {
     );
 
     return Container(
-      color: Colors.white,
+      color: RepairPalette.surface(context),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
         children: [
@@ -549,8 +550,8 @@ class _BottomActions extends StatelessWidget {
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: _darkGreen,
-                  side: const BorderSide(color: _darkGreen),
+                  foregroundColor: RepairPalette.brandFill(context),
+                  side: BorderSide(color: RepairPalette.brandFill(context)),
                   shape: shape,
                 ),
               ),
@@ -563,8 +564,8 @@ class _BottomActions extends StatelessWidget {
               child: ElevatedButton(
                 onPressed: onMakeOffer,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _darkGreen,
-                  foregroundColor: Colors.white,
+                  backgroundColor: RepairPalette.brandFill(context),
+                  foregroundColor: RepairPalette.surface(context),
                   elevation: 0,
                   shape: shape,
                 ),
@@ -598,7 +599,7 @@ class _MetaRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: iconSize, color: _textDark),
+        Icon(icon, size: iconSize, color: RepairPalette.textPrimary(context)),
         SizedBox(width: iconSize / 2),
         Flexible(
           child: Text(
@@ -608,7 +609,7 @@ class _MetaRow extends StatelessWidget {
             style: TextStyle(
               fontSize: fontSize,
               fontWeight: FontWeight.w600,
-              color: _darkGreen,
+              color: RepairPalette.brandFill(context),
             ),
           ),
         ),
@@ -655,9 +656,13 @@ class _NetworkImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final placeholder = Container(
-      color: Colors.grey[300],
+      color: RepairPalette.inputFill(context),
       alignment: Alignment.center,
-      child: const Icon(Icons.image_outlined, size: 40, color: Colors.grey),
+      child: Icon(
+        Icons.image_outlined,
+        size: 40,
+        color: RepairPalette.textMuted(context),
+      ),
     );
     if (url.isEmpty) return placeholder;
     return Image.network(
