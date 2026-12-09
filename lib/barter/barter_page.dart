@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
+import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 
@@ -53,11 +54,11 @@ class _BarterPageState extends State<BarterPage> {
   String searchQuery = '';
   String selectedFilter = 'Semua';
 
-  // CREATE: dialog Post Barang -> POST ke Django.
+  // CREATE: dialog Post Barang -> POST ke Django (atau fallback PostRepository).
   Future<void> showAddDialog() async {
     final auth = await _service.currentAuth();
     if (!mounted) return;
-    if (auth == null) {
+    if (auth == null && (widget.authProvider != null || !_usingPostFallback)) {
       _showSnackBar('Silakan login terlebih dahulu untuk memposting barang.');
       return;
     }
@@ -68,7 +69,7 @@ class _BarterPageState extends State<BarterPage> {
       builder: (_) => BarterFormDialog(
         title: 'Post Barang',
         submitLabel: 'Post Barang',
-        onSubmit: _service.createItem,
+        onSubmit: _submitCreate,
       ),
     );
     if (created == null || !mounted) return;
@@ -101,7 +102,7 @@ class _BarterPageState extends State<BarterPage> {
         title: 'Edit Barang',
         submitLabel: 'Simpan Perubahan',
         initialData: raw,
-        onSubmit: (changes) => _service.updateItem(id, changes),
+        onSubmit: (changes) => _submitUpdate(item, raw, changes),
       ),
     );
     // null = dibatalkan atau tidak ada perubahan -> data tidak berubah.
@@ -145,7 +146,7 @@ class _BarterPageState extends State<BarterPage> {
                 deleteError = null;
               });
               try {
-                await _service.deleteItem(id);
+                await _submitDelete(id);
                 if (!dialogContext.mounted) return;
                 Navigator.pop(dialogContext, true);
               } on BarterApiException catch (e) {
@@ -226,6 +227,7 @@ class _BarterPageState extends State<BarterPage> {
   bool isLoading = true;
   String? errorMessage;
   String? _currentUsername;
+  bool _usingPostFallback = false;
 
   late final BarterApiService _service;
 
@@ -292,15 +294,183 @@ class _BarterPageState extends State<BarterPage> {
     };
   }
 
+  int _fallbackPercentageForCondition(PostCondition condition) {
+    return switch (condition) {
+      PostCondition.newCondition => 100,
+      PostCondition.good => 75,
+      PostCondition.repair => 40,
+    };
+  }
+
+  Map<String, dynamic> _profilePostToRawJson(
+    ProfilePost post, {
+    String? ownerUsername,
+  }) {
+    return {
+      'id': post.id,
+      'owner': post.ownerId,
+      'owner_username': ownerUsername ?? _currentUsername ?? '',
+      'is_owner': true,
+      'title': post.title,
+      'description': post.description,
+      'thumbnail': post.thumbnail,
+      'item_location': post.itemLocation,
+      'location_code': post.locationCode,
+      'category': post.categoryCode,
+      'condition': post.condition.code,
+      'condition_percentage': _fallbackPercentageForCondition(post.condition),
+      'item_year': post.createdAt.year,
+      'item_replacement': post.itemReplacement,
+      'status': post.status.code,
+    };
+  }
+
+  Map<String, dynamic> _fromProfilePost(
+    ProfilePost post, {
+    String? ownerUsername,
+  }) {
+    return {
+      'id': post.id,
+      'owner_username': ownerUsername ?? _currentUsername ?? '',
+      'is_owner': true,
+      'name': post.title,
+      'description': post.description,
+      'condition': null,
+      'condition_label': post.condition.code,
+      'year': post.createdAt.year,
+      'thumbnail': post.thumbnail,
+      'replacement': post.itemReplacement,
+      'location': post.itemLocation,
+      'status': post.status.code,
+      'raw': _profilePostToRawJson(post, ownerUsername: ownerUsername),
+      'post': post,
+    };
+  }
+
+  PostDraft _draftFromBarterPayload(
+    Map<String, dynamic> payload, {
+    ProfilePost? basePost,
+    Map<String, dynamic>? rawFallback,
+  }) {
+    String pickText(String key, String? baseValue) {
+      if (payload.containsKey(key) && payload[key] != null) {
+        return payload[key].toString();
+      }
+      if (baseValue != null && baseValue.isNotEmpty) return baseValue;
+      return (rawFallback?[key] ?? '').toString();
+    }
+
+    return PostDraft(
+      title: pickText('title', basePost?.title),
+      description: pickText('description', basePost?.description),
+      thumbnail: pickText('thumbnail', basePost?.thumbnail),
+      itemLocation: pickText('item_location', basePost?.itemLocation),
+      locationCode: pickText('location_code', basePost?.locationCode),
+      category: pickText('category', basePost?.categoryCode),
+      condition: PostCondition.fromCode(
+        pickText('condition', basePost?.condition.code),
+      ),
+      itemReplacement: pickText('item_replacement', basePost?.itemReplacement),
+    );
+  }
+
+  Future<Map<String, dynamic>> _submitCreate(
+    Map<String, dynamic> payload,
+  ) async {
+    final repo = widget.postRepository;
+    if (!_usingPostFallback) {
+      try {
+        return await _service.createItem(payload);
+      } on BarterApiException catch (e) {
+        if (e.statusCode != 404 || repo == null) rethrow;
+        _usingPostFallback = true;
+      }
+    }
+    if (repo == null) {
+      throw const BarterApiException(
+        'Endpoint penambahan barang tidak ditemukan (404).',
+        statusCode: 404,
+      );
+    }
+    try {
+      final created = await repo.createPost(_draftFromBarterPayload(payload));
+      return _profilePostToRawJson(created);
+    } on ProfilePostException catch (e) {
+      throw BarterApiException(e.message, statusCode: e.statusCode);
+    }
+  }
+
+  Future<Map<String, dynamic>> _submitUpdate(
+    Map<String, dynamic> item,
+    Map<String, dynamic> raw,
+    Map<String, dynamic> changes,
+  ) async {
+    final id = item['id']?.toString() ?? '';
+    final repo = widget.postRepository;
+    final basePost = item['post'] is ProfilePost
+        ? item['post'] as ProfilePost
+        : null;
+    if (!_usingPostFallback) {
+      try {
+        return await _service.updateItem(id, changes);
+      } on BarterApiException catch (e) {
+        if (e.statusCode != 404 || repo == null) rethrow;
+        _usingPostFallback = true;
+      }
+    }
+    if (repo == null) {
+      throw const BarterApiException(
+        'Barang tidak ditemukan. Mungkin sudah dihapus.',
+        statusCode: 404,
+      );
+    }
+    try {
+      final updated = await repo.updatePost(
+        id,
+        _draftFromBarterPayload(changes, basePost: basePost, rawFallback: raw),
+      );
+      return _profilePostToRawJson(updated);
+    } on ProfilePostException catch (e) {
+      throw BarterApiException(e.message, statusCode: e.statusCode);
+    }
+  }
+
+  Future<void> _submitDelete(String id) async {
+    final repo = widget.postRepository;
+    if (!_usingPostFallback) {
+      try {
+        await _service.deleteItem(id);
+        return;
+      } on BarterApiException catch (e) {
+        if (e.statusCode != 404 || repo == null) rethrow;
+        _usingPostFallback = true;
+      }
+    }
+    if (repo == null) {
+      throw const BarterApiException(
+        'Barang tidak ditemukan. Mungkin sudah dihapus.',
+        statusCode: 404,
+      );
+    }
+    try {
+      await repo.deletePost(id);
+    } on ProfilePostException catch (e) {
+      throw BarterApiException(e.message, statusCode: e.statusCode);
+    }
+  }
+
   Future<void> _openItemDetails(Map<String, dynamic> item) async {
     final id = (item['id'] ?? '').toString();
     if (id.isEmpty) return;
     final repo = widget.postRepository;
     final httpRepo = repo is HttpProfilePostRepository ? repo : null;
-    final changed = await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => BarterDetailsPage(
           barterId: id,
+          initialPost: item['post'] is ProfilePost
+              ? item['post'] as ProfilePost
+              : null,
           fallbackBarterItem: item,
           postRepository: repo,
           baseUrl: httpRepo?.baseUrl ?? _service.baseUrl,
@@ -308,7 +478,7 @@ class _BarterPageState extends State<BarterPage> {
         ),
       ),
     );
-    if (changed == true && mounted) {
+    if (mounted) {
       await fetchBarters();
     }
   }
@@ -321,6 +491,7 @@ class _BarterPageState extends State<BarterPage> {
     });
 
     String? error;
+    var usingFallback = false;
     List<Map<String, dynamic>> fetched = [];
     final auth = await _service.currentAuth();
 
@@ -328,11 +499,27 @@ class _BarterPageState extends State<BarterPage> {
       final rawItems = await _service.fetchItems();
       fetched = rawItems.map(_fromJson).toList();
     } on BarterApiException catch (e) {
-      error = e.message;
+      final repo = widget.postRepository;
+      if (e.statusCode == 404 && repo != null) {
+        usingFallback = true;
+        try {
+          final page = await repo.fetchPosts(const PostFilterQuery());
+          fetched = page.results
+              .map(
+                (post) => _fromProfilePost(post, ownerUsername: auth?.username),
+              )
+              .toList();
+        } on ProfilePostException catch (postError) {
+          error = postError.message;
+        }
+      } else {
+        error = e.message;
+      }
     }
 
     if (!mounted) return;
     setState(() {
+      _usingPostFallback = usingFallback;
       // Kalau gagal, data lama tetap dipertahankan (tidak dikosongkan).
       if (error == null) {
         items
