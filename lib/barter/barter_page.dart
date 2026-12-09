@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
+import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
+import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 
 import 'barter_api_service.dart';
 import 'barter_config.dart';
@@ -12,6 +15,7 @@ class BarterPage extends StatefulWidget {
     this.service,
     this.baseUrl,
     this.authProvider,
+    this.postRepository,
     this.showAppBar = true,
   });
 
@@ -26,6 +30,10 @@ class BarterPage extends StatefulWidget {
   /// Sesi login dari modul accounts (cookie `sessionid` + `csrftoken`).
   /// Kalau null, Main Page hanya bisa Read (Post/Edit/Hapus butuh login).
   final BarterAuthProvider? authProvider;
+
+  /// Repository profil/post agar detail item milik pembuat bisa menampilkan
+  /// aksi Lock/Edit/Hapus dengan sesi login yang sama.
+  final ProfilePostRepository? postRepository;
 
   /// False saat dipasang di MainShell, yang sudah punya header bersama.
   final bool showAppBar;
@@ -272,6 +280,27 @@ class _BarterPageState extends State<BarterPage> {
     };
   }
 
+  Future<void> _openItemDetails(Map<String, dynamic> item) async {
+    final id = (item['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    final repo = widget.postRepository;
+    final httpRepo = repo is HttpProfilePostRepository ? repo : null;
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => BarterDetailsPage(
+          barterId: id,
+          fallbackBarterItem: item,
+          postRepository: repo,
+          baseUrl: httpRepo?.baseUrl ?? _service.baseUrl,
+          client: httpRepo?.sessionClient,
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      await fetchBarters();
+    }
+  }
+
   // READ: ambil daftar barang dari Django REST Framework (GET).
   Future<void> fetchBarters() async {
     setState(() {
@@ -506,125 +535,131 @@ class _BarterPageState extends State<BarterPage> {
 
                     return Card(
                       color: Colors.white,
+                      clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade200,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(12),
-                                ),
-                              ),
-                              child:
-                                  (item['thumbnail'] ?? '')
-                                      .toString()
-                                      .isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(12),
-                                      ),
-                                      child: Image.network(
-                                        item['thumbnail'].toString(),
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
-                                              return const Icon(
-                                                Icons.broken_image_outlined,
-                                                size: 60,
-                                                color: Colors.grey,
-                                              );
-                                            },
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.image_outlined,
-                                      size: 60,
-                                      color: Colors.grey,
-                                    ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item['name'].toString(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                      child: InkWell(
+                        onTap: () => _openItemDetails(item),
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade200,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(12),
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item['condition'] is int
-                                      ? "Kondisi: ${item['condition']}%"
-                                      : 'Kondisi: -',
-                                  style: const TextStyle(color: primaryColor),
-                                ),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    if (_canModify(item))
+                                child:
+                                    (item['thumbnail'] ?? '')
+                                        .toString()
+                                        .isNotEmpty
+                                    ? ClipRRect(
+                                        borderRadius:
+                                            const BorderRadius.vertical(
+                                              top: Radius.circular(12),
+                                            ),
+                                        child: Image.network(
+                                          item['thumbnail'].toString(),
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                                return const Icon(
+                                                  Icons.broken_image_outlined,
+                                                  size: 60,
+                                                  color: Colors.grey,
+                                                );
+                                              },
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.image_outlined,
+                                        size: 60,
+                                        color: Colors.grey,
+                                      ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item['name'].toString(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    item['condition'] is int
+                                        ? "Kondisi: ${item['condition']}%"
+                                        : 'Kondisi: -',
+                                    style: const TextStyle(color: primaryColor),
+                                  ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      if (_canModify(item))
+                                        IconButton(
+                                          constraints: const BoxConstraints(),
+                                          padding: const EdgeInsets.all(4),
+                                          tooltip: 'Edit Barang',
+                                          // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                          style: const ButtonStyle(
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            color: primaryColor,
+                                          ),
+                                          onPressed: () => showEditDialog(item),
+                                        ),
+                                      if (_canModify(item))
+                                        IconButton(
+                                          constraints: const BoxConstraints(),
+                                          padding: const EdgeInsets.all(4),
+                                          tooltip: 'Hapus Barang',
+                                          // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                          style: const ButtonStyle(
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            color: Colors.red,
+                                          ),
+                                          onPressed: () =>
+                                              showDeleteDialog(item),
+                                        ),
                                       IconButton(
                                         constraints: const BoxConstraints(),
                                         padding: const EdgeInsets.all(4),
-                                        tooltip: 'Edit Barang',
+                                        tooltip: 'Keranjang',
                                         // Target sentuh 32px agar 3 ikon muat di card HP kecil.
                                         style: const ButtonStyle(
                                           tapTargetSize:
                                               MaterialTapTargetSize.shrinkWrap,
                                         ),
                                         icon: const Icon(
-                                          Icons.edit_outlined,
+                                          Icons.add_shopping_cart,
                                           color: primaryColor,
                                         ),
-                                        onPressed: () => showEditDialog(item),
+                                        onPressed: () {},
                                       ),
-                                    if (_canModify(item))
-                                      IconButton(
-                                        constraints: const BoxConstraints(),
-                                        padding: const EdgeInsets.all(4),
-                                        tooltip: 'Hapus Barang',
-                                        // Target sentuh 32px agar 3 ikon muat di card HP kecil.
-                                        style: const ButtonStyle(
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.delete_outline,
-                                          color: Colors.red,
-                                        ),
-                                        onPressed: () => showDeleteDialog(item),
-                                      ),
-                                    IconButton(
-                                      constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.all(4),
-                                      tooltip: 'Keranjang',
-                                      // Target sentuh 32px agar 3 ikon muat di card HP kecil.
-                                      style: const ButtonStyle(
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      icon: const Icon(
-                                        Icons.add_shopping_cart,
-                                        color: primaryColor,
-                                      ),
-                                      onPressed: () {},
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   },

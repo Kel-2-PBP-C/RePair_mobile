@@ -40,8 +40,11 @@ class _MainShellState extends State<MainShell> {
         ? postRepository
         : null;
     final page = switch (_tab) {
-      RepairTab.home => const _MaterialModule(
-        child: BarterPage(showAppBar: false),
+      RepairTab.home => _MaterialModule(
+        child: BarterPage(
+          showAppBar: false,
+          postRepository: widget.postRepository,
+        ),
       ),
       RepairTab.cart => _MaterialModule(
         child: CartPage(

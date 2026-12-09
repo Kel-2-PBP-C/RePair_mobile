@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 const Color _green = Color(0xFF3A7D3C);
 const Color _darkGreen = Color(0xFF1F5C34);
@@ -63,6 +64,11 @@ class BarterDetailsScreen extends StatelessWidget {
     super.key,
     required this.data,
     this.otherItems = const [],
+    this.isOwner = false,
+    this.statusBadge,
+    this.statusSection,
+    this.ownerActions,
+    this.onBack,
     this.onDelete,
     this.onReadMore,
     this.onAddToCart,
@@ -73,6 +79,11 @@ class BarterDetailsScreen extends StatelessWidget {
 
   final BarterDetailData data;
   final List<OtherItemData> otherItems;
+  final bool isOwner;
+  final Widget? statusBadge;
+  final Widget? statusSection;
+  final Widget? ownerActions;
+  final VoidCallback? onBack;
 
   final VoidCallback? onDelete;
   final VoidCallback? onReadMore;
@@ -83,10 +94,18 @@ class BarterDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    final pageBg = isDark ? RepairPalette.darkScaffold : _pageGrey;
+    final textPrimary = isDark ? RepairPalette.darkTextPrimary : _textDark;
+
     return Scaffold(
-      backgroundColor: _pageGrey,
+      backgroundColor: pageBg,
       appBar: Navigator.canPop(context)
-          ? const RepairHeaderBar(showBackButton: true, roundedBottom: true)
+          ? RepairHeaderBar(
+              showBackButton: true,
+              roundedBottom: true,
+              onBack: onBack,
+            )
           : null,
       body: SafeArea(
         child: Column(
@@ -98,7 +117,10 @@ class BarterDetailsScreen extends StatelessWidget {
                   children: [
                     _HeroWithInfo(
                       data: data,
-                      onDelete: onDelete,
+                      statusBadge: statusBadge,
+                      onDelete: isOwner && ownerActions != null
+                          ? null
+                          : onDelete,
                       onReadMore: onReadMore,
                     ),
                     Padding(
@@ -107,18 +129,23 @@ class BarterDetailsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           _OwnerRow(data: data),
+                          if (statusSection != null) ...[
+                            const SizedBox(height: 18),
+                            statusSection!,
+                          ],
                           const SizedBox(height: 24),
                           Text(
                             'Barang Lain dari ${data.ownerName}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: _textDark,
+                              color: textPrimary,
                             ),
                           ),
                           const SizedBox(height: 12),
                           _OtherItemsSection(
                             items: otherItems,
+                            showAddToCart: !isOwner,
                             onTap: onOtherItemTap,
                             onAddToCart: onOtherItemAddToCart,
                           ),
@@ -129,7 +156,13 @@ class BarterDetailsScreen extends StatelessWidget {
                 ),
               ),
             ),
-            _BottomActions(onAddToCart: onAddToCart, onMakeOffer: onMakeOffer),
+            if (isOwner)
+              ownerActions ?? const SizedBox.shrink()
+            else
+              _BottomActions(
+                onAddToCart: onAddToCart,
+                onMakeOffer: onMakeOffer,
+              ),
           ],
         ),
       ),
@@ -138,9 +171,15 @@ class BarterDetailsScreen extends StatelessWidget {
 }
 
 class _HeroWithInfo extends StatelessWidget {
-  const _HeroWithInfo({required this.data, this.onDelete, this.onReadMore});
+  const _HeroWithInfo({
+    required this.data,
+    this.statusBadge,
+    this.onDelete,
+    this.onReadMore,
+  });
 
   final BarterDetailData data;
+  final Widget? statusBadge;
   final VoidCallback? onDelete;
   final VoidCallback? onReadMore;
 
@@ -175,7 +214,11 @@ class _HeroWithInfo extends StatelessWidget {
             ),
             Padding(
               padding: EdgeInsets.only(top: imageHeight - 16),
-              child: _InfoCard(data: data, onReadMore: onReadMore),
+              child: _InfoCard(
+                data: data,
+                statusBadge: statusBadge,
+                onReadMore: onReadMore,
+              ),
             ),
           ],
         );
@@ -185,29 +228,37 @@ class _HeroWithInfo extends StatelessWidget {
 }
 
 class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.data, this.onReadMore});
+  const _InfoCard({required this.data, this.statusBadge, this.onReadMore});
 
   final BarterDetailData data;
+  final Widget? statusBadge;
   final VoidCallback? onReadMore;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    final surface = isDark ? RepairPalette.darkSurface : Colors.white;
+    final textPrimary = isDark ? RepairPalette.darkTextPrimary : _textDark;
+    final textMuted = isDark ? RepairPalette.darkTextMuted : _textMuted;
+    final accentGreen = isDark ? RepairPalette.darkAccentGreen : _darkGreen;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surface,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (statusBadge != null) ...[statusBadge!, const SizedBox(height: 8)],
           Text(
             data.title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w800,
-              color: _textDark,
+              color: textPrimary,
             ),
           ),
           const SizedBox(height: 16),
@@ -239,27 +290,29 @@ class _InfoCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      data.description,
+                      data.description.isNotEmpty
+                          ? data.description
+                          : 'Tidak ada deskripsi.',
                       maxLines: 6,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.justify,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 10,
                         height: 1.5,
-                        color: _textMuted,
+                        color: textMuted,
                       ),
                     ),
                     const SizedBox(height: 6),
                     GestureDetector(
                       onTap: onReadMore,
-                      child: const Text(
+                      child: Text(
                         'Read More',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: _darkGreen,
+                          color: accentGreen,
                           decoration: TextDecoration.underline,
-                          decorationColor: _darkGreen,
+                          decorationColor: accentGreen,
                         ),
                       ),
                     ),
@@ -292,12 +345,15 @@ class _OwnerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasAvatar = data.ownerAvatarUrl.isNotEmpty;
+    final isDark = RepairPalette.isDark(context);
+    final textPrimary = isDark ? RepairPalette.darkTextPrimary : _textDark;
+    final textMuted = isDark ? RepairPalette.darkTextMuted : _textMuted;
 
     return Row(
       children: [
         CircleAvatar(
           radius: 28,
-          backgroundColor: _darkGreen,
+          backgroundColor: isDark ? RepairPalette.darkBrandFill : _darkGreen,
           backgroundImage: hasAvatar ? NetworkImage(data.ownerAvatarUrl) : null,
           child: hasAvatar
               ? null
@@ -319,10 +375,10 @@ class _OwnerRow extends StatelessWidget {
                 data.ownerName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: _textDark,
+                  color: textPrimary,
                 ),
               ),
               if (data.ownerContact.isNotEmpty) ...[
@@ -331,7 +387,7 @@ class _OwnerRow extends StatelessWidget {
                   data.ownerContact,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, color: _textMuted),
+                  style: TextStyle(fontSize: 13, color: textMuted),
                 ),
               ],
             ],
@@ -343,14 +399,25 @@ class _OwnerRow extends StatelessWidget {
 }
 
 class _OtherItemsSection extends StatelessWidget {
-  const _OtherItemsSection({required this.items, this.onTap, this.onAddToCart});
+  const _OtherItemsSection({
+    required this.items,
+    this.showAddToCart = true,
+    this.onTap,
+    this.onAddToCart,
+  });
 
   final List<OtherItemData> items;
+  final bool showAddToCart;
   final ValueChanged<OtherItemData>? onTap;
   final ValueChanged<OtherItemData>? onAddToCart;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    final emptyBg = isDark ? RepairPalette.darkSurfaceElevated : _emptyGrey;
+    final listBg = isDark ? RepairPalette.darkSurfaceElevated : _listGrey;
+    final textPrimary = isDark ? RepairPalette.darkTextPrimary : _textDark;
+
     if (items.isEmpty) {
       return Container(
         width: double.infinity,
@@ -358,16 +425,16 @@ class _OtherItemsSection extends StatelessWidget {
         alignment: Alignment.center,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: _emptyGrey,
+          color: emptyBg,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: const Text(
+        child: Text(
           'Belum ada barang lain tersedia dari profil ini',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
-            color: _textDark,
+            color: textPrimary,
           ),
         ),
       );
@@ -377,23 +444,24 @@ class _OtherItemsSection extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _listGrey,
+        color: listBg,
         borderRadius: BorderRadius.circular(16),
       ),
       child: GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: items.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
           mainAxisSpacing: 12,
           crossAxisSpacing: 12,
-          mainAxisExtent: 250, // tinggi tiap kartu
+          mainAxisExtent: showAddToCart ? 250 : 216,
         ),
         itemBuilder: (context, i) => _OtherItemCard(
           item: items[i],
+          showAddToCart: showAddToCart,
           onTap: onTap == null ? null : () => onTap!(items[i]),
-          onAddToCart: onAddToCart == null
+          onAddToCart: !showAddToCart || onAddToCart == null
               ? null
               : () => onAddToCart!(items[i]),
         ),
@@ -403,16 +471,26 @@ class _OtherItemsSection extends StatelessWidget {
 }
 
 class _OtherItemCard extends StatelessWidget {
-  const _OtherItemCard({required this.item, this.onTap, this.onAddToCart});
+  const _OtherItemCard({
+    required this.item,
+    this.showAddToCart = true,
+    this.onTap,
+    this.onAddToCart,
+  });
 
   final OtherItemData item;
+  final bool showAddToCart;
   final VoidCallback? onTap;
   final VoidCallback? onAddToCart;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    final surface = isDark ? RepairPalette.darkSurface : Colors.white;
+    final textPrimary = isDark ? RepairPalette.darkTextPrimary : _textDark;
+
     return Material(
-      color: Colors.white,
+      color: surface,
       borderRadius: BorderRadius.circular(14),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -447,10 +525,10 @@ class _OtherItemCard extends StatelessWidget {
                     item.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color: _textDark,
+                      color: textPrimary,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -485,35 +563,39 @@ class _OtherItemCard extends StatelessWidget {
                     iconSize: 12,
                     fontSize: 11,
                   ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: SizedBox(
-                      height: 28,
-                      child: ElevatedButton.icon(
-                        onPressed: onAddToCart,
-                        icon: const Icon(Icons.add_shopping_cart, size: 13),
-                        label: const Text(
-                          'Add To Cart',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                  if (showAddToCart) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        height: 28,
+                        child: ElevatedButton.icon(
+                          onPressed: onAddToCart,
+                          icon: const Icon(Icons.add_shopping_cart, size: 13),
+                          label: const Text(
+                            'Add To Cart',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _green,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isDark
+                                ? RepairPalette.darkBrandFill
+                                : _green,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -532,53 +614,69 @@ class _BottomActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    final surface = isDark ? RepairPalette.darkSurface : Colors.white;
+    final accentGreen = isDark ? RepairPalette.darkAccentGreen : _darkGreen;
+    final fillGreen = isDark ? RepairPalette.darkBrandFill : _darkGreen;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(6),
     );
 
     return Container(
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: surface,
+        border: Border(top: BorderSide(color: RepairPalette.border(context))),
+      ),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: 40,
-              child: OutlinedButton.icon(
-                onPressed: onAddToCart,
-                icon: const Icon(Icons.add_shopping_cart, size: 18),
-                label: const Text(
-                  'Tambah ke Keranjang',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: _darkGreen,
-                  side: const BorderSide(color: _darkGreen),
-                  shape: shape,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: SizedBox(
-              height: 40,
-              child: ElevatedButton(
-                onPressed: onMakeOffer,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _darkGreen,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: shape,
-                ),
-                child: const Text(
-                  'Ajukan Penawaran',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 40,
+                child: OutlinedButton.icon(
+                  key: const ValueKey('detail_add_to_cart_btn'),
+                  onPressed: onAddToCart,
+                  icon: const Icon(Icons.add_shopping_cart, size: 18),
+                  label: const Text(
+                    'Tambah ke Keranjang',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accentGreen,
+                    side: BorderSide(color: accentGreen),
+                    shape: shape,
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: SizedBox(
+                height: 40,
+                child: ElevatedButton(
+                  key: const ValueKey('detail_make_offer_btn'),
+                  onPressed: onMakeOffer,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: fillGreen,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: shape,
+                  ),
+                  child: const Text(
+                    'Ajukan Penawaran',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -599,19 +697,23 @@ class _MetaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    final iconColor = isDark ? RepairPalette.darkTextPrimary : _textDark;
+    final valueColor = isDark ? RepairPalette.darkAccentGreen : _darkGreen;
+
     return Row(
       children: [
-        Icon(icon, size: iconSize, color: _textDark),
+        Icon(icon, size: iconSize, color: iconColor),
         SizedBox(width: iconSize / 2),
         Flexible(
           child: Text(
-            text,
+            text.isNotEmpty ? text : '-',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: fontSize,
               fontWeight: FontWeight.w600,
-              color: _darkGreen,
+              color: valueColor,
             ),
           ),
         ),
