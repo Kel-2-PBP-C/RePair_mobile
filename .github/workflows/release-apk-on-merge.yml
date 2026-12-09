@@ -48,6 +48,7 @@ jobs:
       - name: Build signed release APK
         run: |
           flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
           flutter build apk --release \
             --build-name=1.0.${{ github.run_number }} \
             --build-number=${{ github.run_number }} \
