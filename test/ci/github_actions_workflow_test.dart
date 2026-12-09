@@ -9,6 +9,12 @@ import 'package:yaml/yaml.dart';
 /// mengunggahnya sebagai artefak `app-release-apk`.
 const _workflowPath = '.github/workflows/main.yaml';
 
+/// Flutter yang dipakai mengembangkan dan menguji app ini. Stable terbaru
+/// (3.50) menandai `package:flutter/material.dart` sebagai deprecated, sehingga
+/// `flutter analyze` di CI merah; CI dikunci ke versi ini sampai seluruh modul
+/// pindah ke `package:material_ui`.
+const _flutterVersion = '3.47.9';
+
 YamlMap _workflow() {
   final file = File(_workflowPath);
   if (!file.existsSync()) {
@@ -95,6 +101,16 @@ void main() {
     expect(flutter['uses'], 'subosito/flutter-action@v2');
     expect((flutter['with'] as YamlMap)['channel'], 'stable');
     expect((flutter['with'] as YamlMap)['cache'], isTrue);
+  });
+
+  test('both jobs use the same pinned Flutter version as development', () {
+    final build = _job('build')['with'] as YamlMap;
+    final apk =
+        _stepUsing('build_apk', 'subosito/flutter-action@')['with'] as YamlMap;
+
+    expect(build['flutter_channel'] ?? 'stable', 'stable');
+    expect(build['flutter_version'], _flutterVersion);
+    expect(apk['flutter-version'], _flutterVersion);
   });
 
   test('build_apk builds a release APK for the deployed Django backend', () {
