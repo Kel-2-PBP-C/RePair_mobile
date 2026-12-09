@@ -273,6 +273,15 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
   Future<Map<String, dynamic>?> _fetchAddItemsDetail(
     Map<String, String> headers,
   ) async {
+    final fallback = widget.fallbackBarterItem;
+    final raw = fallback?['raw'];
+    final resolvedFallback = raw is Map<String, dynamic>
+        ? raw
+        : (raw is Map ? Map<String, dynamic>.from(raw) : fallback);
+    if (resolvedFallback?['source'] == 'forum') {
+      return resolvedFallback;
+    }
+
     try {
       final uri = Uri.parse(
         '$_baseUrl/add_items/api/barter/${Uri.encodeComponent(widget.barterId)}/',
@@ -287,12 +296,7 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
       // Ignore network failure and check local fallback item below.
     }
 
-    final fallback = widget.fallbackBarterItem;
-    if (fallback == null) return null;
-    final raw = fallback['raw'];
-    if (raw is Map<String, dynamic>) return raw;
-    if (raw is Map) return Map<String, dynamic>.from(raw);
-    return fallback;
+    return resolvedFallback;
   }
 
   Future<void> _hydrateOwnerPost(BarterItem fallbackItem) async {
