@@ -50,6 +50,28 @@ YamlMap _stepUsing(String job, String action) {
   fail('Job `$job` belum memakai `$action`.');
 }
 
+/// Perintah build_runner dari tutorial. File `.g.dart` ikut di-commit, jadi
+/// output lama harus boleh ditimpa agar build_runner tidak berhenti.
+const _buildRunner = 'dart run build_runner build --delete-conflicting-outputs';
+
+/// Commands contain [_buildRunner] after `flutter pub get` and before the
+/// APK build when the app uses build_runner, and no build_runner otherwise.
+void _expectBuildRunnerBeforeApk(String commands) {
+  if (!_usesBuildRunner()) {
+    expect(commands.contains('build_runner'), isFalse);
+    return;
+  }
+  expect(commands, contains(_buildRunner));
+  expect(
+    commands.indexOf('flutter pub get'),
+    lessThan(commands.indexOf(_buildRunner)),
+  );
+  expect(
+    commands.indexOf(_buildRunner),
+    lessThan(commands.indexOf('flutter build apk')),
+  );
+}
+
 void main() {
   test('CI runs on pushes to main and on every pull request', () {
     final workflow = _workflow();
@@ -84,7 +106,7 @@ void main() {
     final setup = '${(_job('build')['with'] as YamlMap)['setup'] ?? ''}';
 
     // Tanpa build_runner di pubspec, `dart run build_runner` membuat CI merah.
-    expect(setup.contains('build_runner'), _usesBuildRunner());
+    expect(setup, _usesBuildRunner() ? _buildRunner : isEmpty);
   });
 
   test('build_apk waits for build and runs on Ubuntu', () {
@@ -124,7 +146,7 @@ void main() {
         r'--dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}',
       ),
     );
-    expect(commands.contains('build_runner'), _usesBuildRunner());
+    _expectBuildRunnerBeforeApk(commands);
     // `flutter pub get` harus jalan sebelum APK dibangun.
     expect(
       commands.indexOf('flutter pub get'),
@@ -223,6 +245,8 @@ void main() {
       final build = run.substring(run.indexOf('flutter build apk'));
 
       expect(run.indexOf('flutter pub get'), greaterThanOrEqualTo(0));
+      // .g.dart dibuat ulang sama seperti di CI.
+      _expectBuildRunnerBeforeApk(run);
       expect(build, contains('--release'));
       expect(build, contains(r'--build-name=1.0.${{ github.run_number }}'));
       expect(build, contains(r'--build-number=${{ github.run_number }}'));
