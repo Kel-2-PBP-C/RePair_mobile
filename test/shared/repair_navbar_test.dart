@@ -72,7 +72,6 @@ class _SignedIn implements AccountService, SettingsService {
   @override
   Future<AccountProfile> register({
     required String username,
-    required String email,
     required String password,
   }) => throw UnimplementedError();
 
@@ -203,44 +202,53 @@ void main() {
     expect(find.byType(BarterPage), findsOneWidget);
   });
 
-  testWidgets(
-    'Posts shows Profile Post with its own navbar, which switches tabs',
-    (tester) async {
-      await _pumpApp(tester, _SignedIn());
+  testWidgets('Posts shows Profile Post above the same navbar as other tabs', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+    final homeNavbar = tester.getRect(_navbar);
+    final homeTab = tester.getRect(_tab('home'));
+    await _open(tester, 'posts');
+
+    expect(_page('posts'), findsOneWidget);
+    expect(find.byType(PostPage), findsOneWidget);
+    // Data Posts datang dari repository yang diberikan aplikasi.
+    expect(find.text('Akun Uji Posts'), findsWidgets);
+    // Satu navbar bersama, dengan ukuran dan jarak tab yang sama.
+    expect(_navbar, findsOneWidget);
+    expect(find.byType(RepairBottomNavBar), findsNothing);
+    expect(_postsNav('home'), findsNothing);
+    expect(tester.getRect(_navbar), homeNavbar);
+    expect(tester.getRect(_tab('home')), homeTab);
+    expect(_labelColor(tester, 'Posts'), _active);
+
+    for (final (tab, page) in [
+      ('cart', find.byType(CartPage)),
+      ('settings', find.text('Profil & Pengaturan')),
+      ('home', find.byType(BarterPage)),
+    ]) {
+      await _open(tester, tab);
+      expect(page, findsOneWidget, reason: tab);
+      expect(find.byType(PostPage), findsNothing, reason: tab);
+      expect(tester.getRect(_navbar), homeNavbar, reason: tab);
       await _open(tester, 'posts');
+      expect(find.byType(PostPage), findsOneWidget, reason: tab);
+    }
+  });
 
-      expect(_page('posts'), findsOneWidget);
-      expect(find.byType(PostPage), findsOneWidget);
-      // Data Posts datang dari repository yang diberikan aplikasi.
-      expect(find.text('Akun Uji Posts'), findsWidgets);
-      // Hanya satu navbar: milik halaman Posts.
-      expect(_navbar, findsNothing);
-      expect(find.byType(RepairBottomNavBar), findsOneWidget);
+  testWidgets('Profile Post on its own still shows its navbar', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PostPage(
+          repository: DemoProfilePostRepository(),
+          onNavTabSelected: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      for (final (tab, page) in [
-        ('cart', find.byType(CartPage)),
-        ('settings', find.text('Profil & Pengaturan')),
-        ('home', find.byType(BarterPage)),
-      ]) {
-        await tester.tap(_postsNav(tab));
-        await tester.pumpAndSettle();
-        expect(page, findsOneWidget, reason: tab);
-        expect(find.byType(PostPage), findsNothing, reason: tab);
-        expect(_navbar, findsOneWidget, reason: tab);
-        expect(
-          tester.getSemantics(_tab(tab)),
-          isSemantics(isSelected: true),
-          reason: tab,
-        );
-        await _open(tester, 'posts');
-      }
-
-      // Tab Posts di navbar-nya sendiri tetap di halaman Posts.
-      await tester.tap(_postsNav('posts'));
-      await tester.pumpAndSettle();
-      expect(find.byType(PostPage), findsOneWidget);
-    },
-  );
+    expect(find.byType(RepairBottomNavBar), findsOneWidget);
+  });
 
   testWidgets('Settings shows Profil & Pengaturan above the navbar', (
     tester,

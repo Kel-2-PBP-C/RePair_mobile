@@ -8,6 +8,8 @@ import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
 import 'package:repair_mobile/main.dart';
+import 'package:repair_mobile/profile-post/theme/profile_post_theme.dart';
+import 'package:repair_mobile/profile-post/widgets/repair_header_bar.dart';
 
 const _deleted =
     'Akun dan data milikmu berhasil dihapus permanen. '
@@ -153,7 +155,6 @@ class _Accounts implements AccountService, SettingsService {
   @override
   Future<AccountProfile> register({
     required String username,
-    required String email,
     required String password,
   }) => throw UnimplementedError();
 
@@ -219,15 +220,39 @@ Future<void> _openSettings(WidgetTester tester, _Accounts accounts) async {
 }
 
 void main() {
-  testWidgets('Profil & Pengaturan shows the web page on a white base', (
-    tester,
-  ) async {
+  testWidgets('Profil & Pengaturan looks like Profile Post', (tester) async {
     await _openSettings(tester, _Accounts());
 
+    // Latar, header logo, dan banner hijau sama dengan tab Profile Post.
     expect(
       tester.widget<Scaffold>(_key('settings_page')).backgroundColor,
-      Colors.white,
+      ProfilePostColors.pageBackground,
     );
+    expect(find.byType(RepairHeaderBar), findsOneWidget);
+    final banner = tester.widget<Container>(_key('settings_banner'));
+    expect(
+      (banner.decoration! as BoxDecoration).gradient,
+      ProfilePostColors.bannerGradient,
+    );
+    for (final text in ['NA', 'Noe Andrew', '@noew', 'noe@example.com']) {
+      expect(
+        find.descendant(of: _key('settings_banner'), matching: find.text(text)),
+        findsOneWidget,
+        reason: text,
+      );
+    }
+    expect(
+      tester.widget<Text>(_key('settings_banner_location')).data,
+      'Kota Medan, Sumatera Utara',
+    );
+    // Font tetap Plus Jakarta Sans seperti web, bukan font bawaan Profile Post.
+    for (final text in ['Profil & Pengaturan', 'Noe Andrew', 'Username']) {
+      expect(
+        tester.widget<Text>(find.text(text)).style?.fontFamily,
+        Brand.fontFamily,
+        reason: text,
+      );
+    }
     for (final text in [
       'Profil & Pengaturan',
       'Kelola data diri, kategori favorit, dan keamanan akunmu.',
