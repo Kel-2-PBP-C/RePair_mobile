@@ -1,18 +1,27 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/shared/repair_theme.dart';
 
 import 'barter_api_service.dart';
 
 const Color _primaryColor = Color(0xFF305D49);
 
-/// Pilihan sesuai model Django `Barter.ConditionChoices`.
+/// Pilihan kondisi barang mengikuti model Django (`NEW`, `GOOD`, `REPAIR`).
 const Map<String, String> barterConditionChoices = {
   'NEW': 'Baru',
   'GOOD': 'Bekas - Layak Pakai',
   'REPAIR': 'Butuh Perbaikan',
 };
 
-/// Dialog form barang di Main Page.
+/// Pilihan kategori barang mengikuti `PostCategory` pada modul `profile-post`.
+final Map<String, String> barterCategoryChoices = {
+  for (final category in PostCategory.values) category.code: category.label,
+};
+
+/// Dialog form barang di Main Page dengan field yang selaras dengan
+/// `PostFormPage` di modul `profile-post`.
 ///
 /// [onSubmit] menerima payload JSON (nama field sesuai serializer Django)
 /// dan harus melempar [BarterApiException] kalau request gagal. Dialog baru
@@ -24,11 +33,19 @@ class BarterFormDialog extends StatefulWidget {
     required this.submitLabel,
     required this.onSubmit,
     this.initialData,
+    this.userSummary,
+    this.onSearchRegions,
   });
 
   /// Data barang lama (nama field sesuai JSON Django) untuk mode Edit.
   /// Kalau diisi, hanya field yang berubah yang dikirim ke [onSubmit].
   final Map<String, dynamic>? initialData;
+
+  /// Ringkasan akun untuk tombol "Domisili akun" dan lokasi awal.
+  final ProfileUserSummary? userSummary;
+
+  /// Pencarian wilayah BogorTech dari repository `profile-post`.
+  final Future<List<RegionOption>> Function(String query)? onSearchRegions;
 
   final String title;
   final String submitLabel;
@@ -45,14 +62,27 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _thumbnailCtrl;
   late final TextEditingController _descriptionCtrl;
-  late final TextEditingController _yearCtrl;
-  late final TextEditingController _percentageCtrl;
   late final TextEditingController _locationCtrl;
   late final TextEditingController _replacementCtrl;
+  String? _category;
   String? _condition;
+  late String _locationCode;
+  late final String _initialThumbValue;
+
+  Timer? _regionDebounce;
+  List<RegionOption> _regionResults = const [];
+  bool _loadingRegions = false;
 
   bool _submitting = false;
   String? _serverError;
+
+  bool get _isEdit => widget.initialData != null;
+
+  bool get _requiresCategory {
+    if (!_isEdit) return true;
+    final initialCat = (widget.initialData?['category'] ?? '').toString();
+    return PostCategory.fromCode(initialCat) != null;
+  }
 
   @override
   void initState() {
@@ -60,17 +90,32 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
     final data = widget.initialData ?? const <String, dynamic>{};
     String text(String key) => (data[key] ?? '').toString();
 
+    final rawThumb = text('thumbnail');
+    _initialThumbValue = rawThumb == defaultPostThumbnailUrl ? '' : rawThumb;
+
     _titleCtrl = TextEditingController(text: text('title'));
-    _thumbnailCtrl = TextEditingController(text: text('thumbnail'));
+    _thumbnailCtrl = TextEditingController(text: _initialThumbValue);
     _descriptionCtrl = TextEditingController(text: text('description'));
-    _yearCtrl = TextEditingController(text: text('item_year'));
-    _percentageCtrl = TextEditingController(text: text('condition_percentage'));
-    _locationCtrl = TextEditingController(text: text('item_location'));
     _replacementCtrl = TextEditingController(text: text('item_replacement'));
 
-    // Kalau data lama berisi kategori yang tidak valid, user wajib memilih
+    final initialLocation = text('item_location');
+    final initialLocationCode = text('location_code');
+    if (initialLocation.isEmpty && !_isEdit && widget.userSummary != null) {
+      _locationCode = widget.userSummary!.defaultLocationCode;
+      _locationCtrl = TextEditingController(
+        text: widget.userSummary!.defaultLocationLabel,
+      );
+    } else {
+      _locationCode = initialLocationCode;
+      _locationCtrl = TextEditingController(text: initialLocation);
+    }
+
+    final initialCategory = text('category');
+    _category = PostCategory.fromCode(initialCategory)?.code;
+
+    // Kalau data lama berisi kondisi yang tidak valid, user wajib memilih
     // ulang (tidak diganti diam-diam).
-    if (widget.initialData == null) {
+    if (!_isEdit) {
       _condition = 'GOOD';
     } else {
       final condition = text('condition');
@@ -82,14 +127,52 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
 
   @override
   void dispose() {
+    _regionDebounce?.cancel();
     _titleCtrl.dispose();
     _thumbnailCtrl.dispose();
     _descriptionCtrl.dispose();
-    _yearCtrl.dispose();
-    _percentageCtrl.dispose();
     _locationCtrl.dispose();
     _replacementCtrl.dispose();
     super.dispose();
+  }
+
+  void _useAccountDomicile() {
+    final summary = widget.userSummary;
+    if (summary == null) return;
+    setState(() {
+      _locationCode = summary.defaultLocationCode;
+      _locationCtrl.text = summary.defaultLocationLabel;
+      _regionResults = const [];
+    });
+  }
+
+  void _onLocationChanged(String value) {
+    _locationCode = '';
+    if (widget.onSearchRegions == null) return;
+    _regionDebounce?.cancel();
+    _regionDebounce = Timer(const Duration(milliseconds: 250), () {
+      _searchRegions(value.trim());
+    });
+  }
+
+  Future<void> _searchRegions(String query) async {
+    final searcher = widget.onSearchRegions;
+    if (searcher == null) return;
+    setState(() => _loadingRegions = true);
+    try {
+      final results = await searcher(query);
+      if (!mounted) return;
+      setState(() {
+        _regionResults = results;
+        _loadingRegions = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _regionResults = const [];
+        _loadingRegions = false;
+      });
+    }
   }
 
   Map<String, dynamic> _buildPayload() {
@@ -97,10 +180,10 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
       'title': _titleCtrl.text.trim(),
       'thumbnail': _thumbnailCtrl.text.trim(),
       'description': _descriptionCtrl.text.trim(),
-      'item_year': int.parse(_yearCtrl.text.trim()),
+      'category': _category ?? '',
       'condition': _condition,
-      'condition_percentage': int.parse(_percentageCtrl.text.trim()),
       'item_location': _locationCtrl.text.trim(),
+      'location_code': _locationCode,
       'item_replacement': _replacementCtrl.text.trim(),
     };
   }
@@ -111,10 +194,17 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
     if (initial == null) return payload;
     final changes = <String, dynamic>{};
     payload.forEach((key, value) {
-      if ((initial[key] ?? '').toString() != (value ?? '').toString()) {
+      final oldValue = key == 'thumbnail'
+          ? _initialThumbValue
+          : (initial[key] ?? '').toString();
+      if (oldValue != (value ?? '').toString()) {
         changes[key] = value;
       }
     });
+    if (changes.containsKey('item_location') &&
+        !changes.containsKey('location_code')) {
+      changes['location_code'] = payload['location_code'];
+    }
     return changes;
   }
 
@@ -158,9 +248,9 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
     return null;
   }
 
-  String? _validateUrl(String? value) {
+  String? _validateOptionalUrl(String? value) {
     final text = (value ?? '').trim();
-    if (text.isEmpty) return 'URL foto wajib diisi';
+    if (text.isEmpty) return null;
     if (text.length > 500) return 'Maksimal 500 karakter';
     final uri = Uri.tryParse(text);
     if (uri == null ||
@@ -173,23 +263,6 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
 
   String? _validateDescription(String? value) {
     if ((value ?? '').trim().isEmpty) return 'Deskripsi wajib diisi';
-    return null;
-  }
-
-  String? _validateYear(String? value) {
-    final number = int.tryParse((value ?? '').trim());
-    final maxYear = DateTime.now().year;
-    if (number == null || number < 1900 || number > maxYear) {
-      return 'Masukkan tahun 1900–$maxYear';
-    }
-    return null;
-  }
-
-  String? _validatePercentage(String? value) {
-    final number = int.tryParse((value ?? '').trim());
-    if (number == null || number < 0 || number > 100) {
-      return 'Masukkan angka 0–100';
-    }
     return null;
   }
 
@@ -269,11 +342,11 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     style: inputStyle,
                     keyboardType: TextInputType.url,
                     decoration: _fieldDecoration(
-                      'URL Foto Barang',
+                      'URL Foto (Opsional)',
                       isDark: isDark,
                       icon: Icons.image_outlined,
                     ),
-                    validator: _validateUrl,
+                    validator: _validateOptionalUrl,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -289,17 +362,38 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     validator: _validateDescription,
                   ),
                   const SizedBox(height: 12),
-                  TextFormField(
-                    key: const ValueKey('barter_year'),
-                    controller: _yearCtrl,
-                    enabled: !_submitting,
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('barter_category'),
+                    initialValue: _category,
+                    isExpanded: true,
+                    dropdownColor: isDark
+                        ? RepairPalette.darkSurfaceElevated
+                        : null,
+                    iconEnabledColor: isDark
+                        ? RepairPalette.darkTextMuted
+                        : null,
                     style: inputStyle,
                     decoration: _fieldDecoration(
-                      'Tahun Barang',
+                      'Kategori Barang',
                       isDark: isDark,
                     ),
-                    keyboardType: TextInputType.number,
-                    validator: _validateYear,
+                    items: barterCategoryChoices.entries
+                        .map(
+                          (e) => DropdownMenuItem(
+                            value: e.key,
+                            child: Text(e.value),
+                          ),
+                        )
+                        .toList(),
+                    validator: (v) {
+                      if (_requiresCategory && v == null) {
+                        return 'Pilih kategori barang';
+                      }
+                      return null;
+                    },
+                    onChanged: _submitting
+                        ? null
+                        : (value) => setState(() => _category = value),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
@@ -314,7 +408,7 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                         : null,
                     style: inputStyle,
                     decoration: _fieldDecoration(
-                      'Kategori Kondisi',
+                      'Kondisi Barang',
                       isDark: isDark,
                     ),
                     items: barterConditionChoices.entries
@@ -325,38 +419,10 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                           ),
                         )
                         .toList(),
-                    validator: (v) =>
-                        v == null ? 'Pilih kategori kondisi' : null,
+                    validator: (v) => v == null ? 'Pilih kondisi barang' : null,
                     onChanged: _submitting
                         ? null
                         : (value) => setState(() => _condition = value),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    key: const ValueKey('barter_percentage'),
-                    controller: _percentageCtrl,
-                    enabled: !_submitting,
-                    style: inputStyle,
-                    decoration: _fieldDecoration(
-                      'Kondisi Barang (%)',
-                      isDark: isDark,
-                    ),
-                    keyboardType: TextInputType.number,
-                    validator: _validatePercentage,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    key: const ValueKey('barter_location'),
-                    controller: _locationCtrl,
-                    enabled: !_submitting,
-                    style: inputStyle,
-                    decoration: _fieldDecoration(
-                      'Lokasi Barang',
-                      isDark: isDark,
-                      icon: Icons.location_on_outlined,
-                    ),
-                    validator: (v) =>
-                        _required(v, 'Lokasi barang', maxLength: 150),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -370,6 +436,115 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     ),
                     validator: _validateReplacement,
                   ),
+                  const SizedBox(height: 12),
+                  if (widget.userSummary != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        key: const ValueKey('barter_use_domicile'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: accentColor,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: _submitting ? null : _useAccountDomicile,
+                        child: const Text('Domisili akun'),
+                      ),
+                    ),
+                  TextFormField(
+                    key: const ValueKey('barter_location'),
+                    controller: _locationCtrl,
+                    enabled: !_submitting,
+                    style: inputStyle,
+                    onChanged: _onLocationChanged,
+                    onTap: () {
+                      if (widget.onSearchRegions != null &&
+                          _regionResults.isEmpty) {
+                        _searchRegions(_locationCtrl.text.trim());
+                      }
+                    },
+                    decoration: _fieldDecoration(
+                      'Lokasi Barang',
+                      isDark: isDark,
+                      icon: Icons.location_on_outlined,
+                    ),
+                    validator: (v) =>
+                        _required(v, 'Lokasi barang', maxLength: 150),
+                  ),
+                  if (_loadingRegions)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    )
+                  else if (_regionResults.isNotEmpty)
+                    Container(
+                      margin: const EdgeInsets.only(top: 6),
+                      constraints: const BoxConstraints(maxHeight: 140),
+                      child: Material(
+                        color: isDark
+                            ? RepairPalette.darkInputFill
+                            : Colors.grey.shade100,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: BorderSide(
+                            color: isDark
+                                ? RepairPalette.darkBorder
+                                : Colors.grey.shade300,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (
+                                var i = 0;
+                                i < _regionResults.length;
+                                i++
+                              ) ...[
+                                if (i > 0)
+                                  Divider(
+                                    height: 1,
+                                    color: isDark
+                                        ? RepairPalette.darkBorder
+                                        : Colors.grey.shade300,
+                                  ),
+                                ListTile(
+                                  dense: true,
+                                  visualDensity: VisualDensity.compact,
+                                  leading: Icon(
+                                    Icons.location_on_outlined,
+                                    size: 16,
+                                    color: accentColor,
+                                  ),
+                                  title: Text(
+                                    _regionResults[i].name,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: isDark
+                                          ? RepairPalette.darkTextPrimary
+                                          : Colors.black87,
+                                    ),
+                                  ),
+                                  onTap: () {
+                                    final region = _regionResults[i];
+                                    setState(() {
+                                      _locationCode = region.code;
+                                      _locationCtrl.text = region.name;
+                                      _regionResults = const [];
+                                    });
+                                  },
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   if (_serverError != null) ...[
                     const SizedBox(height: 16),
                     Container(

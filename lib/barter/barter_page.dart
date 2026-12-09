@@ -76,12 +76,17 @@ class _BarterPageState extends State<BarterPage> {
       return;
     }
 
+    final summary = await _ensureUserSummary();
+    if (!mounted) return;
+
     final created = await showDialog<Map<String, dynamic>>(
       context: context,
       barrierDismissible: false,
       builder: (_) => BarterFormDialog(
         title: 'Post Barang',
         submitLabel: 'Post Barang',
+        userSummary: summary,
+        onSearchRegions: widget.postRepository?.searchRegions,
         onSubmit: _submitCreate,
       ),
     );
@@ -108,6 +113,9 @@ class _BarterPageState extends State<BarterPage> {
       return;
     }
 
+    final summary = await _ensureUserSummary();
+    if (!mounted) return;
+
     final updated = await showDialog<Map<String, dynamic>>(
       context: context,
       barrierDismissible: false,
@@ -115,6 +123,8 @@ class _BarterPageState extends State<BarterPage> {
         title: 'Edit Barang',
         submitLabel: 'Simpan Perubahan',
         initialData: raw,
+        userSummary: summary,
+        onSearchRegions: widget.postRepository?.searchRegions,
         onSubmit: (changes) => _submitUpdate(item, raw, changes),
       ),
     );
@@ -260,6 +270,7 @@ class _BarterPageState extends State<BarterPage> {
   bool isLoading = true;
   String? errorMessage;
   String? _currentUsername;
+  ProfileUserSummary? _userSummary;
   bool _usingPostFallback = false;
   final Set<String> _addingToCartIds = {};
 
@@ -348,13 +359,22 @@ class _BarterPageState extends State<BarterPage> {
     };
   }
 
-  int _fallbackPercentageForCondition(PostCondition condition) {
-    return switch (condition) {
-      PostCondition.newCondition => 100,
-      PostCondition.good => 75,
-      PostCondition.repair => 40,
-    };
+  Future<ProfileUserSummary?> _ensureUserSummary() async {
+    if (_userSummary != null) return _userSummary;
+    final repo = widget.postRepository;
+    if (repo == null) return null;
+    try {
+      final summary = await repo.fetchUserSummary();
+      if (mounted) _userSummary = summary;
+      return summary;
+    } catch (_) {
+      return null;
+    }
   }
+
+  bool _shouldFallback(BarterApiException e) =>
+      widget.postRepository != null &&
+      (e.statusCode == 404 || e.statusCode == null);
 
   Map<String, dynamic> _profilePostToRawJson(
     ProfilePost post, {
@@ -372,8 +392,6 @@ class _BarterPageState extends State<BarterPage> {
       'location_code': post.locationCode,
       'category': post.categoryCode,
       'condition': post.condition.code,
-      'condition_percentage': _fallbackPercentageForCondition(post.condition),
-      'item_year': post.createdAt.year,
       'item_replacement': post.itemReplacement,
       'status': post.status.code,
     };
@@ -440,7 +458,7 @@ class _BarterPageState extends State<BarterPage> {
       try {
         return await _service.createItem(payload);
       } on BarterApiException catch (e) {
-        if (e.statusCode != 404 || repo == null) rethrow;
+        if (!_shouldFallback(e)) rethrow;
         _usingPostFallback = true;
       }
     }
@@ -472,7 +490,7 @@ class _BarterPageState extends State<BarterPage> {
       try {
         return await _service.updateItem(id, changes);
       } on BarterApiException catch (e) {
-        if (e.statusCode != 404 || repo == null) rethrow;
+        if (!_shouldFallback(e)) rethrow;
         _usingPostFallback = true;
       }
     }
@@ -500,7 +518,7 @@ class _BarterPageState extends State<BarterPage> {
         await _service.deleteItem(id);
         return;
       } on BarterApiException catch (e) {
-        if (e.statusCode != 404 || repo == null) rethrow;
+        if (!_shouldFallback(e)) rethrow;
         _usingPostFallback = true;
       }
     }
@@ -577,10 +595,7 @@ class _BarterPageState extends State<BarterPage> {
     }
 
     final category = (raw['category'] ?? '').toString().trim();
-    final conditionLabel = (item['condition_label'] ?? '').toString().trim();
-    final conditionText = item['condition'] is int
-        ? '${item['condition']}%'
-        : (conditionLabel.isNotEmpty ? conditionLabel : '-');
+    final conditionText = _conditionLabelText(item);
 
     final cartItem = CartItem(
       id: id,
@@ -637,7 +652,7 @@ class _BarterPageState extends State<BarterPage> {
       fetched = rawItems.map(_fromJson).toList();
     } on BarterApiException catch (e) {
       final repo = widget.postRepository;
-      if (e.statusCode == 404 && repo != null) {
+      if (_shouldFallback(e) && repo != null) {
         usingFallback = true;
         try {
           final page = await repo.fetchPosts(const PostFilterQuery());
@@ -669,27 +684,48 @@ class _BarterPageState extends State<BarterPage> {
     });
   }
 
+  String _conditionLabelText(Map<String, dynamic> item) {
+    final condition = item['condition'];
+    if (condition is int) return '$condition%';
+    final rawLabel = (item['condition_label'] ?? '').toString().trim();
+    if (rawLabel.isEmpty) return '-';
+    final upper = rawLabel.toUpperCase();
+    for (final value in PostCondition.values) {
+      if (value.code == upper) return value.label;
+    }
+    return rawLabel;
+  }
+
+  bool _matchesConditionFilter(Map<String, dynamic> item) {
+    if (selectedFilter == 'Semua') return true;
+    final condition = item['condition'];
+    if (condition is int) {
+      return switch (selectedFilter) {
+        'Baik' => condition >= 80,
+        'Cukup' => condition >= 50 && condition < 80,
+        'Kurang' => condition < 50,
+        _ => true,
+      };
+    }
+    final code = (item['condition_label'] ?? '')
+        .toString()
+        .trim()
+        .toUpperCase();
+    return switch (selectedFilter) {
+      'Baik' =>
+        code == PostCondition.newCondition.code ||
+            code == PostCondition.good.code,
+      'Cukup' => code == PostCondition.good.code,
+      'Kurang' => code == PostCondition.repair.code,
+      _ => true,
+    };
+  }
+
   List<Map<String, dynamic>> get filteredItems {
     return items.where((item) {
       final name = item['name'].toString().toLowerCase();
-      final condition = item['condition'];
-
       final matchesSearch = name.contains(searchQuery.toLowerCase());
-
-      bool matchesFilter = true;
-
-      if (condition is! int) {
-        // Tanpa persentase: hanya tampil di filter "Semua".
-        matchesFilter = selectedFilter == 'Semua';
-      } else if (selectedFilter == 'Baik') {
-        matchesFilter = condition >= 80;
-      } else if (selectedFilter == 'Cukup') {
-        matchesFilter = condition >= 50 && condition < 80;
-      } else if (selectedFilter == 'Kurang') {
-        matchesFilter = condition < 50;
-      }
-
-      return matchesSearch && matchesFilter;
+      return matchesSearch && _matchesConditionFilter(item);
     }).toList();
   }
 
@@ -1023,9 +1059,7 @@ class _BarterPageState extends State<BarterPage> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      item['condition'] is int
-                                          ? "Kondisi: ${item['condition']}%"
-                                          : 'Kondisi: -',
+                                      'Kondisi: ${_conditionLabelText(item)}',
                                       style: TextStyle(color: brandForeground),
                                     ),
                                     Row(
