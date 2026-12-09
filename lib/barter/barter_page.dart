@@ -542,122 +542,124 @@ class _BarterPageState extends State<BarterPage> {
                       child: InkWell(
                         onTap: () => _openItemDetails(item),
                         child: Column(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade200,
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(12),
-                                ),
-                              ),
-                              child:
-                                  (item['thumbnail'] ?? '')
-                                      .toString()
-                                      .isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: const BorderRadius.vertical(
-                                        top: Radius.circular(12),
-                                      ),
-                                      child: Image.network(
-                                        item['thumbnail'].toString(),
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) {
-                                              return const Icon(
-                                                Icons.broken_image_outlined,
-                                                size: 60,
-                                                color: Colors.grey,
-                                              );
-                                            },
-                                      ),
-                                    )
-                                  : const Icon(
-                                      Icons.image_outlined,
-                                      size: 60,
-                                      color: Colors.grey,
-                                    ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item['name'].toString(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                          children: [
+                            Expanded(
+                              child: Container(
+                                width: double.infinity,
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade200,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(12),
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item['condition'] is int
-                                      ? "Kondisi: ${item['condition']}%"
-                                      : 'Kondisi: -',
-                                  style: const TextStyle(color: primaryColor),
-                                ),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    if (_canModify(item))
+                                child:
+                                    (item['thumbnail'] ?? '')
+                                        .toString()
+                                        .isNotEmpty
+                                    ? ClipRRect(
+                                        borderRadius:
+                                            const BorderRadius.vertical(
+                                              top: Radius.circular(12),
+                                            ),
+                                        child: Image.network(
+                                          item['thumbnail'].toString(),
+                                          fit: BoxFit.cover,
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                                return const Icon(
+                                                  Icons.broken_image_outlined,
+                                                  size: 60,
+                                                  color: Colors.grey,
+                                                );
+                                              },
+                                        ),
+                                      )
+                                    : const Icon(
+                                        Icons.image_outlined,
+                                        size: 60,
+                                        color: Colors.grey,
+                                      ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item['name'].toString(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    item['condition'] is int
+                                        ? "Kondisi: ${item['condition']}%"
+                                        : 'Kondisi: -',
+                                    style: const TextStyle(color: primaryColor),
+                                  ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      if (_canModify(item))
+                                        IconButton(
+                                          constraints: const BoxConstraints(),
+                                          padding: const EdgeInsets.all(4),
+                                          tooltip: 'Edit Barang',
+                                          // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                          style: const ButtonStyle(
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            color: primaryColor,
+                                          ),
+                                          onPressed: () => showEditDialog(item),
+                                        ),
+                                      if (_canModify(item))
+                                        IconButton(
+                                          constraints: const BoxConstraints(),
+                                          padding: const EdgeInsets.all(4),
+                                          tooltip: 'Hapus Barang',
+                                          // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                          style: const ButtonStyle(
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            color: Colors.red,
+                                          ),
+                                          onPressed: () =>
+                                              showDeleteDialog(item),
+                                        ),
                                       IconButton(
                                         constraints: const BoxConstraints(),
                                         padding: const EdgeInsets.all(4),
-                                        tooltip: 'Edit Barang',
+                                        tooltip: 'Keranjang',
                                         // Target sentuh 32px agar 3 ikon muat di card HP kecil.
                                         style: const ButtonStyle(
                                           tapTargetSize:
                                               MaterialTapTargetSize.shrinkWrap,
                                         ),
                                         icon: const Icon(
-                                          Icons.edit_outlined,
+                                          Icons.add_shopping_cart,
                                           color: primaryColor,
                                         ),
-                                        onPressed: () => showEditDialog(item),
+                                        onPressed: () {},
                                       ),
-                                    if (_canModify(item))
-                                      IconButton(
-                                        constraints: const BoxConstraints(),
-                                        padding: const EdgeInsets.all(4),
-                                        tooltip: 'Hapus Barang',
-                                        // Target sentuh 32px agar 3 ikon muat di card HP kecil.
-                                        style: const ButtonStyle(
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.delete_outline,
-                                          color: Colors.red,
-                                        ),
-                                        onPressed: () => showDeleteDialog(item),
-                                      ),
-                                    IconButton(
-                                      constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.all(4),
-                                      tooltip: 'Keranjang',
-                                      // Target sentuh 32px agar 3 ikon muat di card HP kecil.
-                                      style: const ButtonStyle(
-                                        tapTargetSize:
-                                            MaterialTapTargetSize.shrinkWrap,
-                                      ),
-                                      icon: const Icon(
-                                        Icons.add_shopping_cart,
-                                        color: primaryColor,
-                                      ),
-                                      onPressed: () {},
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
                       ),
                     );
                   },

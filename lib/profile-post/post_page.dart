@@ -267,7 +267,9 @@ class _PostPageState extends State<PostPage> {
 
   Future<void> _openPostDetail(ProfilePost post) async {
     final repository = _repository;
-    final httpRepo = repository is HttpProfilePostRepository ? repository : null;
+    final httpRepo = repository is HttpProfilePostRepository
+        ? repository
+        : null;
     final otherPosts = _posts.where((item) => item.id != post.id).toList();
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(

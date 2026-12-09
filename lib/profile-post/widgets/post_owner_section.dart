@@ -330,15 +330,16 @@ class PostOwnerActionBar extends StatelessWidget {
                       Expanded(
                         child: FilledButton.icon(
                           key: const ValueKey('detail_cancel_negotiation_btn'),
-                          style: ProfilePostStyles.dangerButton(context: context)
-                              .copyWith(
-                                padding: const WidgetStatePropertyAll(
-                                  EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 11,
+                          style:
+                              ProfilePostStyles.dangerButton(context: context)
+                                  .copyWith(
+                                    padding: const WidgetStatePropertyAll(
+                                      EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 11,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
                           onPressed: isBusy ? null : onCancelNegotiation,
                           icon: const Icon(Icons.close_rounded, size: 18),
                           label: const Text(
@@ -403,4 +404,3 @@ class _ReviewDisplay extends StatelessWidget {
     );
   }
 }
-
