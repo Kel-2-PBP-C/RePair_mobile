@@ -26,9 +26,8 @@ class _Accounts implements AccountService {
   @override
   Future<AccountProfile> register({
     required String username,
-    required String email,
     required String password,
-  }) async => profile = AccountProfile(username: username, email: email);
+  }) async => profile = AccountProfile(username: username, email: '');
 
   /// Akun lama yang profilnya belum lengkap tetap langsung ke main.
   @override
@@ -160,7 +159,6 @@ Future<void> _register(WidgetTester tester, String username) async {
   await _tap(tester, find.text('Belum punya akun? Register'));
   for (final (key, value) in [
     ('register_username', username),
-    ('register_email', '$username@example.com'),
     ('register_password', 'password123'),
     ('register_confirm_password', 'password123'),
   ]) {
@@ -350,10 +348,12 @@ void main() {
   testWidgets('A new Google account completes its profile first', (
     tester,
   ) async {
+    // Django menandai akun yang baru dibuat oleh login Google ini.
     accounts.googleAccount = const AccountProfile(
       username: 'noe.andrew',
       email: 'noe.andrew@gmail.com',
       fullName: 'Noe Andrew',
+      isNewAccount: true,
     );
     await _pumpApp(tester, accounts, regions);
     await _tap(tester, find.byKey(const ValueKey('google_sign_in')));

@@ -21,6 +21,16 @@ class CartItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final availableColor = isDark
+        ? const Color(0xFF6AD488)
+        : Colors.green.shade700;
+    final pendingColor = isDark
+        ? const Color(0xFFFBBF24)
+        : Colors.orange.shade800;
+    final dangerColor = isDark ? const Color(0xFFF87171) : Colors.red;
+    final mutedColor = isDark ? const Color(0xFF9EB0A4) : Colors.grey;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       elevation: 1,
@@ -60,8 +70,8 @@ class CartItemCard extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: item.status == 'Tersedia'
-                              ? Colors.green.shade700
-                              : Colors.orange.shade800,
+                              ? availableColor
+                              : pendingColor,
                         ),
                       ),
                     ],
@@ -72,7 +82,7 @@ class CartItemCard extends StatelessWidget {
                   onPressed: onFavorite,
                   icon: Icon(
                     isFavorite ? Icons.favorite : Icons.favorite_border,
-                    color: isFavorite ? Colors.red : Colors.grey,
+                    color: isFavorite ? dangerColor : mutedColor,
                   ),
                 ),
               ],
@@ -89,7 +99,7 @@ class CartItemCard extends StatelessWidget {
                 IconButton(
                   tooltip: 'Hapus Barang',
                   onPressed: onDelete,
-                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  icon: Icon(Icons.delete_outline, color: dangerColor),
                 ),
               ],
             ),

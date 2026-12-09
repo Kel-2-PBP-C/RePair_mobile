@@ -37,67 +37,70 @@ void main() {
       expect(offerSorted.results.first.offersCount, 2);
     });
 
-    test('create, edit, and delete enforce AVAILABLE status and category rules', () async {
-      await expectLater(
-        repo.createPost(
+    test(
+      'create, edit, and delete enforce AVAILABLE status and category rules',
+      () async {
+        await expectLater(
+          repo.createPost(
+            const PostDraft(
+              title: 'Tanpa Kategori',
+              description: 'Deskripsi',
+              condition: PostCondition.good,
+            ),
+          ),
+          throwsA(isA<ProfilePostException>()),
+        );
+
+        final created = await repo.createPost(
           const PostDraft(
-            title: 'Tanpa Kategori',
-            description: 'Deskripsi',
+            title: 'Sepeda Lipat',
+            description: 'Siap gowes',
+            category: 'hobi',
             condition: PostCondition.good,
+            itemReplacement: 'Monitor 24 inch',
           ),
-        ),
-        throwsA(isA<ProfilePostException>()),
-      );
+        );
+        expect(created.status, PostStatus.available);
+        expect(created.itemLocation, 'Kota Depok, Jawa Barat');
 
-      final created = await repo.createPost(
-        const PostDraft(
-          title: 'Sepeda Lipat',
-          description: 'Siap gowes',
-          category: 'hobi',
-          condition: PostCondition.good,
-          itemReplacement: 'Monitor 24 inch',
-        ),
-      );
-      expect(created.status, PostStatus.available);
-      expect(created.itemLocation, 'Kota Depok, Jawa Barat');
-
-      final updated = await repo.updatePost(
-        created.id,
-        const PostDraft(
-          title: 'Sepeda Lipat Polygon',
-          description: 'Siap gowes harian',
-          category: 'hobi',
-          condition: PostCondition.newCondition,
-          itemReplacement: 'Monitor',
-        ),
-      );
-      expect(updated.title, 'Sepeda Lipat Polygon');
-      expect(updated.condition, PostCondition.newCondition);
-
-      await repo.deletePost(created.id);
-      await expectLater(
-        repo.fetchPostDetail(created.id),
-        throwsA(isA<ProfilePostException>()),
-      );
-
-      // Negotiating post cannot be edited or deleted.
-      await expectLater(
-        repo.deletePost('demo-post-2'),
-        throwsA(isA<ProfilePostException>()),
-      );
-      await expectLater(
-        repo.updatePost(
-          'demo-post-2',
+        final updated = await repo.updatePost(
+          created.id,
           const PostDraft(
-            title: 'Blocked',
-            description: 'Blocked',
-            category: 'perabot',
+            title: 'Sepeda Lipat Polygon',
+            description: 'Siap gowes harian',
+            category: 'hobi',
             condition: PostCondition.newCondition,
+            itemReplacement: 'Monitor',
           ),
-        ),
-        throwsA(isA<ProfilePostException>()),
-      );
-    });
+        );
+        expect(updated.title, 'Sepeda Lipat Polygon');
+        expect(updated.condition, PostCondition.newCondition);
+
+        await repo.deletePost(created.id);
+        await expectLater(
+          repo.fetchPostDetail(created.id),
+          throwsA(isA<ProfilePostException>()),
+        );
+
+        // Negotiating post cannot be edited or deleted.
+        await expectLater(
+          repo.deletePost('demo-post-2'),
+          throwsA(isA<ProfilePostException>()),
+        );
+        await expectLater(
+          repo.updatePost(
+            'demo-post-2',
+            const PostDraft(
+              title: 'Blocked',
+              description: 'Blocked',
+              category: 'perabot',
+              condition: PostCondition.newCondition,
+            ),
+          ),
+          throwsA(isA<ProfilePostException>()),
+        );
+      },
+    );
 
     test('negotiation lock, cancel, complete, and review lifecycle transitions work', () async {
       final offers = await repo.fetchOffers('demo-post-1');

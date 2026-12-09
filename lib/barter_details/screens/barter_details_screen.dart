@@ -12,6 +12,8 @@ const Color _deleteRed = Color(0xFFD32F2F);
 class BarterDetailData {
   final String title;
   final String thumbnailUrl;
+  final String ownerContact;
+  final String ownerInitials;
   final String itemYear;
   final String brand;
   final String condition;
@@ -24,6 +26,8 @@ class BarterDetailData {
   const BarterDetailData({
     required this.title,
     required this.thumbnailUrl,
+    this.ownerContact = '',
+    this.ownerInitials = '',
     required this.itemYear,
     required this.brand,
     required this.condition,
@@ -59,7 +63,6 @@ class BarterDetailsScreen extends StatelessWidget {
     required this.data,
     this.otherItems = const [],
     this.onDelete,
-    this.onChat,
     this.onReadMore,
     this.onAddToCart,
     this.onMakeOffer,
@@ -71,7 +74,6 @@ class BarterDetailsScreen extends StatelessWidget {
   final List<OtherItemData> otherItems;
 
   final VoidCallback? onDelete;
-  final VoidCallback? onChat;
   final VoidCallback? onReadMore;
   final VoidCallback? onAddToCart;
   final VoidCallback? onMakeOffer;
@@ -101,7 +103,7 @@ class BarterDetailsScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _OwnerRow(data: data, onChat: onChat),
+                          _OwnerRow(data: data),
                           const SizedBox(height: 24),
                           Text(
                             'Barang Lain dari ${data.ownerName}',
@@ -271,10 +273,19 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _OwnerRow extends StatelessWidget {
-  const _OwnerRow({required this.data, this.onChat});
+  const _OwnerRow({required this.data});
 
   final BarterDetailData data;
-  final VoidCallback? onChat;
+
+  String get _initials {
+    if (data.ownerInitials.isNotEmpty) return data.ownerInitials;
+    final parts = data.ownerName.trim().split(RegExp(r'\s+'))
+      ..removeWhere((p) => p.isEmpty);
+    if (parts.isEmpty) return '?';
+    final first = parts.first[0];
+    final second = parts.length > 1 ? parts[1][0] : '';
+    return (first + second).toUpperCase();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -283,10 +294,19 @@ class _OwnerRow extends StatelessWidget {
     return Row(
       children: [
         CircleAvatar(
-          radius: 26,
-          backgroundColor: Colors.grey[300],
+          radius: 28,
+          backgroundColor: _darkGreen,
           backgroundImage: hasAvatar ? NetworkImage(data.ownerAvatarUrl) : null,
-          child: hasAvatar ? null : const Icon(Icons.person, color: Colors.white),
+          child: hasAvatar
+              ? null
+              : Text(
+                  _initials,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
         ),
         const SizedBox(width: 14),
         Expanded(
@@ -298,43 +318,24 @@ class _OwnerRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
                   color: _textDark,
                 ),
               ),
-              const SizedBox(height: 2),
-              _StarRating(rating: data.ownerRating),
+              if (data.ownerContact.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  data.ownerContact,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, color: _textMuted),
+                ),
+              ],
             ],
           ),
         ),
-        _CircleIconButton(
-          icon: Icons.chat_bubble_outline,
-          color: _darkGreen,
-          onTap: onChat,
-        ),
       ],
-    );
-  }
-}
-
-class _StarRating extends StatelessWidget {
-  const _StarRating({required this.rating});
-
-  final int rating;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(
-        5,
-        (i) => Icon(
-          Icons.star,
-          size: 16,
-          color: i < rating ? const Color(0xFFFFC107) : Colors.grey[400],
-        ),
-      ),
     );
   }
 }
@@ -374,28 +375,29 @@ class _OtherItemsSection extends StatelessWidget {
       );
     }
 
-    final cardWidth = (MediaQuery.sizeOf(context).width - 40 - 24 - 10) / 2;
-
     return Container(
-      height: 260,
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: _listGrey,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.all(12),
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
         itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
-          final item = items[i];
-          return _OtherItemCard(
-            item: item,
-            width: cardWidth,
-            onTap: onTap == null ? null : () => onTap!(item),
-            onAddToCart: onAddToCart == null ? null : () => onAddToCart!(item),
-          );
-        },
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          mainAxisExtent: 250, // tinggi tiap kartu
+        ),
+        itemBuilder: (context, i) => _OtherItemCard(
+          item: items[i],
+          onTap: onTap == null ? null : () => onTap!(items[i]),
+          onAddToCart:
+              onAddToCart == null ? null : () => onAddToCart!(items[i]),
+        ),
       ),
     );
   }
@@ -404,124 +406,123 @@ class _OtherItemsSection extends StatelessWidget {
 class _OtherItemCard extends StatelessWidget {
   const _OtherItemCard({
     required this.item,
-    required this.width,
     this.onTap,
     this.onAddToCart,
   });
 
   final OtherItemData item;
-  final double width;
   final VoidCallback? onTap;
   final VoidCallback? onAddToCart;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _NetworkImage(url: item.thumbnailUrl),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.center,
-                          end: Alignment.bottomCenter,
-                          colors: [Colors.transparent, Colors.black54],
-                        ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _NetworkImage(url: item.thumbnailUrl),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.center,
+                        end: Alignment.bottomCenter,
+                        colors: [Colors.transparent, Colors.black54],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: _textDark,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: _textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      _MetaRow(
+                        icon: Icons.calendar_month_outlined,
+                        text: item.itemYear,
+                        iconSize: 12,
+                        fontSize: 11,
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        _MetaRow(
-                          icon: Icons.calendar_month_outlined,
-                          text: item.itemYear,
-                          iconSize: 10,
-                          fontSize: 8,
-                        ),
-                        _MetaRow(
-                          icon: Icons.autorenew,
-                          text: item.brand,
-                          iconSize: 10,
-                          fontSize: 8,
-                        ),
-                        _MetaRow(
-                          icon: Icons.help,
-                          text: item.condition,
-                          iconSize: 10,
-                          fontSize: 8,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    _MetaRow(
-                      icon: Icons.location_on,
-                      text: item.location,
-                      iconSize: 10,
-                      fontSize: 8,
-                    ),
-                    const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: SizedBox(
-                        height: 22,
-                        child: ElevatedButton.icon(
-                          onPressed: onAddToCart,
-                          icon: const Icon(Icons.add_shopping_cart, size: 11),
-                          label: const Text(
-                            'Add To Cart',
-                            style: TextStyle(fontSize: 8, fontWeight: FontWeight.w600),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _green,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(4),
-                            ),
+                      _MetaRow(
+                        icon: Icons.autorenew,
+                        text: item.brand,
+                        iconSize: 12,
+                        fontSize: 11,
+                      ),
+                      _MetaRow(
+                        icon: Icons.help,
+                        text: item.condition,
+                        iconSize: 12,
+                        fontSize: 11,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  _MetaRow(
+                    icon: Icons.location_on,
+                    text: item.location,
+                    iconSize: 12,
+                    fontSize: 11,
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(
+                      height: 28,
+                      child: ElevatedButton.icon(
+                        onPressed: onAddToCart,
+                        icon: const Icon(Icons.add_shopping_cart, size: 13),
+                        label: const Text(
+                          'Add To Cart',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _green,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -568,7 +569,7 @@ class _BottomActions extends StatelessWidget {
               child: ElevatedButton(
                 onPressed: onMakeOffer,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _green,
+                  backgroundColor: _darkGreen,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: shape,
@@ -602,7 +603,6 @@ class _MetaRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: iconSize, color: _textDark),
         SizedBox(width: iconSize / 2),

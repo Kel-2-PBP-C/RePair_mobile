@@ -1,5 +1,5 @@
 import 'dart:convert';
-
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:repair_mobile/barter_details/models/bid_response.dart';
 
@@ -14,22 +14,28 @@ class BidException implements Exception {
 class BidRepository {
   BidRepository({
     required this.baseUrl,
+    this.getToken,
     http.Client? client,
   }) : _client = client ?? http.Client();
 
   final String baseUrl;
+  final Future<String?> Function()? getToken;
   final http.Client _client;
 
-
   Future<Bid> submit(BidRequest request) async {
+    final token = await getToken?.call();
     final http.Response res;
     try {
       res = await _client.post(
         Uri.parse('$baseUrl/api/v1/bids/'),
-        headers: {'Content-Type': 'application/json'},
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Token $token',
+        },
         body: jsonEncode(request.toJson()),
       );
-    } catch (_) {
+    } catch (e) {
+      debugPrint('bid error: $e');
       throw BidException('Tidak bisa terhubung ke server.');
     }
 

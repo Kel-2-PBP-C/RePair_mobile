@@ -1,3 +1,12 @@
+/// `Profile.CATEGORY_CHOICES` in Django, in the same order.
+const profileCategories = [
+  ('elektronik', 'Elektronik'),
+  ('buku', 'Buku'),
+  ('pakaian', 'Pakaian'),
+  ('perabot', 'Perabot'),
+  ('hobi', 'Hobi'),
+];
+
 /// Profile information used by the accounts module.
 class AccountProfile {
   const AccountProfile({
@@ -9,6 +18,7 @@ class AccountProfile {
     this.socialContact = '',
     this.preferredCategories = const [],
     this.isComplete = false,
+    this.isNewAccount = false,
   });
 
   factory AccountProfile.fromJson(Map<String, dynamic> json) {
@@ -55,4 +65,21 @@ class AccountProfile {
   /// Category values from Django, e.g. `buku` and `hobi`.
   final List<String> preferredCategories;
   final bool isComplete;
+
+  /// True only right after a Google sign-in that created the account, so the
+  /// app opens Lengkapi Profil; returning accounts go straight to main.
+  final bool isNewAccount;
+
+  /// This profile, marked as an account Google just created.
+  AccountProfile asNewAccount() => AccountProfile(
+    username: username,
+    email: email,
+    fullName: fullName,
+    domicile: domicile,
+    domicileCode: domicileCode,
+    socialContact: socialContact,
+    preferredCategories: preferredCategories,
+    isComplete: isComplete,
+    isNewAccount: true,
+  );
 }

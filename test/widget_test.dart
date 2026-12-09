@@ -17,7 +17,10 @@ class _TestAccounts implements AccountService {
   AccountProfile? profile;
   AccountApiException? readError;
   Completer<void>? logoutResponse;
-  ({String username, String email, String password})? registration;
+  ({String username, String password})? registration;
+
+  /// Email yang diisi kemudian di Profil & Pengaturan; Register tidak memintanya.
+  String email = '';
 
   /// Akun yang dipilih di Google; null berarti pengguna menutup pemilih akun.
   AccountProfile? googleAccount;
@@ -35,12 +38,15 @@ class _TestAccounts implements AccountService {
   @override
   Future<AccountProfile> register({
     required String username,
-    required String email,
     required String password,
   }) async {
-    registration = (username: username, email: email, password: password);
+    final error = registerError;
+    if (error != null) throw error;
+    registration = (username: username, password: password);
     return profile = AccountProfile(username: username, email: email);
   }
+
+  AccountApiException? registerError;
 
   @override
   Future<AccountProfile> login({
@@ -50,13 +56,14 @@ class _TestAccounts implements AccountService {
     final registered = registration;
     // Sama seperti web: kolom login menerima username atau email.
     if (registered == null ||
-        (registered.username != username && registered.email != username) ||
+        (registered.username != username &&
+            (email.isEmpty || email != username)) ||
         registered.password != password) {
       throw const AccountApiException('Username atau password salah.');
     }
     return profile = AccountProfile(
       username: registered.username,
-      email: registered.email,
+      email: email,
     );
   }
 
@@ -106,8 +113,8 @@ class _TestAccounts implements AccountService {
   );
 
   @override
-  Future<AccountProfile> skipProfileCompletion() async => profile =
-      AccountProfile(
+  Future<AccountProfile> skipProfileCompletion() async =>
+      profile = AccountProfile(
         username: profile!.username,
         email: profile!.email,
         isComplete: true,
@@ -127,11 +134,8 @@ const _completeProfile = AccountProfile(
 );
 
 _TestAccounts _withAccount() => _TestAccounts()
-  ..registration = (
-    username: 'noe',
-    email: 'noe@example.com',
-    password: 'password123',
-  );
+  ..registration = (username: 'noe', password: 'password123')
+  ..email = 'noe@example.com';
 
 final _loginUsername = find.byKey(const ValueKey('login_username'));
 
@@ -218,30 +222,39 @@ void main() {
       },
     );
 
-    testWidgets('Registering signs the user in and opens Lengkapi Profil first', (
-      tester,
-    ) async {
-      final service = _TestAccounts();
-      await pumpApp(tester, service: service);
-      await tapVisible(tester, find.text('Belum punya akun? Register'));
+    testWidgets(
+      'Registering signs the user in and opens Lengkapi Profil first',
+      (tester) async {
+        final service = _TestAccounts();
+        await pumpApp(tester, service: service);
+        await tapVisible(tester, find.text('Belum punya akun? Register'));
 
-      await enterField(tester, 'register_username', 'baru');
-      await enterField(tester, 'register_email', 'baru@example.com');
-      await enterField(tester, 'register_password', 'password123');
-      await enterField(tester, 'register_confirm_password', 'password123');
-      await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
+        // Revisi: Register hanya username, password, dan konfirmasi password.
+        expect(find.byKey(const ValueKey('register_email')), findsNothing);
+        expect(find.text('Email'), findsNothing);
+        for (final label in ['Username', 'Password', 'Konfirmasi password']) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
 
-      expect(service.registration?.username, 'baru');
-      expect(service.registration?.email, 'baru@example.com');
-      // Akun baru melengkapi profil dulu, seperti complete_profile di web.
-      expect(find.text('Lengkapi Profil'), findsOneWidget);
-      expect(_main, findsNothing);
-      expect(_loginUsername, findsNothing);
-      expect(find.byKey(const ValueKey('register_submit')), findsNothing);
+        await enterField(tester, 'register_username', 'baru');
+        await enterField(tester, 'register_password', 'password123');
+        await enterField(tester, 'register_confirm_password', 'password123');
+        await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
 
-      await tapVisible(tester, find.byKey(const ValueKey('complete_skip')));
-      expect(_main, findsOneWidget);
-    });
+        expect(service.registration, (
+          username: 'baru',
+          password: 'password123',
+        ));
+        // Akun baru melengkapi profil dulu, seperti complete_profile di web.
+        expect(find.text('Lengkapi Profil'), findsOneWidget);
+        expect(_main, findsNothing);
+        expect(_loginUsername, findsNothing);
+        expect(find.byKey(const ValueKey('register_submit')), findsNothing);
+
+        await tapVisible(tester, find.byKey(const ValueKey('complete_skip')));
+        expect(_main, findsOneWidget);
+      },
+    );
 
     testWidgets(
       'Login validates required fields and rejects unknown credentials',
@@ -270,8 +283,12 @@ void main() {
         await tester.pumpAndSettle();
         await tapVisible(tester, find.text('Belum punya akun? Register'));
 
+        await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
+        expect(find.text('Masukkan username.'), findsOneWidget);
+        expect(find.text('Password minimal 8 karakter.'), findsOneWidget);
+        expect(find.text('Ulangi password.'), findsOneWidget);
+
         await enterField(tester, 'register_username', 'mobile');
-        await enterField(tester, 'register_email', 'mobile@example.com');
         await enterField(tester, 'register_password', 'password123');
         await enterField(
           tester,
@@ -292,6 +309,55 @@ void main() {
 
         expect(find.text('Lengkapi Profil'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Register shows the server error and the password eye buttons work',
+      (tester) async {
+        final service = _TestAccounts()
+          ..registerError = const AccountApiException(
+            'Username ini sudah digunakan. Pilih username lain.',
+          );
+        await pumpApp(tester, service: service);
+        await tapVisible(tester, find.text('Belum punya akun? Register'));
+
+        bool obscured(String key) => tester
+            .widget<EditableText>(
+              find.descendant(
+                of: find.byKey(ValueKey(key)),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .obscureText;
+        expect(obscured('register_password'), isTrue);
+        await tapVisible(tester, find.byTooltip('Tampilkan password'));
+        expect(obscured('register_password'), isFalse);
+        await tapVisible(
+          tester,
+          find.byTooltip('Tampilkan konfirmasi password'),
+        );
+        expect(obscured('register_confirm_password'), isFalse);
+
+        await enterField(tester, 'register_username', 'dipakai');
+        await enterField(tester, 'register_password', 'password123');
+        await enterField(tester, 'register_confirm_password', 'password123');
+        // Tombol Done di keyboard juga mengirim form.
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Username ini sudah digunakan. Pilih username lain.'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const ValueKey('register_submit')), findsOneWidget);
+
+        // Mengetik lagi menghapus pesan error.
+        await enterField(tester, 'register_username', 'baru');
+        expect(
+          find.text('Username ini sudah digunakan. Pilih username lain.'),
+          findsNothing,
+        );
       },
     );
 
@@ -348,17 +414,53 @@ void main() {
       expect(find.text('Lengkapi Profil'), findsNothing);
     });
 
-    testWidgets('Google from the register form goes straight to the main page', (
+    testWidgets(
+      'Google from the register form goes straight to the main page',
+      (tester) async {
+        final service = _TestAccounts()..googleAccount = googleProfile;
+        await pumpApp(tester, service: service);
+        await tapVisible(tester, find.text('Belum punya akun? Register'));
+        await tapVisible(tester, googleButton);
+
+        expect(service.googleAttempts, 1);
+        expect(_main, findsOneWidget);
+        expect(find.byKey(const ValueKey('register_submit')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'A returning Google account goes to main even with an unfinished profile',
+      (tester) async {
+        // Akun lama (misalnya dibuat lewat Register) tidak diminta mengisi apa pun lagi.
+        final service = _TestAccounts()
+          ..googleAccount = const AccountProfile(
+            username: 'barter',
+            email: 'noe.andrew@gmail.com',
+          );
+        await pumpApp(tester, service: service);
+        await tapVisible(tester, googleButton);
+
+        expect(_main, findsOneWidget);
+        expect(find.text('Lengkapi Profil'), findsNothing);
+        expect(_loginUsername, findsNothing);
+      },
+    );
+
+    testWidgets('A new Google account from Register opens Lengkapi Profil', (
       tester,
     ) async {
-      final service = _TestAccounts()..googleAccount = googleProfile;
+      final service = _TestAccounts()
+        ..googleAccount = const AccountProfile(
+          username: 'noe.andrew',
+          email: 'noe.andrew@gmail.com',
+          isNewAccount: true,
+        );
       await pumpApp(tester, service: service);
       await tapVisible(tester, find.text('Belum punya akun? Register'));
       await tapVisible(tester, googleButton);
 
-      expect(service.googleAttempts, 1);
-      expect(_main, findsOneWidget);
-      expect(find.byKey(const ValueKey('register_submit')), findsNothing);
+      expect(find.text('Lengkapi Profil'), findsOneWidget);
+      expect(_main, findsNothing);
     });
 
     testWidgets('Closing the Google account picker keeps the form quietly', (
@@ -376,8 +478,7 @@ void main() {
     });
 
     testWidgets('A Google error is shown on the form', (tester) async {
-      const message =
-          'Email ini sudah terdaftar di RePair. Masuk dengan username dan password.';
+      const message = 'Akun ini tidak aktif. Hubungi pengelola aplikasi.';
       await pumpApp(
         tester,
         service: _TestAccounts()

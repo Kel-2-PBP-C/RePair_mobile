@@ -51,7 +51,7 @@ class ConfirmActionDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: ProfilePostColors.white,
+      backgroundColor: ProfilePostColors.surfaceOf(context),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -65,8 +65,8 @@ class ConfirmActionDialog extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  color: ProfilePostColors.black,
+                style: TextStyle(
+                  color: ProfilePostColors.textPrimaryOf(context),
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   height: 1.3,
@@ -75,8 +75,8 @@ class ConfirmActionDialog extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 message,
-                style: const TextStyle(
-                  color: ProfilePostColors.mutedGrey,
+                style: TextStyle(
+                  color: ProfilePostColors.mutedTextOf(context),
                   fontSize: 12.5,
                   height: 1.4,
                 ),
@@ -88,7 +88,7 @@ class ConfirmActionDialog extends StatelessWidget {
                   if (isDestructive)
                     FilledButton(
                       key: const ValueKey('confirm_dialog_cancel'),
-                      style: ProfilePostStyles.primaryButton(),
+                      style: ProfilePostStyles.primaryButton(context: context),
                       onPressed: onCancel,
                       child: Text(cancelLabel),
                     )
@@ -96,8 +96,10 @@ class ConfirmActionDialog extends StatelessWidget {
                     OutlinedButton(
                       key: const ValueKey('confirm_dialog_cancel'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: ProfilePostColors.textBody,
-                        side: const BorderSide(color: ProfilePostColors.borderLight),
+                        foregroundColor: ProfilePostColors.textBodyOf(context),
+                        side: BorderSide(
+                          color: ProfilePostColors.borderOf(context),
+                        ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 11,
@@ -113,8 +115,8 @@ class ConfirmActionDialog extends StatelessWidget {
                   FilledButton(
                     key: const ValueKey('confirm_dialog_submit'),
                     style: isDestructive
-                        ? ProfilePostStyles.dangerButton()
-                        : ProfilePostStyles.primaryButton(),
+                        ? ProfilePostStyles.dangerButton(context: context)
+                        : ProfilePostStyles.primaryButton(context: context),
                     onPressed: onConfirm,
                     child: Text(confirmLabel),
                   ),

@@ -5,19 +5,21 @@ import '../theme/profile_post_theme.dart';
 
 /// Two-column item card matching Photos 1 & 2 (without `Add To Cart` on own posts).
 class ProfilePostCard extends StatelessWidget {
-  const ProfilePostCard({
-    super.key,
-    required this.post,
-    required this.onTap,
-  });
+  const ProfilePostCard({super.key, required this.post, required this.onTap});
 
   final ProfilePost post;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ProfilePostColors.isDark(context);
+    final surface = ProfilePostColors.surfaceOf(context);
+    final border = ProfilePostColors.borderOf(context);
+    final muted = ProfilePostColors.mutedTextOf(context);
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
+
     return Material(
-      color: ProfilePostColors.white,
+      color: surface,
       borderRadius: BorderRadius.circular(14),
       elevation: 0,
       child: InkWell(
@@ -26,12 +28,14 @@ class ProfilePostCard extends StatelessWidget {
         onTap: onTap,
         child: Container(
           decoration: BoxDecoration(
-            color: ProfilePostColors.white,
+            color: surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: ProfilePostColors.borderLight),
+            border: Border.all(color: border),
             boxShadow: [
               BoxShadow(
-                color: ProfilePostColors.black.withValues(alpha: 0.05),
+                color: ProfilePostColors.black.withValues(
+                  alpha: isDark ? 0.28 : 0.05,
+                ),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -51,8 +55,8 @@ class ProfilePostCard extends StatelessWidget {
                       post.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: ProfilePostColors.black,
+                      style: TextStyle(
+                        color: ProfilePostColors.textPrimaryOf(context),
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -93,8 +97,8 @@ class ProfilePostCard extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: post.offersCount > 0
-                                  ? ProfilePostColors.brandGreenSoft
-                                  : ProfilePostColors.inputFill,
+                                  ? ProfilePostColors.brandGreenSoftOf(context)
+                                  : ProfilePostColors.inputFillOf(context),
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Row(
@@ -104,8 +108,8 @@ class ProfilePostCard extends StatelessWidget {
                                   Icons.local_offer_outlined,
                                   size: 11,
                                   color: post.offersCount > 0
-                                      ? ProfilePostColors.brandGreen
-                                      : ProfilePostColors.mutedGrey,
+                                      ? brandGreen
+                                      : muted,
                                 ),
                                 const SizedBox(width: 4),
                                 Flexible(
@@ -117,8 +121,8 @@ class ProfilePostCard extends StatelessWidget {
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w600,
                                       color: post.offersCount > 0
-                                          ? ProfilePostColors.brandGreen
-                                          : ProfilePostColors.mutedGrey,
+                                          ? brandGreen
+                                          : muted,
                                     ),
                                   ),
                                 ),
@@ -127,10 +131,10 @@ class ProfilePostCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.chevron_right_rounded,
                           size: 16,
-                          color: ProfilePostColors.mutedGrey,
+                          color: muted,
                         ),
                       ],
                     ),
@@ -159,16 +163,16 @@ class _PostThumbnail extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Container(
-            color: const Color(0xFFF3F4F6),
+            color: ProfilePostColors.imagePlaceholderBgOf(context),
             child: Image.network(
               post.thumbnail,
               fit: BoxFit.cover,
               errorBuilder: (context, error, stackTrace) {
-                return const Center(
+                return Center(
                   child: Icon(
                     Icons.inventory_2_outlined,
                     size: 34,
-                    color: ProfilePostColors.mutedGrey,
+                    color: ProfilePostColors.mutedTextOf(context),
                   ),
                 );
               },
@@ -200,20 +204,20 @@ class PostStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bgColor, fgColor, dotColor) = switch (status) {
       PostStatus.available => (
-          ProfilePostColors.brandGreenSoft,
-          ProfilePostColors.brandGreen,
-          ProfilePostColors.brandGreenLight,
-        ),
+        ProfilePostColors.brandGreenSoftOf(context),
+        ProfilePostColors.brandGreenOf(context),
+        ProfilePostColors.brandGreenLight,
+      ),
       PostStatus.negotiating => (
-          ProfilePostColors.negotiatingAmberBg,
-          ProfilePostColors.negotiatingAmber,
-          const Color(0xFFF59E0B),
-        ),
+        ProfilePostColors.negotiatingBgOf(context),
+        ProfilePostColors.negotiatingTextOf(context),
+        const Color(0xFFF59E0B),
+      ),
       PostStatus.bartered => (
-          ProfilePostColors.barteredBg,
-          ProfilePostColors.barteredText,
-          ProfilePostColors.mutedGrey,
-        ),
+        ProfilePostColors.barteredBgOf(context),
+        ProfilePostColors.barteredTextOf(context),
+        ProfilePostColors.mutedTextOf(context),
+      ),
     };
 
     return Container(
@@ -272,9 +276,11 @@ class _MetaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = ProfilePostColors.mutedTextOf(context);
+    final body = ProfilePostColors.textBodyOf(context);
     return Row(
       children: [
-        Icon(icon, size: 12, color: ProfilePostColors.mutedGrey),
+        Icon(icon, size: 12, color: muted),
         const SizedBox(width: 3),
         Flexible(
           flex: 2,
@@ -282,14 +288,11 @@ class _MetaRow extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10.5,
-              color: ProfilePostColors.textBody,
-            ),
+            style: TextStyle(fontSize: 10.5, color: body),
           ),
         ),
         const SizedBox(width: 6),
-        Icon(trailingIcon, size: 12, color: ProfilePostColors.mutedGrey),
+        Icon(trailingIcon, size: 12, color: muted),
         const SizedBox(width: 3),
         Flexible(
           flex: 3,
@@ -297,10 +300,7 @@ class _MetaRow extends StatelessWidget {
             trailingLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 10.5,
-              color: ProfilePostColors.textBody,
-            ),
+            style: TextStyle(fontSize: 10.5, color: body),
           ),
         ),
       ],
@@ -321,15 +321,12 @@ class _SingleMetaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final color = highlight
+        ? ProfilePostColors.brandGreenOf(context)
+        : ProfilePostColors.mutedTextOf(context);
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 12,
-          color: highlight
-              ? ProfilePostColors.brandGreen
-              : ProfilePostColors.mutedGrey,
-        ),
+        Icon(icon, size: 12, color: color),
         const SizedBox(width: 4),
         Expanded(
           child: Text(
@@ -339,9 +336,7 @@ class _SingleMetaRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: highlight ? FontWeight.w600 : FontWeight.w400,
-              color: highlight
-                  ? ProfilePostColors.brandGreen
-                  : ProfilePostColors.mutedGrey,
+              color: color,
             ),
           ),
         ),

@@ -7,7 +7,7 @@ import 'package:repair_mobile/barter_details/screens/barter_details_screen.dart'
 import 'package:repair_mobile/barter_details/screens/bid_form_screen.dart';
 import 'package:repair_mobile/barter_details/screens/bid_repository.dart';
 import 'package:repair_mobile/barter_details/screens/cart_repository.dart';
-
+import 'package:repair_mobile/barter_details/dev_config.dart';
 const String baseUrl = 'http://localhost:8000';
 
 class BarterDetailsPage extends StatefulWidget {
@@ -21,8 +21,14 @@ class BarterDetailsPage extends StatefulWidget {
 
 class _BarterDetailsPageState extends State<BarterDetailsPage> {
   late Future<BarterDetailResponse> _future;
-  final _bidRepo = BidRepository(baseUrl: baseUrl);
-  final _cartRepo = CartRepository(baseUrl: baseUrl);
+  final _bidRepo = BidRepository(
+    baseUrl: baseUrl,
+    getToken: () async => devToken, // TODO: ganti TokenStore.read setelah login siap
+  );
+  final _cartRepo = CartRepository(
+    baseUrl: baseUrl,
+    getToken: () async => devToken, // TODO: ganti TokenStore.read setelah login siap
+  );
 
   @override
   void initState() {
@@ -108,13 +114,14 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
         condition: item.conditionText,
         location: item.itemLocation,
         description: item.description,
+        ownerInitials: owner.initials,
         ownerName: owner.name,
         ownerAvatarUrl: '',
+        ownerContact: owner.contact,
         ownerRating: owner.stars,
       ),
       otherItems: otherItems,
       onDelete: detail.isOwner ? () => _notConnected(context, 'Hapus') : null,
-      onChat: () => _notConnected(context, 'Chat'),
       onReadMore: () => _showDescription(context, item.description),
       onAddToCart: () => _addToCart(context, widget.barterId),
       onMakeOffer: () => _makeOffer(context),

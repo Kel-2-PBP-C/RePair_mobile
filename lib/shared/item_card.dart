@@ -74,9 +74,7 @@ class ItemCard extends StatelessWidget {
           if (item.name == "Barter") {
             Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (context) => const BarterPage(),
-              ),
+              MaterialPageRoute(builder: (context) => const BarterPage()),
             );
           }
         },

@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:repair_mobile/accounts/accounts_module.dart';
 import 'package:repair_mobile/accounts/models/account_profile.dart';
 import 'package:repair_mobile/accounts/screens/complete_profile_page.dart';
 import 'package:repair_mobile/accounts/screens/legal_page.dart';
 import 'package:repair_mobile/accounts/screens/login_page.dart';
 import 'package:repair_mobile/accounts/screens/register_page.dart';
+import 'package:repair_mobile/accounts/screens/settings_page.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
+import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/accounts/widgets/account_shell.dart';
 
 enum _GateScreen {
@@ -30,6 +31,7 @@ class AuthGate extends StatefulWidget {
     required this.service,
     required this.legalService,
     required this.regionService,
+    required this.settingsService,
     required this.mainBuilder,
   });
 
@@ -41,7 +43,10 @@ class AuthGate extends StatefulWidget {
   /// BogorTech cities for the Lengkapi Profil location dropdown.
   final RegionService regionService;
 
-  /// Builds the main page; `settings` is Profil & Settings for its tab.
+  /// Profil & Pengaturan for the Settings tab.
+  final SettingsService settingsService;
+
+  /// Builds the main page; `settings` is Profil & Pengaturan for its tab.
   final Widget Function(BuildContext context, Widget settings) mainBuilder;
 
   @override
@@ -53,6 +58,9 @@ class _AuthGateState extends State<AuthGate> {
   bool _busy = false;
   String? _loadError;
   AccountProfile? _profile;
+
+  /// Shown on Login after leaving the main page, e.g. after Hapus Akun.
+  String? _notice;
 
   @override
   void initState() {
@@ -75,7 +83,10 @@ class _AuthGateState extends State<AuthGate> {
 
   void _show(_GateScreen screen) {
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _screen = screen);
+    setState(() {
+      if (screen != _GateScreen.login) _notice = null;
+      _screen = screen;
+    });
   }
 
   /// Runs [submit] and opens the next screen; a null profile means the
@@ -109,20 +120,16 @@ class _AuthGateState extends State<AuthGate> {
     needsProfile: (_) => false,
   );
 
-  Future<String?> _register(String username, String email, String password) =>
-      _signIn(
-        () => widget.service.register(
-          username: username,
-          email: email,
-          password: password,
-        ),
-        needsProfile: (_) => true,
-      );
+  Future<String?> _register(String username, String password) => _signIn(
+    () => widget.service.register(username: username, password: password),
+    needsProfile: (_) => true,
+  );
 
-  /// Google tetap tersedia sebagai pilihan; akun Google baru melengkapi profil.
+  /// Akun Google baru melengkapi profil dulu; akun yang pernah masuk (termasuk
+  /// akun Register dengan email Google yang sama) langsung ke halaman utama.
   Future<String?> _google() => _signIn(
     widget.service.loginWithGoogle,
-    needsProfile: (profile) => !profile.isComplete,
+    needsProfile: (profile) => profile.isNewAccount,
   );
 
   Future<String?> _completeProfile(
@@ -146,11 +153,13 @@ class _AuthGateState extends State<AuthGate> {
   void _openTerms() =>
       Navigator.of(context).push(LegalPage.route(widget.legalService, 'terms'));
 
-  /// Called by the account screens after logout or when the session expired.
-  void _signedOut() {
+  /// Called by Profil & Pengaturan after logout, Hapus Akun, or when the
+  /// session expired; [message] is shown on Login.
+  void _signedOut(String? message) {
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
     _show(_GateScreen.login);
+    setState(() => _notice = message);
   }
 
   @override
@@ -158,7 +167,12 @@ class _AuthGateState extends State<AuthGate> {
     final page = switch (_screen) {
       _GateScreen.signedIn => widget.mainBuilder(
         context,
-        AccountsModule(service: widget.service, onSignedOut: _signedOut),
+        SettingsPage(
+          service: widget.settingsService,
+          accounts: widget.service,
+          regions: widget.regionService,
+          onSignedOut: _signedOut,
+        ),
       ),
       _GateScreen.loading => const AccountLoadingPage(),
       _GateScreen.unavailable => AccountUnavailablePage(
@@ -166,6 +180,7 @@ class _AuthGateState extends State<AuthGate> {
         onRetry: _restoreSession,
       ),
       _GateScreen.login => LoginPage(
+        notice: _notice,
         onSubmit: _login,
         onGoogle: _google,
         onRegister: () => _show(_GateScreen.register),

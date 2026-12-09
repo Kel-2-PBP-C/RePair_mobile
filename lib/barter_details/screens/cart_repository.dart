@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class CartException implements Exception {
@@ -11,21 +12,30 @@ class CartException implements Exception {
 }
 
 class CartRepository {
-  CartRepository({required this.baseUrl, http.Client? client})
-      : _client = client ?? http.Client();
+  CartRepository({
+    required this.baseUrl,
+    this.getToken,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
 
   final String baseUrl;
+  final Future<String?> Function()? getToken;
   final http.Client _client;
 
   Future<void> add(String barterId) async {
+    final token = await getToken?.call();
     final http.Response res;
     try {
       res = await _client.post(
-        Uri.parse('$baseUrl/api/v1/cart/'), // sesuaikan endpoint
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'barter': barterId}), // sesuaikan nama field
+        Uri.parse('$baseUrl/api/v1/cart/'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (token != null) 'Authorization': 'Token $token',
+        },
+        body: jsonEncode({'barter': barterId}),
       );
-    } catch (_) {
+    } catch (e) {
+      debugPrint('cart error: $e');
       throw CartException('Tidak bisa terhubung ke server.');
     }
 

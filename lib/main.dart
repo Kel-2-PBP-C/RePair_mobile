@@ -1,12 +1,18 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart'
+    as material
+    show DefaultMaterialLocalizations, Theme;
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/auth_gate.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/google_sign_in_client.dart';
 import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:repair_mobile/accounts/services/settings_service.dart';
+import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/shared/main_shell.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 void main() {
   // Di web, SDK Google dimuat lebih awal agar popup terbuka saat tombol ditekan.
@@ -20,11 +26,17 @@ class MyApp extends StatefulWidget {
     this.accountService,
     this.legalService,
     this.regionService,
+    this.settingsService,
+    this.postRepository,
   });
 
   final AccountService? accountService;
   final LegalService? legalService;
   final RegionService? regionService;
+  final SettingsService? settingsService;
+
+  /// Profile Post data for the Posts tab.
+  final ProfilePostRepository? postRepository;
 
   @override
   State<MyApp> createState() => _MyAppState();
@@ -44,8 +56,33 @@ class _MyAppState extends State<MyApp> {
         _ => AccountApiService(),
       };
 
+  /// Profil & Pengaturan also needs the signed-in session.
+  late final SettingsService _settingsService =
+      widget.settingsService ??
+      switch (_accountService) {
+        final SettingsService settings => settings,
+        _ => AccountApiService(),
+      };
+
+  /// Profile Post talks to the same Django as the login and rides on its
+  /// session, so the Posts tab shows the signed-in user's posts.
+  late final ProfilePostRepository _postRepository =
+      widget.postRepository ??
+      switch (_accountService) {
+        final AccountApiService api => HttpProfilePostRepository(
+          baseUrl: api.baseUrl,
+          client: api.moduleClient(),
+        ),
+        _ => HttpProfilePostRepository(
+          baseUrl: AccountApiService.defaultBaseUrl,
+        ),
+      };
+
+  late final RepairThemeController _themeController = RepairThemeController();
+
   @override
   void dispose() {
+    _themeController.dispose();
     if (widget.accountService == null) _accountService.close();
     final legal = _legalService;
     if (legal is LegalApiService) legal.close();
@@ -55,22 +92,55 @@ class _MyAppState extends State<MyApp> {
         regions is AccountApiService) {
       regions.close();
     }
+    final settings = _settingsService;
+    if (widget.settingsService == null &&
+        !identical(settings, _accountService) &&
+        settings is AccountApiService) {
+      settings.close();
+    }
+    final posts = _postRepository;
+    if (widget.postRepository == null && posts is HttpProfilePostRepository) {
+      posts.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Re&Pair',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        textTheme: GoogleFonts.poppinsTextTheme(),
-      ),
-      home: AuthGate(
-        service: _accountService,
-        legalService: _legalService,
-        regionService: _regionService,
-        mainBuilder: (context, settings) => MainShell(settings: settings),
+    return RepairThemeScope(
+      controller: _themeController,
+      child: ValueListenableBuilder<ThemeMode>(
+        valueListenable: _themeController,
+        builder: (context, themeMode, _) {
+          return MaterialApp(
+            title: 'Re&Pair',
+            theme: RepairAppTheme.light(),
+            darkTheme: RepairAppTheme.dark(),
+            themeMode: themeMode,
+            // Barter dan Keranjang memakai package:flutter/material; dialog dan
+            // bottom sheet-nya butuh terjemahan serta tema Material yang selaras.
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            builder: (context, child) {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              return material.Theme(
+                data: RepairMaterialBridge.themeData(isDark: isDark),
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
+            home: AuthGate(
+              service: _accountService,
+              legalService: _legalService,
+              regionService: _regionService,
+              settingsService: _settingsService,
+              mainBuilder: (context, settings) => MainShell(
+                settings: settings,
+                postRepository: _postRepository,
+              ),
+            ),
+          );
+        },
       ),
     );
   }

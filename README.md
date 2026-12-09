@@ -42,47 +42,86 @@ Pada Re&Pair, seluruh transaksi akan dilaksanakan dalam bentuk barter/sukarela (
 
 ## MVP (Minimum Viable Product)
 1.  Halaman Login/Register dan Profil & Setting (PIC: Noe Andrew JM. Silalahi)
-Modul ini menangani pendaftaran, tampilan landing, login, Lengkapi Profil, dan Settings menyesuaikan layar mobile. Navbar bersama menampilkan Home, Cart, Posts, dan Settings; berada di bawah pada mobile.
+Modul ini menangani Register, Login (username/password atau Google), Lengkapi Profil, serta Profil & Pengaturan yang disesuaikan untuk layar mobile. Setelah masuk, navbar bersama di bagian bawah menampilkan tab Home, Cart, Posts, dan Settings. Header bersama di bagian atas memuat tombol mode terang/gelap (Emerald Pine).
 
 ### a. Alur Pengguna
-1. Pengguna membuka aplikasi mobile dan langsung melihat halaman Login (username dan password) dengan pilihan Register.
-2. Pengguna yang belum memiliki akun memilih Register, mengisi data pendaftaran, lalu mengirimkan formulir. Akun baru langsung masuk ke halaman utama.
-3. Pengguna memilih Login dan memasukkan username serta password. Sistem memvalidasi kredensial dan membuat sesi pengguna jika autentikasi berhasil.
-4. Pengguna melengkapi profil, termasuk domisili dan informasi media sosial yang dapat dihubungi untuk keperluan barter.
-5. Pengguna mengakses halaman Home, Cart, Posts, dan Settings melalui navbar di bagian bawah layar mobile.
-6. Pengguna membuka Settings untuk melihat data profil, mengubah informasi yang diperlukan, lalu menyimpan perubahan.
-7. Pengguna menekan tombol Logout untuk mengakhiri sesi dan kembali ke halaman Login.
+1. Pengguna membuka aplikasi dan melihat halaman Login. Halaman ini berisi form username dan password, tombol **Lanjutkan dengan Google**, dan tautan ke Register.
+2. Pengguna baru memilih **Register** dan cukup mengisi username, password, dan konfirmasi password. Email tidak diminta dan dapat diisi nanti di Profil & Pengaturan. Akun langsung dibuat, sesi dimulai, lalu aplikasi membuka **Lengkapi Profil**.
+3. Di **Lengkapi Profil**, pengguna dapat mengubah username, memilih lokasi dari daftar kota/kabupaten (BogorTech), dan memilih kategori barang favorit, lalu menekan **Simpan & Lanjutkan**. Pengguna juga dapat menekan **Lewati Dulu**.
+4. Pengguna yang sudah punya akun memilih **Login** dengan username (atau email) dan password, lalu langsung masuk ke halaman utama.
+5. Dengan **Lanjutkan dengan Google**, akun Google baru otomatis dibuatkan akun lalu diarahkan ke Lengkapi Profil. Akun yang sudah pernah masuk langsung menuju halaman utama tanpa mengisi apa pun, termasuk akun Register yang emailnya sama dengan email Google.
+6. Pengguna berpindah antara Home, Cart, Posts, dan Settings melalui navbar bawah.
+7. Tab **Settings** membuka **Profil & Pengaturan**: banner profil, data profil, statistik barter, dan kategori favorit. Pengguna dapat **Edit Profil**, mengatur **Preferensi**, mengubah password di **Keamanan**, atau **Hapus akun**.
+8. Pengguna menekan **Keluar dari Akun** untuk mengakhiri sesi dan kembali ke halaman Login.
 
 ### b. Detail CRUD
-- **Create:** Membuat akun baru melalui halaman Register dan membuat sesi autentikasi melalui halaman Login. Pengguna juga mengisi data profil awal melalui halaman Lengkapi Profil.
-- **Read:** Menampilkan data profil pengguna yang sedang login, termasuk identitas, domisili, dan informasi media sosial, melalui halaman Profil & Settings.
-- **Update:** Mengubah dan menyimpan data profil melalui halaman Lengkapi Profil atau Settings agar informasi pengguna tetap sesuai dengan kebutuhan barter.
-- **Delete:** Menghapus sesi autentikasi melalui tombol Logout sehingga pengguna perlu login kembali untuk mengakses fitur yang memerlukan autentikasi.
+- **Create:** Membuat akun baru melalui Register (username dan password) atau melalui Google. Sesi autentikasi dibuat melalui Login, Register, atau Google.
+- **Read:** Menampilkan profil pengguna yang sedang login di Profil & Pengaturan. Data yang ditampilkan meliputi identitas, email, domisili, kontak, kategori favorit, preferensi, jumlah barang yang sudah dibarter, dan reputasi. Aplikasi juga membaca daftar kota/kabupaten untuk pilihan lokasi serta teks Syarat & Ketentuan dan Kebijakan Privasi.
+- **Update:** Menyimpan data Lengkapi Profil, mengubah profil melalui Edit Profil, menyimpan preferensi (notifikasi email, visibilitas profil, bahasa), dan mengubah password.
+- **Delete:** Menghapus akun secara permanen melalui **Hapus akun**, dengan konfirmasi password atau verifikasi ulang akun Google. Menghapus sesi melalui **Keluar dari Akun**.
 
 ### c. Integrasi API Django REST Framework
 
-Flutter menggunakan API `accounts` di situs Django Re&Pair. Saat membuka modul, aplikasi mengambil profil dari sesi Django yang aktif. Sebelum mengirim formulir, aplikasi mengambil token CSRF melalui `GET /api/accounts/csrf/` (Django REST Framework) dan mengirimkannya bersama cookie sesi.
+Aplikasi Flutter memakai API `accounts` milik proyek Django Re&Pair, yang dibangun dengan Django REST Framework (`accounts/api_views.py`, `accounts/api_serializers.py`, `accounts/api_urls.py`). Data akun dan profil disimpan di database yang sama dengan situs web, sehingga akun yang dibuat di aplikasi dapat dipakai di web, begitu pula sebaliknya. Kode HTTP di Flutter berada di `lib/accounts/services/account_api_service.dart`.
 
-**Login**
+**Autentikasi sesi dan CSRF**
 
-Membuat sesi pengguna menggunakan *request* `POST /accounts/loginapp` untuk mengautentikasi username dan password yang diisi melalui halaman Login.
+- Login disimpan di cookie sesi Django (`sessionid`). Di Android/iOS, `AccountApiService` menyimpan cookie sendiri. Di Flutter Web, browser yang menyimpannya karena *request* dikirim dengan `withCredentials`.
+- Sebelum *request* `POST`/`PUT` pertama, aplikasi memanggil `GET /api/accounts/csrf/`, lalu mengirim token tersebut di header `X-CSRFToken`. Login, Register, dan Google mengembalikan `csrfToken` baru karena Django mengganti token saat login.
+- Respons `401` berarti sesi sudah berakhir, dan aplikasi kembali ke halaman Login. Error validasi (`400`) dikirim per field, misalnya `{"username": ["Username ini sudah digunakan..."]}`, lalu ditampilkan di form.
+- Modul lain (misalnya Posts) memakai `AccountApiService.moduleClient()` agar *request* mereka ikut membawa sesi dan token CSRF yang sama.
 
-**Register**
+**Register, Login, Google, dan Logout**
 
-Membuat akun baru menggunakan *request* `POST /accounts/registerapp` untuk mengirimkan data pendaftaran dari halaman Register ke backend.
+- `POST /api/accounts/register/` dengan body `{"username", "password"}` untuk membuat akun dan langsung memulai sesi (`201`).
+- `POST /api/accounts/login/` dengan body `{"username", "password"}` untuk memulai sesi. Field `username` juga menerima email.
+- `POST /api/accounts/google/` dengan body `{"id_token"}` (Android) atau `{"code"}` (popup Google di web). Django memverifikasi token tersebut ke Google, lalu memulai sesi. Field `new_account` di respons menentukan tujuan berikutnya: `true` ke Lengkapi Profil, `false` ke halaman utama.
+- `POST /api/accounts/logout/` untuk mengakhiri sesi.
 
-**Logout**
+Respons register, login, dan Google:
 
-Menggunakan *request* `POST /accounts/logoutapp` untuk mengakhiri sesi pengguna dan mengembalikan pengguna ke halaman Login.
+```json
+{
+  "csrfToken": "...",
+  "profile": {
+    "username": "noe", "email": "", "full_name": "", "domicile": "",
+    "domicile_code": "", "social_contact": "", "preferred_categories": [],
+    "is_complete": false
+  },
+  "new_account": true
+}
+```
 
-**Profil & Settings**
+`new_account` hanya dikirim oleh endpoint Google.
 
-- Menggunakan *request* `GET /accounts/profileapp` untuk mendapatkan data profil pengguna yang sedang login dan menampilkannya pada halaman Profil & Settings.
-- Menggunakan *request* `POST /accounts/profileapp` untuk mengirimkan data dari halaman Lengkapi Profil atau menyimpan perubahan profil melalui Settings, termasuk domisili dan informasi media sosial.
+**Profil dan Lengkapi Profil**
+
+- `GET /api/accounts/profile/` untuk membaca profil pengguna yang sedang login. Respons `401` berarti belum login. Endpoint ini dipakai saat aplikasi dibuka untuk melanjutkan sesi sebelumnya.
+- `GET /api/accounts/regions/?q=depok` untuk mencari kota/kabupaten (BogorTech) bagi pilihan lokasi. Responsnya berbentuk `{"results": [{"code", "label"}]}`.
+- `POST /api/accounts/profile/complete/` dengan body `{"username", "domicile", "domicile_code", "preferred_categories"}` untuk **Simpan & Lanjutkan** di Lengkapi Profil.
+- `POST /api/accounts/profile/skip/` untuk **Lewati Dulu**.
+
+**Profil & Pengaturan**
+
+- `GET /api/accounts/settings/` untuk mengambil seluruh isi halaman: data profil, `initials`, preferensi, status akun Google, `items_exchanged`, `reputation_percent`, dan aturan password.
+- `PUT /api/accounts/settings/profile/` dengan body `{"username", "full_name", "email", "domicile", "domicile_code", "preferred_categories", "birth_date", "social_contact"}` untuk **Edit Profil**.
+- `PUT /api/accounts/settings/preferences/` dengan body `{"email_notifications", "profile_visibility", "language"}` untuk **Simpan Preferensi**.
+- `POST /api/accounts/settings/password/` dengan body `{"old_password", "new_password1", "new_password2"}` untuk mengubah password. Sesi aplikasi tetap berlaku setelah password diubah.
+- `POST /api/accounts/settings/delete/` dengan body `{"password", "confirm": true}` untuk menghapus akun secara permanen. Akun Google tanpa password mengirim `{"confirm": true, "id_token"}` atau `{"confirm": true, "code"}` dari akun Google yang sama.
+
+Setiap aksi penyimpanan di Settings mengembalikan `{"detail": "<pesan berhasil>", "settings": {...}}`, sehingga halaman langsung diperbarui tanpa perlu dimuat ulang.
+
+**Syarat & Ketentuan dan Kebijakan Privasi**
+
+- `GET /api/legal/terms/` dan `GET /api/legal/privacy/` mengembalikan `{"slug", "title", "html"}`. Isinya dirender dari template yang sama dengan halaman `/terms/` dan `/privacy/` di web, sehingga teks di web dan aplikasi selalu sama.
 
 ### d. Menjalankan modul Akun
 
-Jalankan server Django dan aplikasi Flutter. Aplikasi dibuka di halaman Login; setelah login (atau setelah Lengkapi Profil untuk akun baru), aplikasi membuka halaman utama dengan navbar bawah (Home, Cart, Posts, Settings); tab **Settings** membuka Profil & Settings. Akun yang dibuat di Flutter tersimpan di database situs dan dapat digunakan untuk login kembali. Perintah untuk kedua terminal dan cara menguji alur lengkap tersedia di [README modul Akun](lib/accounts/README.md).
+1. Di folder proyek Django (`re&pair`), jalankan `python manage.py runserver 0.0.0.0:8000`. Alamat `0.0.0.0` diperlukan agar Android Emulator dapat menjangkaunya melalui `10.0.2.2`.
+2. Di folder proyek ini, jalankan `flutter run -d chrome --web-hostname=localhost --web-port=7357` untuk Chrome, atau `flutter run -d <id-emulator>` untuk Android.
+3. Alamat server dipilih otomatis. Build debug memakai `http://localhost:8000` (atau `http://10.0.2.2:8000` di Android Emulator), sedangkan build release memakai `https://noe-andrew-repair.pws.cs.ui.ac.id`. Alamat lain dapat diatur dengan `--dart-define=API_BASE_URL=https://alamat-backend`.
+
+Perintah lengkap, variabel `.env` (Google, BogorTech), dan cara menguji seluruh alur tersedia di [README modul Akun](lib/accounts/README.md).
 
 <hr>
 
@@ -167,6 +206,6 @@ Dengan modul ini, harapannya user bisa berinteraksi dengan user lainnya untuk me
 <br><br>
 
 ## Link Proyek
-**Link Figma:** https://www.figma.com/design/DECET1J0NLpkkESRoc5YL0/PBP-%7C-Re.Pair?node-id=0-1&t=ETOfeGihmOFiVStt-1
+**Link Figma:** https://www.figma.com/design/xoWZBK5aNBJkULwmxIkhpL/RePair-Mobile?m=auto&t=zjszmcAHWujcX56P-6
 
 **Link APK:** _menyusul_

@@ -64,7 +64,6 @@ class _SignedOut implements AccountService {
   @override
   Future<AccountProfile> register({
     required String username,
-    required String email,
     required String password,
   }) => throw UnimplementedError();
 
@@ -242,5 +241,49 @@ void main() {
     );
     expect(document.title, _termsTitle);
     expect(document.html, contains('Tentang RePair:'));
+  });
+
+  group('LegalApiService failures become messages for the page', () {
+    Future<String> failure(Future<http.Response> Function() respond) async {
+      final service = LegalApiService(
+        baseUrl: 'http://test.local/',
+        client: MockClient((_) => respond()),
+      );
+      try {
+        await service.document('terms');
+      } on AccountApiException catch (error) {
+        return error.message;
+      } finally {
+        service.close();
+      }
+      fail('document() should have failed');
+    }
+
+    test('an unreachable server names the address', () async {
+      expect(
+        await failure(() async => throw http.ClientException('offline')),
+        contains('http://test.local'),
+      );
+    });
+
+    test('a missing document shows the status code', () async {
+      expect(
+        await failure(() async => http.Response('Not found', 404)),
+        'Dokumen belum dapat dimuat (kode 404).',
+      );
+    });
+
+    test('an unexpected body is reported as a format problem', () async {
+      for (final body in [
+        '<html></html>',
+        jsonEncode({'slug': 'terms'}),
+      ]) {
+        expect(
+          await failure(() async => http.Response(body, 200)),
+          'Format dokumen dari server tidak sesuai.',
+          reason: body,
+        );
+      }
+    });
   });
 }

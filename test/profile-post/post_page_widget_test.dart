@@ -7,11 +7,10 @@ import 'package:repair_mobile/profile-post/services/demo_profile_post_repository
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/widgets/repair_bottom_navbar.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 Widget _wrapPage(Widget child) {
-  return MaterialApp(
-    home: child,
-  );
+  return MaterialApp(home: child);
 }
 
 Future<void> _pumpPage(
@@ -32,153 +31,177 @@ Future<void> _pumpPage(
 
   await tester.pumpWidget(
     _wrapPage(
-      PostPage(
-        repository: repository,
-        onNavTabSelected: onNavTabSelected,
-      ),
+      PostPage(repository: repository, onNavTabSelected: onNavTabSelected),
     ),
   );
   await tester.pumpAndSettle();
 }
 
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
-  await tester.ensureVisible(finder);
+  final scrollables = find.ancestor(
+    of: finder,
+    matching: find.byType(Scrollable),
+  );
+  if (scrollables.evaluate().isNotEmpty) {
+    // Keep tapped controls clear of the floating RepairHeaderBar and
+    // RepairBottomNavBar instead of aligning them to y = 0 under the header.
+    await Scrollable.ensureVisible(tester.element(finder), alignment: 0.35);
+  } else {
+    await tester.ensureVisible(finder);
+  }
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('renders header, banner, grid, navbar, and supports search + filter + pagination', (
-    tester,
-  ) async {
-    final repo = DemoProfilePostRepository();
-    RepairNavTab? tappedTab;
-    await _pumpPage(
-      tester,
-      repository: repo,
-      onNavTabSelected: (tab) => tappedTab = tab,
-    );
+  testWidgets(
+    'renders header, banner, grid, navbar, and supports search + filter + pagination',
+    (tester) async {
+      final repo = DemoProfilePostRepository();
+      RepairNavTab? tappedTab;
+      await _pumpPage(
+        tester,
+        repository: repo,
+        onNavTabSelected: (tab) => tappedTab = tab,
+      );
 
-    expect(find.text('Rasya Noe Aisha'), findsOneWidget);
-    expect(find.text('6 posts'), findsOneWidget);
-    expect(find.text('Barang yang Anda Unggah'), findsOneWidget);
-    expect(find.text('Eiger Backpack 25L'), findsOneWidget);
+      expect(find.text('Rasya Noe Aisha'), findsOneWidget);
+      expect(find.text('6 posts'), findsOneWidget);
+      expect(find.text('Barang yang Anda Unggah'), findsOneWidget);
+      expect(find.text('Eiger Backpack 25L'), findsOneWidget);
 
-    // 4-tab web navbar items present.
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Cart'), findsOneWidget);
-    expect(find.text('Posts'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
+      // 4-tab web navbar items present.
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Cart'), findsOneWidget);
+      expect(find.text('Posts'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('nav_tab_cart')));
-    await tester.pumpAndSettle();
-    expect(tappedTab, RepairNavTab.cart);
+      await tester.tap(find.byKey(const ValueKey('nav_tab_cart')));
+      await tester.pumpAndSettle();
+      expect(tappedTab, RepairNavTab.cart);
 
-    // Period stats switch works.
-    await tester.tap(find.byKey(const ValueKey('stats_period_M')));
-    await tester.pumpAndSettle();
-    expect(find.text('5 posts'), findsOneWidget);
+      // Period stats switch works.
+      await tester.tap(find.byKey(const ValueKey('stats_period_M')));
+      await tester.pumpAndSettle();
+      expect(find.text('5 posts'), findsOneWidget);
 
-    // Scroll CustomScrollView down to trigger infinite-scroll / page 2 load.
-    final mainScrollable = find.descendant(
-      of: find.byType(CustomScrollView),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      find.text('Raket Badminton Carbon'),
-      220,
-      scrollable: mainScrollable.first,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Raket Badminton Carbon'), findsOneWidget);
+      // Scroll CustomScrollView down to trigger infinite-scroll / page 2 load.
+      final mainScrollable = find.descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Raket Badminton Carbon'),
+        220,
+        scrollable: mainScrollable.first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Raket Badminton Carbon'), findsOneWidget);
 
-    // Scroll back up to filter controls and open Filter sheet.
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
-    await tester.pumpAndSettle();
-    await _tapVisible(tester, find.byKey(const ValueKey('open_filter_sheet_btn')));
-    await _tapVisible(tester, find.byKey(const ValueKey('filter_status_NEGOTIATING')));
-    await _tapVisible(tester, find.byKey(const ValueKey('filter_apply_btn')));
+      // Scroll back up to filter controls and open Filter sheet.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 600));
+      await tester.pumpAndSettle();
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('open_filter_sheet_btn')),
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('filter_status_NEGOTIATING')),
+      );
+      await _tapVisible(tester, find.byKey(const ValueKey('filter_apply_btn')));
 
-    expect(find.text('Botol Minum Insulated 750ml'), findsOneWidget);
-    expect(find.text('Eiger Backpack 25L'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Botol Minum Insulated 750ml'), findsOneWidget);
+      expect(find.text('Eiger Backpack 25L'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('supports create, edit, and delete post with confirmation modal and toast', (
-    tester,
-  ) async {
-    final repo = DemoProfilePostRepository();
-    await _pumpPage(tester, repository: repo);
+  testWidgets(
+    'supports create, edit, and delete post with confirmation modal and toast',
+    (tester) async {
+      final repo = DemoProfilePostRepository();
+      await _pumpPage(tester, repository: repo);
 
-    // Open Add form via FAB.
-    await tester.tap(find.byKey(const ValueKey('create_post_fab')));
-    await tester.pumpAndSettle();
-    expect(find.text('Tambah Barang'), findsOneWidget);
+      // Open Add form via FAB.
+      await tester.tap(find.byKey(const ValueKey('create_post_fab')));
+      await tester.pumpAndSettle();
+      expect(find.text('Tambah Barang'), findsOneWidget);
 
-    // Empty submit shows validators.
-    await _tapVisible(tester, find.byKey(const ValueKey('post_form_submit')));
-    expect(find.text('Nama barang wajib diisi.'), findsOneWidget);
+      // Empty submit shows validators.
+      await _tapVisible(tester, find.byKey(const ValueKey('post_form_submit')));
+      expect(find.text('Nama barang wajib diisi.'), findsOneWidget);
 
-    // Fill valid fields matching server requirements.
-    await tester.enterText(
-      find.byKey(const ValueKey('post_form_title')),
-      'Mousepad Deskmat',
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('post_form_description')),
-      'Ukuran 90x40cm masih sangat bersih',
-    );
-    await _tapVisible(tester, find.byKey(const ValueKey('post_form_category')));
-    await _tapVisible(tester, find.text('Elektronik').last);
-    await tester.enterText(
-      find.byKey(const ValueKey('post_form_replacement')),
-      'Keycaps PBT',
-    );
-    await _tapVisible(tester, find.byKey(const ValueKey('post_form_submit')));
+      // Fill valid fields matching server requirements.
+      await tester.enterText(
+        find.byKey(const ValueKey('post_form_title')),
+        'Mousepad Deskmat',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('post_form_description')),
+        'Ukuran 90x40cm masih sangat bersih',
+      );
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('post_form_category')),
+      );
+      await _tapVisible(tester, find.text('Elektronik').last);
+      await tester.enterText(
+        find.byKey(const ValueKey('post_form_replacement')),
+        'Keycaps PBT',
+      );
+      await _tapVisible(tester, find.byKey(const ValueKey('post_form_submit')));
 
-    expect(find.textContaining('berhasil ditambahkan'), findsOneWidget);
-    // Let the floating toast clear before tapping the top post card.
-    await tester.pump(const Duration(seconds: 4));
-    expect(find.text('Mousepad Deskmat'), findsOneWidget);
-    expect(find.text('7 posts'), findsOneWidget);
+      expect(find.textContaining('berhasil ditambahkan'), findsOneWidget);
+      // Let the floating toast clear before tapping the top post card.
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('Mousepad Deskmat'), findsOneWidget);
+      expect(find.text('7 posts'), findsOneWidget);
 
-    // Open detail of created post and edit it.
-    await _tapVisible(tester, find.text('Mousepad Deskmat'));
-    await _tapVisible(tester, find.byKey(const ValueKey('detail_edit_btn')));
-    expect(find.text('Edit Barang'), findsOneWidget);
+      // Open detail of created post and edit it.
+      await _tapVisible(tester, find.text('Mousepad Deskmat'));
+      await _tapVisible(tester, find.byKey(const ValueKey('detail_edit_btn')));
+      expect(find.text('Edit Barang'), findsOneWidget);
 
-    await tester.enterText(
-      find.byKey(const ValueKey('post_form_title')),
-      'Deskmat XXL',
-    );
-    await _tapVisible(tester, find.byKey(const ValueKey('post_form_submit')));
-    expect(find.textContaining('berhasil diperbarui'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 4));
-    expect(find.text('Deskmat XXL'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('post_form_title')),
+        'Deskmat XXL',
+      );
+      await _tapVisible(tester, find.byKey(const ValueKey('post_form_submit')));
+      expect(find.textContaining('berhasil diperbarui'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.text('Deskmat XXL'), findsOneWidget);
 
-    // Delete via Confirmation Modal.
-    await _tapVisible(tester, find.byKey(const ValueKey('detail_delete_btn')));
-    expect(
-      find.text('Apakah anda yakin ingin menghapus barang ini?'),
-      findsOneWidget,
-    );
-    expect(
-      find.text('Barang yang sudah dihapus tidak dapat dikembalikan.'),
-      findsOneWidget,
-    );
+      // Delete via Confirmation Modal.
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('detail_delete_btn')),
+      );
+      expect(
+        find.text('Apakah anda yakin ingin menghapus barang ini?'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Barang yang sudah dihapus tidak dapat dikembalikan.'),
+        findsOneWidget,
+      );
 
-    await _tapVisible(tester, find.byKey(const ValueKey('confirm_dialog_submit')));
-    expect(find.text('Deskmat XXL'), findsNothing);
-    // Scroll back up so the profile banner stats are visible.
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
-    await tester.pumpAndSettle();
-    expect(find.text('6 posts'), findsOneWidget);
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('confirm_dialog_submit')),
+      );
+      expect(find.text('Deskmat XXL'), findsNothing);
+      // Scroll back up so the profile banner stats are visible.
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
+      await tester.pumpAndSettle();
+      expect(find.text('6 posts'), findsOneWidget);
 
-    // Pump past toast duration so no timer stays active.
-    await tester.pump(const Duration(seconds: 4));
-    expect(tester.takeException(), isNull);
-  });
+      // Pump past toast duration so no timer stays active.
+      await tester.pump(const Duration(seconds: 4));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('supports lock offer, complete barter, and review submission', (
     tester,
@@ -187,7 +210,10 @@ void main() {
     await _pumpPage(tester, repository: repo);
 
     await _tapVisible(tester, find.text('Eiger Backpack 25L'));
-    await _tapVisible(tester, find.byKey(const ValueKey('detail_lock_barter_btn')));
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('detail_lock_barter_btn')),
+    );
     expect(find.text('Pilih Penawar'), findsOneWidget);
     expect(find.text('Noe Andrew'), findsOneWidget);
 
@@ -195,12 +221,21 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     expect(find.text('Penawar Terpilih'), findsOneWidget);
 
-    await _tapVisible(tester, find.byKey(const ValueKey('detail_complete_btn')));
-    await _tapVisible(tester, find.byKey(const ValueKey('confirm_dialog_submit')));
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('detail_complete_btn')),
+    );
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('confirm_dialog_submit')),
+    );
     await tester.pump(const Duration(seconds: 4));
     expect(find.text('Sudah Dibarter'), findsOneWidget);
 
-    await _tapVisible(tester, find.byKey(const ValueKey('detail_open_review_btn')));
+    await _tapVisible(
+      tester,
+      find.byKey(const ValueKey('detail_open_review_btn')),
+    );
     await tester.enterText(
       find.byKey(const ValueKey('review_comment_input')),
       'Transaksi lancar!',
@@ -212,27 +247,81 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('handles narrow phone layout without overflow and shows auth error state', (
+  testWidgets(
+    'handles narrow phone layout without overflow and shows auth error state',
+    (tester) async {
+      await _pumpPage(
+        tester,
+        repository: DemoProfilePostRepository(),
+        size: const Size(320, 640),
+        textScale: 1.3,
+      );
+      expect(find.text('Eiger Backpack 25L'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final authClient = MockClient(
+        (_) async => http.Response('Forbidden', 403),
+      );
+      await _pumpPage(
+        tester,
+        repository: HttpProfilePostRepository(client: authClient),
+      );
+      expect(
+        find.text(
+          'Silakan login terlebih dahulu untuk mengakses daftar post Anda.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Buka Pengaturan Akun'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'keeps bottom navbar centered and width-capped on wide viewports',
+    (tester) async {
+      await _pumpPage(
+        tester,
+        repository: DemoProfilePostRepository(),
+        size: const Size(1024, 800),
+      );
+
+      final navRow = find.descendant(
+        of: find.byType(RepairBottomNavBar),
+        matching: find.byType(Row),
+      );
+      expect(navRow, findsOneWidget);
+      final rowRect = tester.getRect(navRow);
+      // 8px horizontal padding + 4 * 112px max tab width = 456px.
+      expect(rowRect.width, lessThanOrEqualTo(456));
+      expect(rowRect.center.dx, closeTo(512, 1));
+    },
+  );
+
+  testWidgets('renders PostPage cleanly in Emerald Pine dark mode', (
     tester,
   ) async {
-    await _pumpPage(
-      tester,
-      repository: DemoProfilePostRepository(),
-      size: const Size(320, 640),
-      textScale: 1.3,
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(400, 820);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: RepairAppTheme.light(),
+        darkTheme: RepairAppTheme.dark(),
+        themeMode: ThemeMode.dark,
+        home: PostPage(repository: DemoProfilePostRepository()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
+      RepairPalette.darkScaffold,
     );
     expect(find.text('Eiger Backpack 25L'), findsOneWidget);
     expect(tester.takeException(), isNull);
-
-    final authClient = MockClient((_) async => http.Response('Forbidden', 403));
-    await _pumpPage(
-      tester,
-      repository: HttpProfilePostRepository(client: authClient),
-    );
-    expect(
-      find.text('Silakan login terlebih dahulu untuk mengakses daftar post Anda.'),
-      findsOneWidget,
-    );
-    expect(find.text('Buka Pengaturan Akun'), findsOneWidget);
   });
 }

@@ -88,8 +88,11 @@ class _ReviewDialogBodyState extends State<_ReviewDialogBody> {
 
   @override
   Widget build(BuildContext context) {
+    final textPrimary = ProfilePostColors.textPrimaryOf(context);
+    final muted = ProfilePostColors.mutedTextOf(context);
+
     return Dialog(
-      backgroundColor: ProfilePostColors.white,
+      backgroundColor: ProfilePostColors.surfaceOf(context),
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
@@ -105,10 +108,10 @@ class _ReviewDialogBodyState extends State<_ReviewDialogBody> {
               children: [
                 Text(
                   'Beri Ulasan ke ${widget.partnerName}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: ProfilePostColors.black,
+                    color: textPrimary,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -125,9 +128,7 @@ class _ReviewDialogBodyState extends State<_ReviewDialogBody> {
                             ? Icons.star_rounded
                             : Icons.star_outline_rounded,
                         size: 32,
-                        color: selected
-                            ? ProfilePostColors.starAmber
-                            : ProfilePostColors.mutedGrey,
+                        color: selected ? ProfilePostColors.starAmber : muted,
                       ),
                     );
                   }),
@@ -135,20 +136,20 @@ class _ReviewDialogBodyState extends State<_ReviewDialogBody> {
                 Center(
                   child: Text(
                     _ratingLabels[_rating] ?? '',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: ProfilePostColors.textBody,
+                      color: ProfilePostColors.textBodyOf(context),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'Komentar',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: ProfilePostColors.black,
+                    color: textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -157,7 +158,9 @@ class _ReviewDialogBodyState extends State<_ReviewDialogBody> {
                   controller: _commentCtrl,
                   minLines: 3,
                   maxLines: 4,
+                  style: TextStyle(color: textPrimary, fontSize: 13.5),
                   decoration: ProfilePostStyles.filledInput(
+                    context: context,
                     hintText: 'Tulis pengalaman barter Anda',
                   ),
                   validator: (value) {
@@ -172,15 +175,16 @@ class _ReviewDialogBodyState extends State<_ReviewDialogBody> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     FilledButton(
-                      style: ProfilePostStyles.dangerButton(),
-                      onPressed:
-                          _submitting ? null : () => Navigator.of(context).pop(),
+                      style: ProfilePostStyles.dangerButton(context: context),
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.of(context).pop(),
                       child: const Text('Batal'),
                     ),
                     const SizedBox(width: 10),
                     FilledButton(
                       key: const ValueKey('review_submit_btn'),
-                      style: ProfilePostStyles.primaryButton(),
+                      style: ProfilePostStyles.primaryButton(context: context),
                       onPressed: _submitting ? null : _submit,
                       child: Text(_submitting ? 'Mengirim...' : 'Kirim'),
                     ),

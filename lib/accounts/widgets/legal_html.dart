@@ -3,6 +3,7 @@ import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Renders the web's legal page body with the `.brand-legal-*` styles.
@@ -61,9 +62,13 @@ class _LegalHtmlState extends State<LegalHtml> {
   @override
   Widget build(BuildContext context) {
     final compact = Brand.isCompact(context);
+    final ink = RepairPalette.isDark(context)
+        ? RepairPalette.darkTextPrimary
+        : _ink;
+    final linkColor = RepairPalette.brandGreen(context);
     final blocks = <Widget>[];
     for (final node in html_parser.parseFragment(widget.html).nodes) {
-      _addBlocks(node, blocks, compact);
+      _addBlocks(node, blocks, compact, ink, linkColor);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -71,42 +76,49 @@ class _LegalHtmlState extends State<LegalHtml> {
     );
   }
 
-  void _addBlocks(dom.Node node, List<Widget> blocks, bool compact) {
+  void _addBlocks(
+    dom.Node node,
+    List<Widget> blocks,
+    bool compact,
+    Color ink,
+    Color linkColor,
+  ) {
     if (node is! dom.Element) return;
     switch (node.localName) {
       case 'p':
         final classes = node.classes;
         final (style, align, gap) = classes.contains('brand-legal-meta')
             ? (
-                _style(compact ? 12 : 14, FontWeight.w800),
+                _style(compact ? 12 : 14, FontWeight.w800, color: ink),
                 TextAlign.center,
                 compact ? 18.0 : 24.0,
               )
             : classes.contains('brand-legal-intro')
             ? (
-                _style(compact ? 14 : 16, FontWeight.w800),
+                _style(compact ? 14 : 16, FontWeight.w800, color: ink),
                 TextAlign.center,
                 26.0,
               )
             : (
-                _style(compact ? 14 : 16, widget.contentWeight),
+                _style(compact ? 14 : 16, widget.contentWeight, color: ink),
                 TextAlign.start,
                 18.0,
               );
-        blocks.add(_paragraph(node, style, align, bottom: gap));
+        blocks.add(_paragraph(node, style, align, linkColor, bottom: gap));
       case 'h2':
         blocks.add(
           _paragraph(
             node,
-            _style(compact ? 18 : 20, FontWeight.w800, height: 1.4),
+            _style(compact ? 18 : 20, FontWeight.w800, color: ink, height: 1.4),
             TextAlign.start,
+            linkColor,
             top: 10,
             bottom: 12,
           ),
         );
       default:
         for (final child in node.nodes) {
-          _addBlocks(child, blocks, compact);
+          _addBlocks(child, blocks, compact, ink, linkColor);
         }
     }
   }
@@ -114,12 +126,13 @@ class _LegalHtmlState extends State<LegalHtml> {
   Widget _paragraph(
     dom.Element element,
     TextStyle style,
-    TextAlign align, {
+    TextAlign align,
+    Color linkColor, {
     double top = 0,
     required double bottom,
   }) {
     final spans = <TextSpan>[];
-    _addSpans(element, style, spans);
+    _addSpans(element, style, spans, linkColor: linkColor);
     // HTML menggabungkan spasi; buang spasi di awal dan akhir paragraf.
     if (spans.isNotEmpty) {
       spans.first = _withText(spans.first, spans.first.text!.trimLeft());
@@ -135,6 +148,7 @@ class _LegalHtmlState extends State<LegalHtml> {
     dom.Node node,
     TextStyle style,
     List<TextSpan> spans, {
+    required Color linkColor,
     String? href,
   }) {
     if (node is dom.Text) {
@@ -166,7 +180,7 @@ class _LegalHtmlState extends State<LegalHtml> {
       case 'a':
         childHref = node.attributes['href'];
         childStyle = style.copyWith(
-          color: Brand.greenDark,
+          color: linkColor,
           decoration: TextDecoration.underline,
         );
       case 'br':
@@ -174,7 +188,13 @@ class _LegalHtmlState extends State<LegalHtml> {
         return;
     }
     for (final child in node.nodes) {
-      _addSpans(child, childStyle, spans, href: childHref);
+      _addSpans(
+        child,
+        childStyle,
+        spans,
+        linkColor: linkColor,
+        href: childHref,
+      );
     }
   }
 
@@ -184,7 +204,8 @@ class _LegalHtmlState extends State<LegalHtml> {
   static TextStyle _style(
     double size,
     FontWeight weight, {
+    required Color color,
     double height = 1.458,
   }) =>
-      Brand.text(size, weight, color: _ink, letterSpacing: .6, height: height);
+      Brand.text(size, weight, color: color, letterSpacing: .6, height: height);
 }

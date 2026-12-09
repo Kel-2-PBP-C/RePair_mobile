@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// Design tokens for the Re&Pair Profile Post module.
 ///
-/// Combines the shared base palette with the brand gradients and status colors
-/// from the Re&Pair web application and mobile Figma specification.
+/// Combines the shared base palette with the Emerald Pine dark-mode overrides
+/// from [RepairPalette].
 abstract final class ProfilePostColors {
   static const Color white = Color(0xFFFFFFFF);
   static const Color offWhite = Color(0xFFFCFFFE);
@@ -38,13 +39,90 @@ abstract final class ProfilePostColors {
     end: Alignment.bottomRight,
     colors: [brandGreenLight, Color(0xFF1A7F4B), brandGreen],
   );
+
+  static bool isDark(BuildContext context) => RepairPalette.isDark(context);
+
+  static Color pageBackgroundOf(BuildContext context) =>
+      RepairPalette.scaffoldBg(context);
+
+  static Color surfaceOf(BuildContext context) =>
+      RepairPalette.surface(context);
+
+  static Color offWhiteOf(BuildContext context) =>
+      RepairPalette.surfaceElevated(context);
+
+  static Color inputFillOf(BuildContext context) =>
+      RepairPalette.inputFill(context);
+
+  static Color borderOf(BuildContext context) => RepairPalette.border(context);
+
+  static Color textPrimaryOf(BuildContext context) =>
+      RepairPalette.textPrimary(context);
+
+  static Color textBodyOf(BuildContext context) =>
+      RepairPalette.textBody(context);
+
+  static Color mutedTextOf(BuildContext context) =>
+      isDark(context) ? RepairPalette.darkTextMuted : mutedGrey;
+
+  /// Foreground green (links, icons, outlined buttons, active nav labels).
+  static Color brandGreenOf(BuildContext context) =>
+      RepairPalette.brandGreen(context);
+
+  /// Deep emerald fill used for buttons that carry white text.
+  static Color brandFillOf(BuildContext context) =>
+      RepairPalette.brandFill(context);
+
+  static Color brandGreenSoftOf(BuildContext context) =>
+      RepairPalette.brandGreenSoft(context);
+
+  static Color dangerFillOf(BuildContext context) =>
+      RepairPalette.dangerFill(context);
+
+  static Color dangerTextOf(BuildContext context) =>
+      RepairPalette.dangerText(context);
+
+  static Color dangerSoftOf(BuildContext context) =>
+      RepairPalette.dangerSoft(context);
+
+  static Color successBadgeBgOf(BuildContext context) =>
+      isDark(context) ? const Color(0xFF183826) : successBadgeBg;
+
+  static Color negotiatingBgOf(BuildContext context) =>
+      isDark(context) ? RepairPalette.darkNegotiatingBg : negotiatingAmberBg;
+
+  static Color negotiatingTextOf(BuildContext context) =>
+      isDark(context) ? RepairPalette.darkNegotiatingText : negotiatingAmber;
+
+  static Color barteredBgOf(BuildContext context) =>
+      isDark(context) ? RepairPalette.darkBarteredBg : barteredBg;
+
+  static Color barteredTextOf(BuildContext context) =>
+      isDark(context) ? RepairPalette.darkTextMuted : barteredText;
+
+  static LinearGradient bannerGradientOf(BuildContext context) =>
+      RepairPalette.bannerGradient(context);
+
+  static Color imagePlaceholderBgOf(BuildContext context) =>
+      isDark(context) ? const Color(0xFF1A241E) : const Color(0xFFF3F4F6);
+
+  static Color filterYellowForegroundOf(BuildContext context) =>
+      isDark(context) ? const Color(0xFF14140F) : white;
 }
 
 /// Shared button and input styles matching the Re&Pair design system.
 abstract final class ProfilePostStyles {
-  static ButtonStyle primaryButton({Color backgroundColor = ProfilePostColors.brandGreen}) {
+  static ButtonStyle primaryButton({
+    BuildContext? context,
+    Color? backgroundColor,
+  }) {
+    final bg =
+        backgroundColor ??
+        (context != null
+            ? ProfilePostColors.brandFillOf(context)
+            : ProfilePostColors.brandGreen);
     return FilledButton.styleFrom(
-      backgroundColor: backgroundColor,
+      backgroundColor: bg,
       foregroundColor: ProfilePostColors.white,
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -52,28 +130,47 @@ abstract final class ProfilePostStyles {
     );
   }
 
-  static ButtonStyle dangerButton() {
-    return primaryButton(backgroundColor: ProfilePostColors.dangerRed);
+  static ButtonStyle dangerButton({BuildContext? context}) {
+    return primaryButton(
+      context: context,
+      backgroundColor: context != null
+          ? ProfilePostColors.dangerFillOf(context)
+          : ProfilePostColors.dangerRed,
+    );
   }
 
   static InputDecoration filledInput({
+    BuildContext? context,
     String? hintText,
     Widget? prefixIcon,
     Widget? suffixIcon,
     String? suffixText,
   }) {
+    final fill = context != null
+        ? ProfilePostColors.inputFillOf(context)
+        : ProfilePostColors.inputFill;
+    final muted = context != null
+        ? ProfilePostColors.mutedTextOf(context)
+        : ProfilePostColors.mutedGrey;
+    final bodyText = context != null
+        ? ProfilePostColors.textBodyOf(context)
+        : ProfilePostColors.textBody;
+    final focusColor = context != null
+        ? ProfilePostColors.brandGreenOf(context)
+        : ProfilePostColors.brandGreen;
+    final errorColor = context != null
+        ? ProfilePostColors.dangerTextOf(context)
+        : ProfilePostColors.dangerRed;
+
     return InputDecoration(
       hintText: hintText,
-      hintStyle: const TextStyle(color: ProfilePostColors.mutedGrey, fontSize: 13),
+      hintStyle: TextStyle(color: muted, fontSize: 13),
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       suffixText: suffixText,
-      suffixStyle: const TextStyle(
-        color: ProfilePostColors.textBody,
-        fontWeight: FontWeight.w600,
-      ),
+      suffixStyle: TextStyle(color: bodyText, fontWeight: FontWeight.w600),
       filled: true,
-      fillColor: ProfilePostColors.inputFill,
+      fillColor: fill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -85,15 +182,15 @@ abstract final class ProfilePostStyles {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: ProfilePostColors.brandGreen, width: 1.5),
+        borderSide: BorderSide(color: focusColor, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: ProfilePostColors.dangerRed, width: 1.2),
+        borderSide: BorderSide(color: errorColor, width: 1.2),
       ),
       focusedErrorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: ProfilePostColors.dangerRed, width: 1.5),
+        borderSide: BorderSide(color: errorColor, width: 1.5),
       ),
     );
   }

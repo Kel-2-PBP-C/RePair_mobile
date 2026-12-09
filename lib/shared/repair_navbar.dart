@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// The four pages of the shared navbar, in the web's order
 /// (`core/context_processors.py`).
@@ -30,15 +31,16 @@ class RepairNavbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+      decoration: BoxDecoration(
+        color: RepairPalette.surface(context),
+        border: Border(top: BorderSide(color: RepairPalette.border(context))),
         // box-shadow: 0 -8px 24px -14px rgb(17 24 39 / 22%)
         boxShadow: [
           BoxShadow(
-            color: Color(0x38111827),
-            offset: Offset(0, -8),
+            color: isDark ? const Color(0x66000000) : const Color(0x38111827),
+            offset: const Offset(0, -8),
             blurRadius: 24,
             spreadRadius: -14,
           ),
@@ -93,18 +95,19 @@ class _NavItem extends StatefulWidget {
 }
 
 class _NavItemState extends State<_NavItem> {
-  static const _activeColor = Color(0xFF005A32);
-  static const _inactiveColor = Color(0xFF6B7280);
   bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.active ? _activeColor : _inactiveColor;
-    // Pill terisi untuk halaman aktif (#E6F3EB) dan saat ditekan (#E5E7EB).
+    final isDark = RepairPalette.isDark(context);
+    final color = widget.active
+        ? RepairPalette.brandGreen(context)
+        : RepairPalette.textMuted(context);
+    // Pill terisi untuk halaman aktif dan saat ditekan.
     final pill = widget.active
-        ? const Color(0xFFE6F3EB)
+        ? RepairPalette.brandGreenSoft(context)
         : _pressed
-        ? const Color(0xFFE5E7EB)
+        ? (isDark ? const Color(0xFF25352C) : const Color(0xFFE5E7EB))
         : Colors.transparent;
 
     return Semantics(
