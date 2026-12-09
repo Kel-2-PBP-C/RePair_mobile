@@ -123,6 +123,32 @@ Setiap aksi penyimpanan di Settings mengembalikan `{"detail": "<pesan berhasil>"
 
 Perintah lengkap, variabel `.env` (Google, BogorTech), dan cara menguji seluruh alur tersedia di [README modul Akun](lib/accounts/README.md).
 
+### e. AI Disclosure
+
+**1. Tools**
+- Claude Sonnet 5.5 (claude.ai, web): alat utama.
+- Claude Opus 5.5 (Claude Code di aplikasi Claude Desktop): membuat video promosi.
+- GPT-6 Sol (VS Code).
+
+**2. Prompt Strategy**
+- Merancang alur tech stack serta integrasi web dan app.
+- Menanyakan cara integrasi CI/CD.
+- Membuat video promosi dengan bantuan skill dari repo GitHub [HyperFrames](https://github.com/heygen-com/hyperframes).
+
+**3. Prompting Log**
+- Membentuk struktur proyek: https://claude.ai/chat/2d364f31-92fb-499b-9eaa-92119de810d9
+- Menanyakan cara integrasi CD: https://claude.ai/chat/52297ab6-20fa-4e0e-9bb3-282ecda3ec21 dan https://claude.ai/chat/56659c6d-aa10-4961-b9fb-f088c00cd4ee
+- Bug fixing: GPT-6 Sol (dalam session VS Code).
+
+### f. Kontribusi di luar modul saya
+
+1. Navbar bersama: sendiri.
+2. Pull request dan pengecekannya: bersama Dzaki.
+3. Integrasi seluruh API: sendiri.
+4. CI/CD: sendiri.
+5. Video promosi: sendiri.
+6. Membantu anggota lain menyelesaikan bagiannya: bersama Dzaki (terutama Dzaki, *shoutout to the most patient man on this team*).
+
 <hr>
 
 2. Modul Barter / Main Page (PIC: Aisha Ibnaty Zahira)
@@ -208,4 +234,6 @@ Dengan modul ini, harapannya user bisa berinteraksi dengan user lainnya untuk me
 ## Link Proyek
 **Link Figma:** https://www.figma.com/design/xoWZBK5aNBJkULwmxIkhpL/RePair-Mobile?m=auto&t=zjszmcAHWujcX56P-6
 
-**Link APK:** _menyusul_
+**Link APK:** https://github.com/Kel-2-PBP-C/RePair_mobile/releases/latest (unduh langsung: https://github.com/Kel-2-PBP-C/RePair_mobile/releases/latest/download/app-release.apk). APK dibangun dan dirilis otomatis oleh GitHub Actions setiap ada push ke `main`.
+
+**Link Video:** https://youtu.be/Hl6I0fvBpt4 
