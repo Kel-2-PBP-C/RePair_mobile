@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart' as material;
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/barter/barter_api_service.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
 import 'package:repair_mobile/cart/screens/cart_page.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
@@ -15,6 +17,9 @@ class MainShell extends StatefulWidget {
     super.key,
     required this.settings,
     required this.postRepository,
+    this.barterBaseUrl,
+    this.barterAuthProvider,
+    this.barterClient,
   });
 
   /// Profil & Pengaturan from the accounts module.
@@ -22,6 +27,15 @@ class MainShell extends StatefulWidget {
 
   /// Profile Post data, sent with the signed-in session.
   final ProfilePostRepository postRepository;
+
+  /// Base URL backend untuk Home (`BarterPage`).
+  final String? barterBaseUrl;
+
+  /// Penyedia sesi login untuk Home (`BarterPage`).
+  final BarterAuthProvider? barterAuthProvider;
+
+  /// HTTP client bersama sesi login untuk Home (`BarterPage`).
+  final http.Client? barterClient;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -38,6 +52,9 @@ class _MainShellState extends State<MainShell> {
       RepairTab.home => _MaterialModule(
         child: BarterPage(
           showAppBar: false,
+          baseUrl: widget.barterBaseUrl,
+          authProvider: widget.barterAuthProvider,
+          client: widget.barterClient,
           postRepository: widget.postRepository,
         ),
       ),

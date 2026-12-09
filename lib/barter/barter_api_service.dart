@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
 // Endpoint DRF list & create barang (lihat add_items/urls.py di Django).
@@ -159,8 +160,10 @@ class BarterApiService {
 
     if (write) {
       headers['Content-Type'] = 'application/json; charset=UTF-8';
-      // Django mengecek Referer untuk request HTTPS (misalnya PWS).
-      headers['Referer'] = '$baseUrl/';
+      // Django mengecek Referer untuk request HTTPS; browser menolak header ini di web.
+      if (!kIsWeb) {
+        headers['Referer'] = '$baseUrl/';
+      }
     }
     if (auth != null) {
       final cookie = auth.cookieHeader;
