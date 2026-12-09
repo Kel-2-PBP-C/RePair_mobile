@@ -35,7 +35,7 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
   Future<String?> _resolveToken() async {
     if (widget.getToken != null) return widget.getToken!();
     if (_envDevToken.isNotEmpty) return _envDevToken;
-    // TODO: ganti TokenStore.read setelah login siap
+    // TODO: Zaki boleh tolong ganti TokenStore.read setelah login siap
     return null;
   }
 

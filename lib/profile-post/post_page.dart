@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
 import 'package:repair_mobile/cart/screens/cart_page.dart';
+import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
 
 import 'models/profile_post_models.dart';
 import 'screens/post_detail_page.dart';
@@ -269,11 +270,10 @@ class _PostPageState extends State<PostPage> {
     final changed = await Navigator.of(context).push<bool>(
       // TODO: RASYA UBAH INI YA, sesuaiin sama route ke Detail Page
       MaterialPageRoute(
-        builder: (_) => PostDetailPage(
-          initialPost: post,
-          repository: _repository,
-          userSummary: _userSummary,
-        ),
+        builder: (_) => BarterDetailsPage(
+          barterId: post.id.toString(),
+          getToken: () async => await TokenStore.read(), // TODO: Zaki, boleh tolong sesuaiin ini ga ya
+        )
       ),
     );
     if (changed == true && mounted) {
