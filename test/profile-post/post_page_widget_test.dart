@@ -509,7 +509,10 @@ void main() {
         find.byKey(const ValueKey('detail_make_offer_btn')),
         findsOneWidget,
       );
-      expect(find.byKey(const ValueKey('detail_lock_barter_btn')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('detail_lock_barter_btn')),
+        findsNothing,
+      );
       expect(find.byKey(const ValueKey('detail_edit_btn')), findsNothing);
       expect(find.byKey(const ValueKey('detail_delete_btn')), findsNothing);
 

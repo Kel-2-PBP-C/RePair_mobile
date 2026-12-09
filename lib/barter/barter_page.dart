@@ -693,8 +693,17 @@ class _BarterPageState extends State<BarterPage> {
   }
 
   void _openCartPage() {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => CartPage(store: _cartStore)));
+    final repo = widget.postRepository;
+    final httpRepo = repo is HttpProfilePostRepository ? repo : null;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CartPage(
+          store: _cartStore,
+          baseUrl: httpRepo?.baseUrl ?? _service.baseUrl,
+          client: httpRepo?.sessionClient ?? widget.client,
+        ),
+      ),
+    );
   }
 
   Future<void> _addToCart(Map<String, dynamic> item) async {

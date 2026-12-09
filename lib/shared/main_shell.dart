@@ -5,6 +5,7 @@ import 'package:repair_mobile/barter/barter_api_service.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
 import 'package:repair_mobile/cart/screens/cart_page.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
+import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
 import 'package:repair_mobile/shared/repair_navbar.dart';
@@ -48,6 +49,10 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    final postRepository = widget.postRepository;
+    final httpRepo = postRepository is HttpProfilePostRepository
+        ? postRepository
+        : null;
     final page = switch (_tab) {
       RepairTab.home => _MaterialModule(
         child: BarterPage(
@@ -58,8 +63,12 @@ class _MainShellState extends State<MainShell> {
           postRepository: widget.postRepository,
         ),
       ),
-      RepairTab.cart => const _MaterialModule(
-        child: CartPage(showAppBar: false),
+      RepairTab.cart => _MaterialModule(
+        child: CartPage(
+          showAppBar: false,
+          baseUrl: httpRepo?.baseUrl,
+          client: httpRepo?.sessionClient,
+        ),
       ),
       // Header dan navbar bersama digambar di bawah untuk semua tab, termasuk
       // Posts, agar ukuran dan jarak tabnya sama; tombol "Buka Pengaturan Akun"

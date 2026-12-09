@@ -118,7 +118,9 @@ class BarterDetailsScreen extends StatelessWidget {
                     _HeroWithInfo(
                       data: data,
                       statusBadge: statusBadge,
-                      onDelete: isOwner && ownerActions != null ? null : onDelete,
+                      onDelete: isOwner && ownerActions != null
+                          ? null
+                          : onDelete,
                       onReadMore: onReadMore,
                     ),
                     Padding(
@@ -250,10 +252,7 @@ class _InfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (statusBadge != null) ...[
-            statusBadge!,
-            const SizedBox(height: 8),
-          ],
+          if (statusBadge != null) ...[statusBadge!, const SizedBox(height: 8)],
           Text(
             data.title,
             style: TextStyle(
@@ -581,8 +580,9 @@ class _OtherItemCard extends StatelessWidget {
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                isDark ? RepairPalette.darkBrandFill : _green,
+                            backgroundColor: isDark
+                                ? RepairPalette.darkBrandFill
+                                : _green,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(horizontal: 10),
