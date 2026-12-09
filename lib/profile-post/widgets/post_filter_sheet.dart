@@ -15,7 +15,7 @@ Future<PostFilterQuery?> showPostFilterSheet(
   return showModalBottomSheet<PostFilterQuery>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: ProfilePostColors.white,
+    backgroundColor: ProfilePostColors.surfaceOf(context),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
@@ -119,6 +119,11 @@ class _PostFilterSheetBodyState extends State<_PostFilterSheetBody> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final textPrimary = ProfilePostColors.textPrimaryOf(context);
+    final textBody = ProfilePostColors.textBodyOf(context);
+    final muted = ProfilePostColors.mutedTextOf(context);
+    final border = ProfilePostColors.borderOf(context);
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + bottomInset),
@@ -132,7 +137,7 @@ class _PostFilterSheetBodyState extends State<_PostFilterSheetBody> {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: ProfilePostColors.borderLight,
+                  color: border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -140,22 +145,22 @@ class _PostFilterSheetBodyState extends State<_PostFilterSheetBody> {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Text(
+                Text(
                   'Filter & Urutkan',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    color: ProfilePostColors.black,
+                    color: textPrimary,
                   ),
                 ),
                 const Spacer(),
                 TextButton(
                   key: const ValueKey('filter_reset_btn'),
                   onPressed: _reset,
-                  child: const Text(
+                  child: Text(
                     'Reset',
                     style: TextStyle(
-                      color: ProfilePostColors.dangerRed,
+                      color: ProfilePostColors.dangerTextOf(context),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -174,16 +179,18 @@ class _PostFilterSheetBodyState extends State<_PostFilterSheetBody> {
                   _searchRegions(_locationCtrl.text.trim());
                 }
               },
+              style: TextStyle(color: textPrimary, fontSize: 13.5),
               decoration: ProfilePostStyles.filledInput(
+                context: context,
                 hintText: 'Cari wilayah (mis. Depok)',
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.location_on_outlined,
                   size: 18,
-                  color: ProfilePostColors.mutedGrey,
+                  color: muted,
                 ),
                 suffixIcon: _locationCtrl.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
+                        icon: Icon(Icons.close_rounded, size: 18, color: muted),
                         onPressed: () {
                           setState(() {
                             _locationCtrl.clear();
@@ -206,28 +213,27 @@ class _PostFilterSheetBodyState extends State<_PostFilterSheetBody> {
                 margin: const EdgeInsets.only(top: 6),
                 constraints: const BoxConstraints(maxHeight: 140),
                 decoration: BoxDecoration(
-                  color: ProfilePostColors.offWhite,
+                  color: ProfilePostColors.offWhiteOf(context),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: ProfilePostColors.borderLight),
+                  border: Border.all(color: border),
                 ),
                 child: ListView.separated(
                   shrinkWrap: true,
                   itemCount: _regionResults.length,
-                  separatorBuilder: (_, _) =>
-                      const Divider(height: 1, color: ProfilePostColors.borderLight),
+                  separatorBuilder: (_, _) => Divider(height: 1, color: border),
                   itemBuilder: (context, index) {
                     final region = _regionResults[index];
                     return ListTile(
                       dense: true,
                       visualDensity: VisualDensity.compact,
-                      leading: const Icon(
+                      leading: Icon(
                         Icons.place_outlined,
                         size: 16,
-                        color: ProfilePostColors.brandGreen,
+                        color: brandGreen,
                       ),
                       title: Text(
                         region.name,
-                        style: const TextStyle(fontSize: 12.5),
+                        style: TextStyle(fontSize: 12.5, color: textPrimary),
                       ),
                       onTap: () {
                         setState(() {
@@ -308,8 +314,8 @@ class _PostFilterSheetBodyState extends State<_PostFilterSheetBody> {
                 Expanded(
                   child: OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: ProfilePostColors.textBody,
-                      side: const BorderSide(color: ProfilePostColors.borderLight),
+                      foregroundColor: textBody,
+                      side: BorderSide(color: border),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -323,7 +329,7 @@ class _PostFilterSheetBodyState extends State<_PostFilterSheetBody> {
                 Expanded(
                   child: FilledButton(
                     key: const ValueKey('filter_apply_btn'),
-                    style: ProfilePostStyles.primaryButton(),
+                    style: ProfilePostStyles.primaryButton(context: context),
                     onPressed: _apply,
                     child: const Text('Terapkan'),
                   ),
@@ -346,10 +352,10 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12.5,
         fontWeight: FontWeight.w700,
-        color: ProfilePostColors.textBody,
+        color: ProfilePostColors.textBodyOf(context),
       ),
     );
   }
@@ -376,8 +382,8 @@ class _FilterOptionChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: selected
-              ? ProfilePostColors.brandGreen
-              : ProfilePostColors.inputFill,
+              ? ProfilePostColors.brandFillOf(context)
+              : ProfilePostColors.inputFillOf(context),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -387,7 +393,7 @@ class _FilterOptionChip extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: selected
                 ? ProfilePostColors.white
-                : ProfilePostColors.textBody,
+                : ProfilePostColors.textBodyOf(context),
           ),
         ),
       ),

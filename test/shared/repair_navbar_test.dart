@@ -11,7 +11,11 @@ import 'package:repair_mobile/main.dart';
 import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/theme/profile_post_theme.dart';
+import 'package:repair_mobile/profile-post/widgets/profile_banner.dart';
 import 'package:repair_mobile/profile-post/widgets/repair_bottom_navbar.dart';
+import 'package:repair_mobile/shared/repair_header_bar.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// A user who is already signed in with a complete profile.
 class _SignedIn implements AccountService, SettingsService {
@@ -277,5 +281,159 @@ void main() {
 
     expect(find.byKey(const ValueKey('login_username')), findsOneWidget);
     expect(_navbar, findsNothing);
+  });
+
+  testWidgets('MainShell shows unified rounded header without back button on all tabs', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+
+    for (final tab in ['home', 'cart', 'settings', 'posts']) {
+      if (tab != 'home') await _open(tester, tab);
+      final header = find.byKey(const ValueKey('repair_header_bar'));
+      expect(header, findsOneWidget, reason: tab);
+      final widget = tester.widget<RepairHeaderBar>(header);
+      expect(widget.showBackButton, isFalse, reason: tab);
+      expect(widget.roundedBottom, isTrue, reason: tab);
+      expect(
+        find.descendant(
+          of: header,
+          matching: find.byIcon(Icons.arrow_back_ios_new_rounded),
+        ),
+        findsNothing,
+        reason: tab,
+      );
+      expect(find.byType(material.AppBar), findsNothing, reason: tab);
+      expect(find.byType(AppBar), findsNothing, reason: tab);
+    }
+  });
+
+  testWidgets('Theme toggle switches between Light and Emerald Pine dark mode', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+
+    final toggle = find.byKey(const ValueKey('theme_mode_toggle'));
+    expect(toggle, findsOneWidget);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<Scaffold>(find.byType(Scaffold).first)
+          .backgroundColor,
+      RepairPalette.darkScaffold,
+    );
+
+    await _open(tester, 'posts');
+    // Posts memakai navbar bersama, yang ikut gelap.
+    expect(
+      tester
+          .widget<DecoratedBox>(
+            find
+                .descendant(
+                  of: _navbar,
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          )
+          .decoration,
+      isA<BoxDecoration>().having(
+        (d) => d.color,
+        'dark navbar surface',
+        RepairPalette.darkSurface,
+      ),
+    );
+
+    await _open(tester, 'settings');
+    expect(
+      tester.widget<Scaffold>(find.byKey(const ValueKey('settings_page'))).backgroundColor,
+      RepairPalette.darkScaffold,
+    );
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+
+    // Terang: latar abu-abu muda Profile Post.
+    expect(
+      tester.widget<Scaffold>(find.byKey(const ValueKey('settings_page'))).backgroundColor,
+      ProfilePostColors.pageBackground,
+    );
+  });
+
+  testWidgets('Tab pages extend behind RepairHeaderBar without clipping content', (
+    tester,
+  ) async {
+    await _pumpApp(tester, _SignedIn());
+    await _open(tester, 'posts');
+
+    final header = find.byKey(const ValueKey('repair_header_bar'));
+    final headerRect = tester.getRect(header);
+    expect(headerRect.top, 0.0);
+    expect(headerRect.bottom, RepairHeaderBar.barHeight);
+
+    final bannerRect = tester.getRect(find.byType(ProfileBanner));
+    expect(bannerRect.top, 0.0);
+
+    final avatarRect = tester.getRect(
+      find.descendant(
+        of: find.byType(ProfileBanner),
+        matching: find.byType(CircleAvatar),
+      ),
+    );
+    expect(avatarRect.top, greaterThanOrEqualTo(headerRect.bottom));
+
+    await _open(tester, 'cart');
+    expect(
+      tester.getRect(find.text('Your Saved Items')).top,
+      greaterThanOrEqualTo(headerRect.bottom),
+    );
+
+    // Banner hijau Profil & Pengaturan juga naik ke balik header, seperti Posts.
+    await _open(tester, 'settings');
+    final settingsBanner = find.byKey(const ValueKey('settings_banner'));
+    expect(tester.getRect(settingsBanner).top, 0.0);
+    expect(
+      tester
+          .getRect(
+            find.descendant(
+              of: settingsBanner,
+              matching: find.byType(CircleAvatar),
+            ),
+          )
+          .top,
+      greaterThanOrEqualTo(headerRect.bottom),
+    );
+    expect(
+      tester.getRect(find.text('Profil & Pengaturan')).top,
+      greaterThanOrEqualTo(headerRect.bottom),
+    );
+  });
+
+  testWidgets('RepairHeaderBar respects mobile status bar inset inside MainShell', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 24);
+    tester.view.viewPadding = const FakeViewPadding(top: 24);
+    await _pumpApp(tester, _SignedIn());
+    await _open(tester, 'posts');
+
+    final headerRect = tester.getRect(find.byKey(const ValueKey('repair_header_bar')));
+    expect(headerRect.top, 0.0);
+    expect(headerRect.bottom, 24.0 + RepairHeaderBar.barHeight);
+    expect(tester.getRect(find.byType(ProfileBanner)).top, 0.0);
+    expect(
+      tester
+          .getRect(
+            find.descendant(
+              of: find.byType(ProfileBanner),
+              matching: find.byType(CircleAvatar),
+            ),
+          )
+          .top,
+      greaterThanOrEqualTo(headerRect.bottom),
+    );
+    expect(tester.takeException(), isNull);
   });
 }

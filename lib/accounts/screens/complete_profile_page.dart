@@ -3,6 +3,7 @@ import 'package:repair_mobile/accounts/models/account_profile.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
 import 'package:repair_mobile/accounts/widgets/location_picker.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// The web's `complete_profile.html`, shown right after registering.
 class CompleteProfilePage extends StatefulWidget {
@@ -72,6 +73,8 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
   @override
   Widget build(BuildContext context) {
     final compact = Brand.isCompact(context);
+    final isDark = RepairPalette.isDark(context);
+    final ink = isDark ? RepairPalette.darkTextPrimary : Brand.profileInk;
     final height = MediaQuery.sizeOf(context).height;
     final gap = SizedBox(height: compact ? 14 : 16);
 
@@ -79,11 +82,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
       child: Column(
         children: [
           SizedBox(height: compact ? height * .06 : 32),
-          Image.asset(
-            'assets/images/repair_logo.png',
-            width: compact ? 180 : 200,
-            semanticLabel: 'RePair',
-          ),
+          RepairBrandLogo(width: compact ? 180 : 200),
           SizedBox(height: (height * .07).clamp(24, 60)),
           BrandCard(
             padding: compact
@@ -100,7 +99,7 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                     style: Brand.text(
                       compact ? 20 : 22,
                       FontWeight.w600,
-                      color: Brand.profileInk,
+                      color: ink,
                       height: 1.3,
                     ),
                   ),
@@ -115,10 +114,13 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                     style: Brand.text(
                       compact ? 13 : 14,
                       FontWeight.w400,
-                      color: Brand.profileInk,
+                      color: ink,
                     ),
-                    cursorColor: Brand.greenDark,
-                    decoration: Brand.profileInput(compact: compact),
+                    cursorColor: RepairPalette.brandGreen(context),
+                    decoration: Brand.profileInput(
+                      compact: compact,
+                      context: context,
+                    ),
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Masukkan username.'
                         : null,
@@ -175,14 +177,14 @@ class _CompleteProfilePageState extends State<CompleteProfilePage> {
                       key: const ValueKey('complete_skip'),
                       onPressed: _skip,
                       style: TextButton.styleFrom(
-                        foregroundColor: Brand.profileInk,
+                        foregroundColor: ink,
                       ),
                       child: Text(
                         'Lewati Dulu',
                         style: Brand.text(
                           compact ? 13 : 14,
                           FontWeight.w600,
-                          color: Brand.profileInk,
+                          color: ink,
                           height: 1.4,
                         ),
                       ),
@@ -208,6 +210,7 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(
@@ -215,7 +218,7 @@ class _Label extends StatelessWidget {
         style: Brand.text(
           compact ? 11 : 12,
           FontWeight.w600,
-          color: Brand.profileInk,
+          color: isDark ? RepairPalette.darkTextBody : Brand.profileInk,
         ),
       ),
     );
@@ -238,6 +241,7 @@ class _CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
     final radius = BorderRadius.circular(8);
     return Semantics(
       button: true,
@@ -250,11 +254,17 @@ class _CategoryChip extends StatelessWidget {
           child: Ink(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: selected ? null : Brand.card,
-              gradient: selected ? Brand.gradient : null,
+              color: selected
+                  ? null
+                  : (isDark ? RepairPalette.darkInputFill : Brand.card),
+              gradient: selected ? RepairPalette.primaryGradient(context) : null,
               borderRadius: radius,
               border: Border.all(
-                color: selected ? Brand.greenDark : const Color(0xFF9B9793),
+                color: selected
+                    ? RepairPalette.brandGreen(context)
+                    : (isDark
+                        ? RepairPalette.darkBorder
+                        : const Color(0xFF9B9793)),
               ),
             ),
             child: Text(
@@ -262,7 +272,11 @@ class _CategoryChip extends StatelessWidget {
               style: Brand.text(
                 compact ? 11 : 12,
                 FontWeight.w600,
-                color: selected ? Colors.white : Brand.profileInk,
+                color: selected
+                    ? Colors.white
+                    : (isDark
+                        ? RepairPalette.darkTextBody
+                        : Brand.profileInk),
                 height: 1.3,
               ),
             ),
