@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 import 'barter_api_service.dart';
 
@@ -197,18 +198,51 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
     return null;
   }
 
+  InputDecoration _fieldDecoration(
+    String label, {
+    required bool isDark,
+    IconData? icon,
+  }) {
+    if (!isDark) {
+      return InputDecoration(
+        labelText: label,
+        prefixIcon: icon != null ? Icon(icon) : null,
+      );
+    }
+    return InputDecoration(
+      labelText: label,
+      labelStyle: const TextStyle(color: RepairPalette.darkTextMuted),
+      floatingLabelStyle: const TextStyle(color: RepairPalette.darkAccentGreen),
+      errorStyle: const TextStyle(color: RepairPalette.darkDangerText),
+      prefixIcon: icon != null
+          ? Icon(icon, color: RepairPalette.darkTextMuted)
+          : null,
+      enabledBorder: const UnderlineInputBorder(
+        borderSide: BorderSide(color: RepairPalette.darkBorder),
+      ),
+      focusedBorder: const UnderlineInputBorder(
+        borderSide: BorderSide(color: RepairPalette.darkAccentGreen, width: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    final accentColor = isDark ? RepairPalette.darkAccentGreen : _primaryColor;
+    final brandFill = isDark ? RepairPalette.darkBrandFill : _primaryColor;
+    final dangerColor = isDark ? RepairPalette.darkDangerText : Colors.red;
+    final inputStyle = isDark
+        ? const TextStyle(color: RepairPalette.darkTextPrimary)
+        : null;
+
     return PopScope(
       canPop: !_submitting,
       child: AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: isDark ? RepairPalette.darkSurface : Colors.white,
         title: Text(
           widget.title,
-          style: const TextStyle(
-            color: _primaryColor,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: accentColor, fontWeight: FontWeight.bold),
         ),
         content: SizedBox(
           width: 400,
@@ -222,7 +256,8 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     key: const ValueKey('barter_title'),
                     controller: _titleCtrl,
                     enabled: !_submitting,
-                    decoration: const InputDecoration(labelText: 'Nama Barang'),
+                    style: inputStyle,
+                    decoration: _fieldDecoration('Nama Barang', isDark: isDark),
                     validator: (v) =>
                         _required(v, 'Nama barang', maxLength: 255),
                   ),
@@ -231,10 +266,12 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     key: const ValueKey('barter_thumbnail'),
                     controller: _thumbnailCtrl,
                     enabled: !_submitting,
+                    style: inputStyle,
                     keyboardType: TextInputType.url,
-                    decoration: const InputDecoration(
-                      labelText: 'URL Foto Barang',
-                      prefixIcon: Icon(Icons.image_outlined),
+                    decoration: _fieldDecoration(
+                      'URL Foto Barang',
+                      isDark: isDark,
+                      icon: Icons.image_outlined,
                     ),
                     validator: _validateUrl,
                   ),
@@ -243,8 +280,10 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     key: const ValueKey('barter_description'),
                     controller: _descriptionCtrl,
                     enabled: !_submitting,
-                    decoration: const InputDecoration(
-                      labelText: 'Deskripsi Barang',
+                    style: inputStyle,
+                    decoration: _fieldDecoration(
+                      'Deskripsi Barang',
+                      isDark: isDark,
                     ),
                     maxLines: 3,
                     validator: _validateDescription,
@@ -254,8 +293,10 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     key: const ValueKey('barter_year'),
                     controller: _yearCtrl,
                     enabled: !_submitting,
-                    decoration: const InputDecoration(
-                      labelText: 'Tahun Barang',
+                    style: inputStyle,
+                    decoration: _fieldDecoration(
+                      'Tahun Barang',
+                      isDark: isDark,
                     ),
                     keyboardType: TextInputType.number,
                     validator: _validateYear,
@@ -265,8 +306,16 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     key: const ValueKey('barter_condition'),
                     initialValue: _condition,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Kategori Kondisi',
+                    dropdownColor: isDark
+                        ? RepairPalette.darkSurfaceElevated
+                        : null,
+                    iconEnabledColor: isDark
+                        ? RepairPalette.darkTextMuted
+                        : null,
+                    style: inputStyle,
+                    decoration: _fieldDecoration(
+                      'Kategori Kondisi',
+                      isDark: isDark,
                     ),
                     items: barterConditionChoices.entries
                         .map(
@@ -287,8 +336,10 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     key: const ValueKey('barter_percentage'),
                     controller: _percentageCtrl,
                     enabled: !_submitting,
-                    decoration: const InputDecoration(
-                      labelText: 'Kondisi Barang (%)',
+                    style: inputStyle,
+                    decoration: _fieldDecoration(
+                      'Kondisi Barang (%)',
+                      isDark: isDark,
                     ),
                     keyboardType: TextInputType.number,
                     validator: _validatePercentage,
@@ -298,9 +349,11 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     key: const ValueKey('barter_location'),
                     controller: _locationCtrl,
                     enabled: !_submitting,
-                    decoration: const InputDecoration(
-                      labelText: 'Lokasi Barang',
-                      prefixIcon: Icon(Icons.location_on_outlined),
+                    style: inputStyle,
+                    decoration: _fieldDecoration(
+                      'Lokasi Barang',
+                      isDark: isDark,
+                      icon: Icons.location_on_outlined,
                     ),
                     validator: (v) =>
                         _required(v, 'Lokasi barang', maxLength: 150),
@@ -310,8 +363,10 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     key: const ValueKey('barter_replacement'),
                     controller: _replacementCtrl,
                     enabled: !_submitting,
-                    decoration: const InputDecoration(
-                      labelText: 'Barang yang Diinginkan (Opsional)',
+                    style: inputStyle,
+                    decoration: _fieldDecoration(
+                      'Barang yang Diinginkan (Opsional)',
+                      isDark: isDark,
                     ),
                     validator: _validateReplacement,
                   ),
@@ -322,12 +377,17 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.red.shade50,
+                        color: isDark
+                            ? RepairPalette.darkDangerSoft
+                            : Colors.red.shade50,
                         borderRadius: BorderRadius.circular(8),
+                        border: isDark
+                            ? Border.all(color: RepairPalette.darkDangerLine)
+                            : null,
                       ),
                       child: Text(
                         _serverError ?? '',
-                        style: const TextStyle(color: Colors.red),
+                        style: TextStyle(color: dangerColor),
                       ),
                     ),
                   ],
@@ -338,12 +398,17 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
         ),
         actions: [
           TextButton(
+            style: isDark
+                ? TextButton.styleFrom(
+                    foregroundColor: RepairPalette.darkTextBody,
+                  )
+                : null,
             onPressed: _submitting ? null : () => Navigator.of(context).pop(),
             child: const Text('Batal'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: _primaryColor,
+              backgroundColor: brandFill,
               foregroundColor: Colors.white,
             ),
             onPressed: _submitting ? null : _submit,
