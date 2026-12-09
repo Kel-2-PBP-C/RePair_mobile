@@ -28,7 +28,10 @@ const _base = 'http://test.local';
 Map<String, dynamic> barterJson({
   required String id,
   required String title,
-  required int percentage,
+  int? percentage,
+  String condition = 'GOOD',
+  String category = 'hobi',
+  String locationCode = '3276',
   String owner = 'admin',
   bool isOwner = false,
   String thumbnail = 'https://placehold.co/600x400.png',
@@ -41,12 +44,14 @@ Map<String, dynamic> barterJson({
     'thumbnail': thumbnail,
     'title': title,
     'description': 'Deskripsi barang $title',
-    'condition': 'GOOD',
+    'category': category,
+    'condition': condition,
     'condition_percentage': percentage,
     'status': 'AVAILABLE',
     'item_year': 2020,
     'item_replacement': 'apa saja',
     'item_location': 'Depok',
+    'location_code': locationCode,
     'created_at': '2026-12-01T10:00:00Z',
     'updated_at': '2026-12-01T10:00:00Z',
   };
@@ -93,8 +98,10 @@ BarterApiService serviceWith(
 
 Future<void> fillCreateForm(
   WidgetTester tester, {
-  String year = '2021',
-  String percentage = '65',
+  String thumbnail = 'https://placehold.co/600x400.png',
+  String categoryLabel = 'Hobi',
+  bool pickCategory = true,
+  String location = 'Depok',
 }) async {
   Future<void> enter(String key, String value) async {
     final f = find.byKey(ValueKey(key));
@@ -103,11 +110,17 @@ Future<void> fillCreateForm(
   }
 
   await enter('barter_title', 'Sepeda Lipat');
-  await enter('barter_thumbnail', 'https://placehold.co/600x400.png');
+  await enter('barter_thumbnail', thumbnail);
   await enter('barter_description', 'Sepeda lipat masih bagus');
-  await enter('barter_year', year);
-  await enter('barter_percentage', percentage);
-  await enter('barter_location', 'Depok');
+  if (pickCategory) {
+    final categoryField = find.byKey(const ValueKey('barter_category'));
+    await tester.ensureVisible(categoryField);
+    await tester.tap(categoryField);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(categoryLabel).last);
+    await tester.pumpAndSettle();
+  }
+  await enter('barter_location', location);
   await tester.pumpAndSettle();
 }
 
@@ -180,6 +193,7 @@ void main() {
       final items = [
         {
           ...barterJson(id: 'p1', title: 'post profil', percentage: 0),
+          'condition': null,
           'condition_percentage': null,
         },
         barterJson(id: 'b2', title: 'squishy', percentage: 100),
@@ -196,6 +210,46 @@ void main() {
       await tapChip(tester, 'Semua');
       expect(find.text('post profil'), findsOneWidget);
     });
+
+    testWidgets(
+      'persentase kosong dengan PostCondition menampilkan label & filter Baik/Cukup/Kurang',
+      (tester) async {
+        final items = [
+          barterJson(id: 'n1', title: 'Kamera Baru', condition: 'NEW'),
+          barterJson(id: 'g1', title: 'Meja Layak', condition: 'GOOD'),
+          barterJson(id: 'r1', title: 'Radio Rusak', condition: 'REPAIR'),
+        ];
+        await pumpPage(
+          tester,
+          serviceWith((_) async => jsonResponse(items, 200)),
+        );
+
+        expect(find.text('Kondisi: Baru', skipOffstage: false), findsOneWidget);
+        expect(
+          find.text('Kondisi: Bekas - Layak Pakai', skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Kondisi: Butuh Perbaikan', skipOffstage: false),
+          findsOneWidget,
+        );
+
+        await tapChip(tester, 'Baik');
+        expect(find.text('Kamera Baru'), findsOneWidget);
+        expect(find.text('Meja Layak'), findsOneWidget);
+        expect(find.text('Radio Rusak'), findsNothing);
+
+        await tapChip(tester, 'Cukup');
+        expect(find.text('Meja Layak'), findsOneWidget);
+        expect(find.text('Kamera Baru'), findsNothing);
+        expect(find.text('Radio Rusak'), findsNothing);
+
+        await tapChip(tester, 'Kurang');
+        expect(find.text('Radio Rusak'), findsOneWidget);
+        expect(find.text('Kamera Baru'), findsNothing);
+        expect(find.text('Meja Layak'), findsNothing);
+      },
+    );
 
     testWidgets('search dan filter bisa dipakai bersamaan', (tester) async {
       await pumpPage(
@@ -312,12 +366,12 @@ void main() {
       );
       await tester.tap(find.text('Post Barang'));
       await tester.pumpAndSettle();
-      await fillCreateForm(tester, year: '1800', percentage: '150');
+      await fillCreateForm(tester, thumbnail: 'bukan-url', pickCategory: false);
       await tapDialogButton(tester, 'Post Barang');
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Masukkan tahun 1900'), findsOneWidget);
-      expect(find.text('Masukkan angka 0–100'), findsOneWidget);
+      expect(find.text('Masukkan URL yang valid (http/https)'), findsOneWidget);
+      expect(find.text('Pilih kategori barang'), findsOneWidget);
       expect(posts, 0);
     });
 
@@ -335,7 +389,8 @@ void main() {
             final created = barterJson(
               id: 'new1',
               title: body['title'] as String,
-              percentage: body['condition_percentage'] as int,
+              category: body['category'] as String,
+              condition: body['condition'] as String,
               isOwner: true,
             );
             db.insert(0, created);
@@ -359,9 +414,11 @@ void main() {
       expect(body.containsKey('owner'), isFalse);
       expect(body.containsKey('id'), isFalse);
       expect(body['title'], 'Sepeda Lipat');
-      expect(body['item_year'], 2021);
-      expect(body['condition_percentage'], 65);
+      expect(body['category'], 'hobi');
       expect(body['condition'], 'GOOD');
+      expect(body['item_location'], 'Depok');
+      expect(body.containsKey('item_year'), isFalse);
+      expect(body.containsKey('condition_percentage'), isFalse);
       expect(body.containsKey('shipping_method'), isFalse);
 
       expect(find.byType(AlertDialog), findsNothing);
@@ -488,10 +545,10 @@ void main() {
         find.byKey(const ValueKey('barter_title')),
       );
       expect(title.controller?.text, 'nokia');
-      final pct = tester.widget<TextFormField>(
-        find.byKey(const ValueKey('barter_percentage')),
+      final location = tester.widget<TextFormField>(
+        find.byKey(const ValueKey('barter_location')),
       );
-      expect(pct.controller?.text, '70');
+      expect(location.controller?.text, 'Depok');
 
       await tester.enterText(
         find.byKey(const ValueKey('barter_title')),
@@ -527,10 +584,12 @@ void main() {
         find.byKey(const ValueKey('barter_title')),
         'nokia 3310',
       );
-      await tester.enterText(
-        find.byKey(const ValueKey('barter_percentage')),
-        '55',
-      );
+      final categoryField = find.byKey(const ValueKey('barter_category'));
+      await tester.ensureVisible(categoryField);
+      await tester.tap(categoryField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Elektronik').last);
+      await tester.pumpAndSettle();
       await tapDialogButton(tester, 'Simpan Perubahan');
       await tester.pumpAndSettle();
 
@@ -538,13 +597,12 @@ void main() {
       expect(req.url.toString(), '$_base/add_items/api/barter/a1/');
       expect(jsonDecode(req.body), {
         'title': 'nokia 3310',
-        'condition_percentage': 55,
+        'category': 'elektronik',
       });
       expect(req.headers['X-CSRFToken'], 'tok');
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('Barang berhasil diperbarui'), findsOneWidget);
       expect(find.text('nokia 3310'), findsOneWidget);
-      expect(find.text('Kondisi: 55%'), findsOneWidget);
     });
 
     testWidgets('gagal (403): dialog tetap terbuka, data di daftar tidak '
@@ -595,7 +653,7 @@ void main() {
       await tester.pumpAndSettle();
       await tapDialogButton(tester, 'Simpan Perubahan');
       await tester.pumpAndSettle();
-      expect(find.text('Pilih kategori kondisi'), findsOneWidget);
+      expect(find.text('Pilih kondisi barang'), findsOneWidget);
       expect(patches, 0);
     });
   });
@@ -1032,10 +1090,33 @@ void main() {
 
         expect(find.text('Kamera Analog'), findsOneWidget);
 
-        // Create via fallback PostRepository
+        // Create via fallback PostRepository (foto kosong opsional + Domisili akun + autocomplete)
         await tester.tap(find.text('Post Barang'));
         await tester.pumpAndSettle();
-        await fillCreateForm(tester);
+        final locationCtrl = tester
+            .widget<TextFormField>(
+              find.byKey(const ValueKey('barter_location')),
+            )
+            .controller;
+        expect(locationCtrl?.text, 'Kota Depok, Jawa Barat');
+        await tester.enterText(
+          find.byKey(const ValueKey('barter_location')),
+          'Bandung',
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Kota Bandung, Jawa Barat').first);
+        await tester.pumpAndSettle();
+        expect(locationCtrl?.text, 'Kota Bandung, Jawa Barat');
+        await tester.tap(find.byKey(const ValueKey('barter_use_domicile')));
+        await tester.pumpAndSettle();
+        expect(locationCtrl?.text, 'Kota Depok, Jawa Barat');
+
+        await fillCreateForm(
+          tester,
+          thumbnail: '',
+          location: 'Kota Depok, Jawa Barat',
+        );
         await tapDialogButton(tester, 'Post Barang');
         await tester.pumpAndSettle();
         expect(find.text('Barang berhasil diposting'), findsOneWidget);
@@ -1060,6 +1141,69 @@ void main() {
         await tester.tap(find.widgetWithText(ElevatedButton, 'Hapus'));
         await tester.pumpAndSettle();
         expect(find.text('Barang berhasil dihapus'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'saat /add_items/api/barter/ gagal CORS/jaringan (statusCode null), jatuh ke PostRepository',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+
+        final repo = DemoProfilePostRepository(
+          initialPosts: [
+            ProfilePost(
+              id: 'cors-1',
+              title: 'Lampu Belajar CORS',
+              description: 'Terang normal',
+              thumbnail: defaultPostThumbnailUrl,
+              itemLocation: 'Kota Depok, Jawa Barat',
+              locationCode: '3276',
+              categoryCode: 'perabot',
+              categoryLabel: 'Perabot',
+              condition: PostCondition.newCondition,
+              conditionLabel: PostCondition.newCondition.label,
+              status: PostStatus.available,
+              statusLabel: PostStatus.available.label,
+              itemReplacement: 'Stopkontak',
+              createdAt: DateTime(2025, 2, 1),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BarterPage(
+              service: serviceWith(
+                (_) async => throw http.ClientException('XMLHttpRequest error'),
+                loggedIn: true,
+                username: 'noe',
+              ),
+              postRepository: repo,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Lampu Belajar CORS'), findsOneWidget);
+        expect(find.text('Kondisi: Baru'), findsOneWidget);
+
+        // Edit barang dengan default thumbnail tanpa mengubah foto.
+        await tester.tap(find.byTooltip('Edit Barang').first);
+        await tester.pumpAndSettle();
+        final thumbField = tester.widget<TextFormField>(
+          find.byKey(const ValueKey('barter_thumbnail')),
+        );
+        expect(thumbField.controller?.text, isEmpty);
+        await tester.enterText(
+          find.byKey(const ValueKey('barter_title')),
+          'Lampu Belajar Updated',
+        );
+        await tapDialogButton(tester, 'Simpan Perubahan');
+        await tester.pumpAndSettle();
+        expect(find.text('Barang berhasil diperbarui'), findsOneWidget);
+        expect(find.text('Lampu Belajar Updated'), findsOneWidget);
       },
     );
 
@@ -1218,7 +1362,8 @@ void main() {
                 ...barterJson(
                   id: 'auth-2',
                   title: body['title'] as String,
-                  percentage: body['condition_percentage'] as int,
+                  category: body['category'] as String,
+                  condition: body['condition'] as String,
                   owner: 'noe',
                   isOwner: true,
                 ),
