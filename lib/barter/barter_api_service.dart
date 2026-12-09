@@ -102,6 +102,34 @@ class BarterApiService {
         .toList();
   }
 
+  /// READ: `GET /api/profile-post/posts/forum/` -> daftar item marketplace publik
+  /// yang aktif di server Django (`RePair/profile_post/api_views.py`).
+  Future<List<Map<String, dynamic>>> fetchForumPosts() async {
+    final headers = await _headers();
+    final uri = Uri.parse('$baseUrl/api/profile-post/posts/forum/');
+    final response = await _send(() => _client.get(uri, headers: headers));
+
+    if (response.statusCode != 200) {
+      throw BarterApiException(
+        _messageForStatus(response.statusCode),
+        statusCode: response.statusCode,
+      );
+    }
+
+    final decoded = _decodeJson(response);
+    final rawList = decoded is Map ? decoded['forum_posts'] : null;
+    if (rawList is! List) {
+      throw const BarterApiException(
+        'Format data forum dari server tidak sesuai.',
+      );
+    }
+
+    return rawList
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
   /// CREATE: POST /add_items/api/barter/ -> barang baru (HTTP 201).
   ///
   /// `owner` tidak dikirim: backend mengisinya dari user yang login.

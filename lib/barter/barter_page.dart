@@ -7,6 +7,7 @@ import 'package:repair_mobile/cart/models/cart_item.dart';
 import 'package:repair_mobile/cart/screens/cart_page.dart';
 import 'package:repair_mobile/cart/services/cart_store.dart' as cart_services;
 import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
+import 'package:repair_mobile/profile-post/screens/post_form_page.dart';
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/shared/repair_theme.dart';
@@ -67,17 +68,36 @@ class _BarterPageState extends State<BarterPage> {
   String searchQuery = '';
   String selectedFilter = 'Semua';
 
-  // CREATE: dialog Post Barang -> POST ke Django (atau fallback PostRepository).
+  static const ProfileUserSummary _fallbackUserSummary = ProfileUserSummary(
+    displayName: 'Pengguna RePair',
+    defaultLocationCode: '3276',
+    defaultLocationLabel: 'Kota Depok, Jawa Barat',
+  );
+
+  // CREATE: buka PostFormPage bila PostRepository tersedia, atau BarterFormDialog.
   Future<void> showAddDialog() async {
     final auth = await _service.currentAuth();
     if (!mounted) return;
-    if (auth == null && (widget.authProvider != null || !_usingPostFallback)) {
+    final repo = widget.postRepository;
+    if (auth == null && (widget.authProvider != null || repo == null)) {
       _showSnackBar('Silakan login terlebih dahulu untuk memposting barang.');
       return;
     }
 
-    final summary = await _ensureUserSummary();
-    if (!mounted) return;
+    if (repo != null) {
+      final summary = await _ensureUserSummary() ?? _fallbackUserSummary;
+      if (!mounted) return;
+      final created = await Navigator.of(context).push<ProfilePost>(
+        MaterialPageRoute(
+          builder: (_) => PostFormPage(repository: repo, userSummary: summary),
+        ),
+      );
+      if (created != null && mounted) {
+        setState(() => selectedFilter = 'Semua');
+        await fetchBarters();
+      }
+      return;
+    }
 
     final created = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -85,8 +105,6 @@ class _BarterPageState extends State<BarterPage> {
       builder: (_) => BarterFormDialog(
         title: 'Post Barang',
         submitLabel: 'Post Barang',
-        userSummary: summary,
-        onSearchRegions: widget.postRepository?.searchRegions,
         onSubmit: _submitCreate,
       ),
     );
@@ -104,9 +122,41 @@ class _BarterPageState extends State<BarterPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  // UPDATE: dialog Edit -> PATCH ke Django (hanya untuk pemilik barang).
+  // UPDATE: buka PostFormPage atau BarterFormDialog (hanya untuk pemilik barang).
   Future<void> showEditDialog(Map<String, dynamic> item) async {
     final id = item['id']?.toString() ?? '';
+    final repo = widget.postRepository;
+    if (repo != null) {
+      var post = item['post'] is ProfilePost
+          ? item['post'] as ProfilePost
+          : null;
+      if (post == null && id.isNotEmpty) {
+        try {
+          post = await repo.fetchPostDetail(id);
+        } catch (_) {
+          post = null;
+        }
+      }
+      if (!mounted) return;
+      if (post != null) {
+        final summary = await _ensureUserSummary() ?? _fallbackUserSummary;
+        if (!mounted) return;
+        final updated = await Navigator.of(context).push<ProfilePost>(
+          MaterialPageRoute(
+            builder: (_) => PostFormPage(
+              repository: repo,
+              userSummary: summary,
+              initialPost: post,
+            ),
+          ),
+        );
+        if (updated != null && mounted) {
+          await fetchBarters();
+        }
+        return;
+      }
+    }
+
     final raw = item['raw'];
     if (id.isEmpty || raw is! Map<String, dynamic>) {
       _showSnackBar('Data barang tidak lengkap, tidak bisa diedit.');
@@ -397,6 +447,124 @@ class _BarterPageState extends State<BarterPage> {
     };
   }
 
+  Map<String, dynamic> _fromForumJson(
+    Map<String, dynamic> json, {
+    String? ownerUsername,
+  }) {
+    final id = (json['id'] ?? '').toString();
+    final owner = (json['owner'] ?? '').toString();
+    final isOwner =
+        ownerUsername != null &&
+        ownerUsername.isNotEmpty &&
+        owner == ownerUsername;
+    final title = (json['title'] ?? '').toString();
+    final location = (json['location'] ?? '').toString();
+    final locationCode = (json['location_code'] ?? '').toString();
+    final categoryCode = (json['category_code'] ?? '').toString();
+    final categoryLabel = (json['category_label'] ?? '').toString();
+    final preferredBarter = (json['preferred_barter'] ?? '').toString();
+    final statusLabel = (json['status'] ?? 'Tersedia').toString();
+    final fallbackDescParts = [
+      if (categoryLabel.isNotEmpty) 'Kategori: $categoryLabel',
+      if (preferredBarter.isNotEmpty) 'Ingin tukar: $preferredBarter',
+      if (location.isNotEmpty) 'Lokasi: $location',
+    ];
+    final description = fallbackDescParts.join(' • ');
+    final raw = {
+      'id': id,
+      'source': 'forum',
+      'owner_username': owner,
+      'is_owner': isOwner,
+      'title': title,
+      'description': description,
+      'thumbnail': '',
+      'item_location': location,
+      'location_code': locationCode,
+      'category': categoryCode,
+      'category_label': categoryLabel,
+      'item_replacement': preferredBarter,
+      'status': 'AVAILABLE',
+      'status_label': statusLabel,
+    };
+    return {
+      'id': id,
+      'owner_username': owner,
+      'is_owner': isOwner,
+      'name': title,
+      'description': description,
+      'condition': null,
+      'condition_label': '',
+      'year': null,
+      'thumbnail': '',
+      'replacement': preferredBarter,
+      'location': location,
+      'status': statusLabel,
+      'raw': raw,
+    };
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchMarketplaceFromPosts(
+    ProfilePostRepository repo,
+    BarterAuth? auth,
+  ) async {
+    final ownPosts = <ProfilePost>[];
+    ProfilePostException? ownError;
+    try {
+      var pageNum = 1;
+      while (pageNum <= 5) {
+        final page = await repo.fetchPosts(PostFilterQuery(page: pageNum));
+        ownPosts.addAll(page.results);
+        if (!page.hasNext) break;
+        pageNum++;
+      }
+    } on ProfilePostException catch (e) {
+      ownError = e;
+    }
+
+    var forumRaw = const <Map<String, dynamic>>[];
+    BarterApiException? forumError;
+    try {
+      forumRaw = await _service.fetchForumPosts();
+    } on BarterApiException catch (e) {
+      forumError = e;
+    }
+
+    if (ownError != null && forumError != null) {
+      throw ownError;
+    }
+
+    final ownById = <String, Map<String, dynamic>>{
+      for (final post in ownPosts)
+        post.id: _fromProfilePost(post, ownerUsername: auth?.username),
+    };
+
+    final merged = <Map<String, dynamic>>[];
+    final seenIds = <String>{};
+    for (final raw in forumRaw) {
+      final forumItem = _fromForumJson(raw, ownerUsername: auth?.username);
+      final id = forumItem['id']?.toString() ?? '';
+      if (id.isEmpty || !seenIds.add(id)) continue;
+
+      final own = ownById[id];
+      if (own != null) {
+        final forumOwner = forumItem['owner_username']?.toString() ?? '';
+        if (forumOwner.isNotEmpty) {
+          own['owner_username'] = forumOwner;
+        }
+        merged.add(own);
+      } else {
+        merged.add(forumItem);
+      }
+    }
+
+    for (final entry in ownById.entries) {
+      if (seenIds.add(entry.key)) {
+        merged.add(entry.value);
+      }
+    }
+    return merged;
+  }
+
   Map<String, dynamic> _fromProfilePost(
     ProfilePost post, {
     String? ownerUsername,
@@ -549,6 +717,7 @@ class _BarterPageState extends State<BarterPage> {
               : null,
           fallbackBarterItem: item,
           postRepository: repo,
+          userSummary: _userSummary,
           baseUrl: httpRepo?.baseUrl ?? _service.baseUrl,
           client: httpRepo?.sessionClient ?? widget.client,
         ),
@@ -646,26 +815,30 @@ class _BarterPageState extends State<BarterPage> {
     var usingFallback = false;
     List<Map<String, dynamic>> fetched = [];
     final auth = await _service.currentAuth();
+    final repo = widget.postRepository;
 
-    try {
-      final rawItems = await _service.fetchItems();
-      fetched = rawItems.map(_fromJson).toList();
-    } on BarterApiException catch (e) {
-      final repo = widget.postRepository;
-      if (_shouldFallback(e) && repo != null) {
-        usingFallback = true;
-        try {
-          final page = await repo.fetchPosts(const PostFilterQuery());
-          fetched = page.results
-              .map(
-                (post) => _fromProfilePost(post, ownerUsername: auth?.username),
-              )
-              .toList();
-        } on ProfilePostException catch (postError) {
-          error = postError.message;
+    if (widget.service == null && repo != null) {
+      usingFallback = true;
+      try {
+        fetched = await _fetchMarketplaceFromPosts(repo, auth);
+      } on ProfilePostException catch (postError) {
+        error = postError.message;
+      }
+    } else {
+      try {
+        final rawItems = await _service.fetchItems();
+        fetched = rawItems.map(_fromJson).toList();
+      } on BarterApiException catch (e) {
+        if (_shouldFallback(e) && repo != null) {
+          usingFallback = true;
+          try {
+            fetched = await _fetchMarketplaceFromPosts(repo, auth);
+          } on ProfilePostException catch (postError) {
+            error = postError.message;
+          }
+        } else {
+          error = e.message;
         }
-      } else {
-        error = e.message;
       }
     }
 
@@ -1135,12 +1308,44 @@ class _BarterPageState extends State<BarterPage> {
         ),
       ),
 
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: brandFill,
-        foregroundColor: Colors.white,
-        onPressed: showAddDialog,
-        icon: const Icon(Icons.add),
-        label: const Text('Post Barang'),
+      floatingActionButton: _CreateBarterFab(onPressed: showAddDialog),
+    );
+  }
+}
+
+class _CreateBarterFab extends StatelessWidget {
+  const _CreateBarterFab({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Tambah Barang',
+      child: Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(
+          gradient: RepairPalette.bannerGradient(context),
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: RepairPalette.brandFill(context).withValues(alpha: 0.4),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          shape: const CircleBorder(),
+          child: InkWell(
+            key: const ValueKey('barter_create_fab'),
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
+          ),
+        ),
       ),
     );
   }
