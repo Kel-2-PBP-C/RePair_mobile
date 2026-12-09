@@ -24,10 +24,7 @@ Future<bool> showOffersBottomSheet(
 }
 
 class _OffersSheetBody extends StatefulWidget {
-  const _OffersSheetBody({
-    required this.post,
-    required this.repository,
-  });
+  const _OffersSheetBody({required this.post, required this.repository});
 
   final ProfilePost post;
   final ProfilePostRepository repository;
@@ -149,10 +146,7 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                         widget.post.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: muted,
-                        ),
+                        style: TextStyle(fontSize: 12.5, color: muted),
                       ),
                     ],
                   ),
@@ -309,7 +303,9 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
                               onPressed: _selectingOfferId != null
                                   ? null
                                   : () => _selectOffer(offer),
-                              child: Text(isSelecting ? 'Memproses...' : 'Pilih'),
+                              child: Text(
+                                isSelecting ? 'Memproses...' : 'Pilih',
+                              ),
                             ),
                           ),
                         ],

@@ -246,9 +246,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
         decoration: BoxDecoration(
           color: negotiatingBg.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: negotiatingText.withValues(alpha: 0.35),
-          ),
+          border: Border.all(color: negotiatingText.withValues(alpha: 0.35)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,11 +486,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
               Expanded(
                 child: FilledButton.icon(
                   key: const ValueKey('detail_cancel_negotiation_btn'),
-                  style: ProfilePostStyles.dangerButton(context: context).copyWith(
-                    padding: const WidgetStatePropertyAll(
-                      EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                    ),
-                  ),
+                  style: ProfilePostStyles.dangerButton(context: context)
+                      .copyWith(
+                        padding: const WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                        ),
+                      ),
                   onPressed: _isBusy ? null : _cancelNegotiation,
                   icon: const Icon(Icons.close_rounded, size: 18),
                   label: const Text(
@@ -688,10 +687,7 @@ class _DetailInfoRow extends StatelessWidget {
           const SizedBox(width: 8),
           SizedBox(
             width: 78,
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 12.5, color: muted),
-            ),
+            child: Text(label, style: TextStyle(fontSize: 12.5, color: muted)),
           ),
           Expanded(
             child: Text(
@@ -728,9 +724,7 @@ class _ReviewDisplay extends StatelessWidget {
                     ? Icons.star_rounded
                     : Icons.star_outline_rounded,
                 size: 18,
-                color: i < entry.rating
-                    ? ProfilePostColors.starAmber
-                    : muted,
+                color: i < entry.rating ? ProfilePostColors.starAmber : muted,
               ),
             const SizedBox(width: 6),
             Text(

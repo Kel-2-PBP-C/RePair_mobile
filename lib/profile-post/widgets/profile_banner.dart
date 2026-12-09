@@ -42,8 +42,9 @@ class ProfileBanner extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 28,
-                backgroundColor:
-                    isDark ? ProfilePostColors.surfaceOf(context) : ProfilePostColors.white,
+                backgroundColor: isDark
+                    ? ProfilePostColors.surfaceOf(context)
+                    : ProfilePostColors.white,
                 child: Text(
                   user.initials,
                   style: TextStyle(
@@ -103,8 +104,9 @@ class ProfileBanner extends StatelessWidget {
                                 size: 16,
                                 color: i < filledStars
                                     ? ProfilePostColors.starAmber
-                                    : ProfilePostColors.white
-                                        .withValues(alpha: 0.45),
+                                    : ProfilePostColors.white.withValues(
+                                        alpha: 0.45,
+                                      ),
                               ),
                           ],
                         ),
@@ -135,8 +137,9 @@ class ProfileBanner extends StatelessWidget {
                           Icon(
                             Icons.location_on_outlined,
                             size: 13,
-                            color:
-                                ProfilePostColors.white.withValues(alpha: 0.9),
+                            color: ProfilePostColors.white.withValues(
+                              alpha: 0.9,
+                            ),
                           ),
                           const SizedBox(width: 4),
                           Expanded(
@@ -145,8 +148,9 @@ class ProfileBanner extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: ProfilePostColors.white
-                                    .withValues(alpha: 0.9),
+                                color: ProfilePostColors.white.withValues(
+                                  alpha: 0.9,
+                                ),
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -200,8 +204,8 @@ class _PeriodSelector extends StatelessWidget {
               decoration: BoxDecoration(
                 color: isSelected
                     ? (isDark
-                        ? ProfilePostColors.brandFillOf(context)
-                        : ProfilePostColors.white)
+                          ? ProfilePostColors.brandFillOf(context)
+                          : ProfilePostColors.white)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(7),
               ),
@@ -212,8 +216,8 @@ class _PeriodSelector extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: isSelected
                       ? (isDark
-                          ? ProfilePostColors.white
-                          : ProfilePostColors.brandGreen)
+                            ? ProfilePostColors.white
+                            : ProfilePostColors.brandGreen)
                       : ProfilePostColors.white,
                 ),
               ),

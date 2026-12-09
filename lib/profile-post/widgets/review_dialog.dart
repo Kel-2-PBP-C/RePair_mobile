@@ -128,9 +128,7 @@ class _ReviewDialogBodyState extends State<_ReviewDialogBody> {
                             ? Icons.star_rounded
                             : Icons.star_outline_rounded,
                         size: 32,
-                        color: selected
-                            ? ProfilePostColors.starAmber
-                            : muted,
+                        color: selected ? ProfilePostColors.starAmber : muted,
                       ),
                     );
                   }),
@@ -178,8 +176,9 @@ class _ReviewDialogBodyState extends State<_ReviewDialogBody> {
                   children: [
                     FilledButton(
                       style: ProfilePostStyles.dangerButton(context: context),
-                      onPressed:
-                          _submitting ? null : () => Navigator.of(context).pop(),
+                      onPressed: _submitting
+                          ? null
+                          : () => Navigator.of(context).pop(),
                       child: const Text('Batal'),
                     ),
                     const SizedBox(width: 10),

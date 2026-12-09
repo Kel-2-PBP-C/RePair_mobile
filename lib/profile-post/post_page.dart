@@ -298,95 +298,92 @@ class _PostPageState extends State<PostPage> {
         edgeOffset: MediaQuery.paddingOf(context).top,
         onRefresh: _loadInitial,
         child: CustomScrollView(
-                controller: _scrollController,
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: ProfileBanner(
-                      user: _userSummary,
-                      stats: _stats,
-                      selectedPeriod: _selectedPeriod,
-                      onSelectPeriod: _loadStats,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Barang yang Anda Unggah',
-                            style: TextStyle(
-                              color: ProfilePostColors.textPrimaryOf(context),
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          _SearchBar(
-                            controller: _searchController,
-                            onChanged: _onSearchChanged,
-                            onClear: () {
-                              _searchController.clear();
-                              _filter = _filter.copyWith(query: '', page: 1);
-                              _loadPosts(reset: true);
-                            },
-                          ),
-                          const SizedBox(height: 10),
-                          _FilterChipsRow(
-                            filter: _filter,
-                            onOpenFilter: _openFilterSheet,
-                            onClearLocation: () {
-                              setState(() {
-                                _filter = _filter.copyWith(
-                                  locationCode: '',
-                                  location: '',
-                                  page: 1,
-                                );
-                              });
-                              _loadPosts(reset: true);
-                            },
-                            onClearCondition: () {
-                              setState(() {
-                                _filter = _filter.copyWith(
-                                  clearCondition: true,
-                                  page: 1,
-                                );
-                              });
-                              _loadPosts(reset: true);
-                            },
-                            onClearStatus: () {
-                              setState(() {
-                                _filter = _filter.copyWith(
-                                  clearStatus: true,
-                                  page: 1,
-                                );
-                              });
-                              _loadPosts(reset: true);
-                            },
-                            onCycleSort: () {
-                              final values = PostSortOrder.values;
-                              final nextSort =
-                                  values[(values.indexOf(_filter.sort) + 1) %
-                                      values.length];
-                              setState(() {
-                                _filter = _filter.copyWith(
-                                  sort: nextSort,
-                                  page: 1,
-                                );
-                              });
-                              _loadPosts(reset: true);
-                            },
-                          ),
-                        ],
+          controller: _scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: ProfileBanner(
+                user: _userSummary,
+                stats: _stats,
+                selectedPeriod: _selectedPeriod,
+                onSelectPeriod: _loadStats,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Barang yang Anda Unggah',
+                      style: TextStyle(
+                        color: ProfilePostColors.textPrimaryOf(context),
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-                  ..._buildPostsSlivers(),
-                  const SliverToBoxAdapter(child: SizedBox(height: 92)),
-                ],
+                    const SizedBox(height: 10),
+                    _SearchBar(
+                      controller: _searchController,
+                      onChanged: _onSearchChanged,
+                      onClear: () {
+                        _searchController.clear();
+                        _filter = _filter.copyWith(query: '', page: 1);
+                        _loadPosts(reset: true);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    _FilterChipsRow(
+                      filter: _filter,
+                      onOpenFilter: _openFilterSheet,
+                      onClearLocation: () {
+                        setState(() {
+                          _filter = _filter.copyWith(
+                            locationCode: '',
+                            location: '',
+                            page: 1,
+                          );
+                        });
+                        _loadPosts(reset: true);
+                      },
+                      onClearCondition: () {
+                        setState(() {
+                          _filter = _filter.copyWith(
+                            clearCondition: true,
+                            page: 1,
+                          );
+                        });
+                        _loadPosts(reset: true);
+                      },
+                      onClearStatus: () {
+                        setState(() {
+                          _filter = _filter.copyWith(
+                            clearStatus: true,
+                            page: 1,
+                          );
+                        });
+                        _loadPosts(reset: true);
+                      },
+                      onCycleSort: () {
+                        final values = PostSortOrder.values;
+                        final nextSort =
+                            values[(values.indexOf(_filter.sort) + 1) %
+                                values.length];
+                        setState(() {
+                          _filter = _filter.copyWith(sort: nextSort, page: 1);
+                        });
+                        _loadPosts(reset: true);
+                      },
+                    ),
+                  ],
+                ),
               ),
+            ),
+            ..._buildPostsSlivers(),
+            const SliverToBoxAdapter(child: SizedBox(height: 92)),
+          ],
+        ),
       ),
       floatingActionButton: _CreatePostFab(onPressed: _openCreatePost),
       bottomNavigationBar: widget.showNavBar
@@ -404,9 +401,7 @@ class _PostPageState extends State<PostPage> {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: Center(
-            child: CircularProgressIndicator(color: brandGreen),
-          ),
+          child: Center(child: CircularProgressIndicator(color: brandGreen)),
         ),
       ];
     }
@@ -553,11 +548,7 @@ class _SearchBar extends StatelessWidget {
             decoration: InputDecoration(
               hintText: 'Cari barang, deskripsi, atau barang tukaran',
               hintStyle: TextStyle(color: muted, fontSize: 13),
-              prefixIcon: Icon(
-                Icons.search_rounded,
-                color: muted,
-                size: 20,
-              ),
+              prefixIcon: Icon(Icons.search_rounded, color: muted, size: 20),
               suffixIcon: value.text.isNotEmpty
                   ? IconButton(
                       icon: Icon(Icons.close_rounded, size: 18, color: muted),
@@ -622,11 +613,7 @@ class _FilterChipsRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.add_rounded,
-                      size: 16,
-                      color: textPrimary,
-                    ),
+                    Icon(Icons.add_rounded, size: 16, color: textPrimary),
                     const SizedBox(width: 4),
                     Text(
                       'Filter',
@@ -732,7 +719,8 @@ class _CreatePostFab extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: ProfilePostColors.brandFillOf(context).withValues(alpha: 0.4),
+            color: ProfilePostColors.brandFillOf(context)
+                .withValues(alpha: 0.4),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -785,11 +773,7 @@ class _EmptyPostsState extends StatelessWidget {
             CircleAvatar(
               radius: 28,
               backgroundColor: ProfilePostColors.inputFillOf(context),
-              child: Icon(
-                Icons.inventory_2_outlined,
-                color: muted,
-                size: 28,
-              ),
+              child: Icon(Icons.inventory_2_outlined, color: muted, size: 28),
             ),
             const SizedBox(height: 14),
             Text(
