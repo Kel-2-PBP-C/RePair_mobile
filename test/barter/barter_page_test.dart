@@ -1,0 +1,760 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:repair_mobile/barter/barter_api_service.dart';
+import 'package:repair_mobile/barter/barter_config.dart';
+import 'package:repair_mobile/barter/barter_page.dart';
+
+const _base = 'http://test.local';
+
+Map<String, dynamic> barterJson({
+  required String id,
+  required String title,
+  required int percentage,
+  String owner = 'admin',
+  bool isOwner = false,
+  String thumbnail = 'https://placehold.co/600x400.png',
+}) {
+  return {
+    'id': id,
+    'owner': 1,
+    'owner_username': owner,
+    'is_owner': isOwner,
+    'thumbnail': thumbnail,
+    'title': title,
+    'description': 'Deskripsi barang $title',
+    'condition': 'GOOD',
+    'condition_percentage': percentage,
+    'status': 'AVAILABLE',
+    'item_year': 2020,
+    'item_replacement': 'apa saja',
+    'item_location': 'Depok',
+    'created_at': '2026-12-01T10:00:00Z',
+    'updated_at': '2026-12-01T10:00:00Z',
+  };
+}
+
+final sampleItems = [
+  barterJson(id: 'a1', title: 'nokia', percentage: 70, owner: 'aishaaa'),
+  barterJson(id: 'b2', title: 'squishy', percentage: 100),
+  barterJson(id: 'c3', title: 'buku lama', percentage: 30),
+];
+
+http.Response jsonResponse(Object body, int status) => http.Response(
+      jsonEncode(body),
+      status,
+      headers: {'content-type': 'application/json'},
+    );
+
+Future<void> pumpPage(WidgetTester tester, BarterApiService service) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(412, 915);
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+  await tester.pumpWidget(MaterialApp(home: BarterPage(service: service)));
+  await tester.pumpAndSettle();
+}
+
+BarterApiService serviceWith(MockClientHandler handler,
+        {bool loggedIn = false, String? username}) =>
+    BarterApiService(
+      client: MockClient(handler),
+      baseUrl: _base,
+      authProvider: loggedIn
+          ? () async => BarterAuth(
+                cookieHeader: 'sessionid=abc; csrftoken=tok',
+                csrfToken: 'tok',
+                username: username,
+              )
+          : null,
+    );
+
+Future<void> fillCreateForm(WidgetTester tester,
+    {String year = '2021', String percentage = '65'}) async {
+  Future<void> enter(String key, String value) async {
+    final f = find.byKey(ValueKey(key));
+    await tester.ensureVisible(f);
+    await tester.enterText(f, value);
+  }
+
+  await enter('barter_title', 'Sepeda Lipat');
+  await enter('barter_thumbnail', 'https://placehold.co/600x400.png');
+  await enter('barter_description', 'Sepeda lipat masih bagus');
+  await enter('barter_year', year);
+  await enter('barter_percentage', percentage);
+  await enter('barter_location', 'Depok');
+  await tester.pumpAndSettle();
+}
+
+Future<void> tapDialogButton(WidgetTester tester, String label) async {
+  final button = find.descendant(
+    of: find.byType(AlertDialog),
+    matching: find.widgetWithText(ElevatedButton, label),
+  );
+  await tester.ensureVisible(button);
+  await tester.tap(button);
+}
+
+Future<void> tapChip(WidgetTester tester, String label) async {
+  final chip = find.widgetWithText(ChoiceChip, label);
+  await tester.ensureVisible(chip); // baris chip bisa di-scroll horizontal
+  await tester.pumpAndSettle();
+  await tester.tap(chip);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('READ - Main Page', () {
+    testWidgets('menampilkan barang dari endpoint DRF yang benar',
+        (tester) async {
+      Uri? requested;
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          requested = req.url;
+          return jsonResponse(sampleItems, 200);
+        }),
+      );
+
+      expect(requested.toString(), '$_base/add_items/api/barter/');
+      expect(find.text('nokia'), findsOneWidget);
+      expect(find.text('squishy'), findsOneWidget);
+      expect(find.text('Kondisi: 70%'), findsOneWidget);
+      expect(find.text('Kondisi: 100%'), findsOneWidget);
+    });
+
+    testWidgets('filter kondisi memakai condition_percentage', (tester) async {
+      await pumpPage(
+          tester, serviceWith((_) async => jsonResponse(sampleItems, 200)));
+
+      await tapChip(tester, 'Baik');
+      expect(find.text('squishy'), findsOneWidget);
+      expect(find.text('nokia'), findsNothing);
+      expect(find.text('buku lama'), findsNothing);
+
+      await tapChip(tester, 'Cukup');
+      expect(find.text('nokia'), findsOneWidget);
+      expect(find.text('squishy'), findsNothing);
+
+      await tapChip(tester, 'Kurang');
+      expect(find.text('buku lama'), findsOneWidget);
+      expect(find.text('nokia'), findsNothing);
+
+      await tapChip(tester, 'Semua');
+      expect(find.text('nokia', skipOffstage: false), findsOneWidget);
+      expect(find.text('squishy', skipOffstage: false), findsOneWidget);
+      expect(find.text('buku lama', skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('persentase kosong (null): tampil "-", hanya di filter Semua',
+        (tester) async {
+      final items = [
+        {...barterJson(id: 'p1', title: 'post profil', percentage: 0),
+          'condition_percentage': null},
+        barterJson(id: 'b2', title: 'squishy', percentage: 100),
+      ];
+      await pumpPage(
+          tester, serviceWith((_) async => jsonResponse(items, 200)));
+      expect(find.text('Kondisi: -'), findsOneWidget);
+      await tapChip(tester, 'Kurang');
+      expect(find.text('post profil'), findsNothing);
+      await tapChip(tester, 'Baik');
+      expect(find.text('post profil'), findsNothing);
+      await tapChip(tester, 'Semua');
+      expect(find.text('post profil'), findsOneWidget);
+    });
+
+    testWidgets('search dan filter bisa dipakai bersamaan', (tester) async {
+      await pumpPage(
+          tester, serviceWith((_) async => jsonResponse(sampleItems, 200)));
+
+      await tester.enterText(find.byType(TextField).first, 'NOK');
+      await tester.pumpAndSettle();
+      expect(find.text('nokia'), findsOneWidget);
+      expect(find.text('squishy'), findsNothing);
+
+      await tapChip(tester, 'Cukup');
+      expect(find.text('nokia'), findsOneWidget);
+
+      await tapChip(tester, 'Baik');
+      expect(find.text('nokia'), findsNothing);
+      expect(find.text('Barang tidak ditemukan'), findsOneWidget);
+    });
+
+    testWidgets('gambar gagal dimuat diganti placeholder', (tester) async {
+      await pumpPage(
+          tester, serviceWith((_) async => jsonResponse(sampleItems, 200)));
+      // Di test, semua Image.network gagal -> errorBuilder dipakai.
+      expect(
+        find.byIcon(Icons.broken_image_outlined, skipOffstage: false),
+        findsNWidgets(3),
+      );
+    });
+
+    testWidgets('empty state saat database kosong', (tester) async {
+      await pumpPage(tester, serviceWith((_) async => jsonResponse([], 200)));
+      expect(find.text('Belum ada barang yang tersedia untuk dibarter'),
+          findsOneWidget);
+    });
+
+    testWidgets('error state + Coba Lagi memuat ulang data', (tester) async {
+      var calls = 0;
+      await pumpPage(
+        tester,
+        serviceWith((_) async {
+          calls++;
+          if (calls == 1) return http.Response('<h1>Server Error</h1>', 500);
+          return jsonResponse(sampleItems, 200);
+        }),
+      );
+
+      expect(find.textContaining('Server sedang bermasalah (500)'),
+          findsOneWidget);
+      await tester.tap(find.text('Coba Lagi'));
+      await tester.pumpAndSettle();
+      expect(find.text('nokia'), findsOneWidget);
+      expect(calls, 2);
+    });
+
+    testWidgets('server mati -> pesan koneksi, tidak crash', (tester) async {
+      await pumpPage(
+        tester,
+        serviceWith((_) async => throw http.ClientException('refused')),
+      );
+      expect(find.textContaining('Tidak dapat terhubung ke server'),
+          findsOneWidget);
+    });
+
+    testWidgets('JSON tidak lengkap / null tidak membuat crash',
+        (tester) async {
+      await pumpPage(
+        tester,
+        serviceWith((_) async => jsonResponse([
+              {'id': 'x', 'title': null, 'condition_percentage': null},
+              'bukan-objek',
+            ], 200)),
+      );
+      expect(find.text('Kondisi: -'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('CREATE - Post Barang', () {
+    testWidgets('belum login -> tidak membuka form, muncul pesan',
+        (tester) async {
+      await pumpPage(
+          tester, serviceWith((_) async => jsonResponse(sampleItems, 200)));
+      await tester.tap(find.text('Post Barang'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.textContaining('login terlebih dahulu'), findsOneWidget);
+    });
+
+    testWidgets('input tidak valid ditolak sebelum request dikirim',
+        (tester) async {
+      var posts = 0;
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'POST') posts++;
+          return jsonResponse(sampleItems, 200);
+        }, loggedIn: true),
+      );
+      await tester.tap(find.text('Post Barang'));
+      await tester.pumpAndSettle();
+      await fillCreateForm(tester, year: '1800', percentage: '150');
+      await tapDialogButton(tester, 'Post Barang');
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Masukkan tahun 1900'), findsOneWidget);
+      expect(find.text('Masukkan angka 0–100'), findsOneWidget);
+      expect(posts, 0);
+    });
+
+    testWidgets('sukses: POST JSON benar, dialog tutup, daftar dimuat ulang',
+        (tester) async {
+      final db = [...sampleItems];
+      http.Request? postReq;
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'POST') {
+            postReq = req;
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            final created = barterJson(
+                id: 'new1',
+                title: body['title'] as String,
+                percentage: body['condition_percentage'] as int,
+                isOwner: true);
+            db.insert(0, created);
+            return jsonResponse(created, 201);
+          }
+          return jsonResponse(db, 200);
+        }, loggedIn: true),
+      );
+
+      await tester.tap(find.text('Post Barang'));
+      await tester.pumpAndSettle();
+      await fillCreateForm(tester);
+      await tapDialogButton(tester, 'Post Barang');
+      await tester.pumpAndSettle();
+
+      final req = postReq!;
+      expect(req.url.toString(), '$_base/add_items/api/barter/');
+      expect(req.headers['X-CSRFToken'], 'tok');
+      expect(req.headers['Cookie'], contains('sessionid=abc'));
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      expect(body.containsKey('owner'), isFalse);
+      expect(body.containsKey('id'), isFalse);
+      expect(body['title'], 'Sepeda Lipat');
+      expect(body['item_year'], 2021);
+      expect(body['condition_percentage'], 65);
+      expect(body['condition'], 'GOOD');
+      expect(body.containsKey('shipping_method'), isFalse);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Barang berhasil diposting'), findsOneWidget);
+      expect(find.text('Sepeda Lipat'), findsOneWidget);
+    });
+
+    testWidgets('gagal (400): dialog tetap terbuka, input tidak hilang, '
+        'tidak ada barang palsu', (tester) async {
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'POST') {
+            return jsonResponse({
+              'thumbnail': ['Enter a valid URL.']
+            }, 400);
+          }
+          return jsonResponse(sampleItems, 200);
+        }, loggedIn: true),
+      );
+
+      await tester.tap(find.text('Post Barang'));
+      await tester.pumpAndSettle();
+      await fillCreateForm(tester);
+      await tapDialogButton(tester, 'Post Barang');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('URL foto: Enter a valid URL.'), findsOneWidget);
+      expect(find.text('Sepeda Lipat'), findsOneWidget); // masih di input
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sepeda Lipat'), findsNothing); // tidak masuk daftar
+    });
+
+    testWidgets('submit ganda dicegah saat request berjalan', (tester) async {
+      var posts = 0;
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'POST') {
+            posts++;
+            await Future<void>.delayed(const Duration(milliseconds: 300));
+            return jsonResponse(
+                barterJson(id: 'n', title: 'Sepeda Lipat', percentage: 65),
+                201);
+          }
+          return jsonResponse(sampleItems, 200);
+        }, loggedIn: true),
+      );
+
+      await tester.tap(find.text('Post Barang'));
+      await tester.pumpAndSettle();
+      await fillCreateForm(tester);
+      await tapDialogButton(tester, 'Post Barang');
+      await tester.pump(const Duration(milliseconds: 50));
+      // Tombol sedang loading (disabled) -> tap lagi tidak mengirim request.
+      expect(find.byType(CircularProgressIndicator), findsWidgets);
+      await tester.tap(find.byType(ElevatedButton).last, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(posts, 1);
+    });
+  });
+
+  group('UPDATE - Edit Barang', () {
+    final ownedItems = [
+      barterJson(id: 'a1', title: 'nokia', percentage: 70, isOwner: true),
+      barterJson(id: 'b2', title: 'squishy', percentage: 100),
+    ];
+
+    testWidgets('tombol Edit hanya muncul di barang milik sendiri',
+        (tester) async {
+      await pumpPage(
+        tester,
+        serviceWith((_) async => jsonResponse(ownedItems, 200),
+            loggedIn: true),
+      );
+      expect(find.byTooltip('Edit Barang'), findsOneWidget);
+    });
+
+    testWidgets('tanpa is_owner, kepemilikan dicek dari username login',
+        (tester) async {
+      final items = [
+        {...ownedItems[0]}..remove('is_owner'),
+        {...ownedItems[1]}..remove('is_owner'),
+      ];
+      items[0]['owner_username'] = 'aishaaa';
+      await pumpPage(
+        tester,
+        serviceWith((_) async => jsonResponse(items, 200),
+            loggedIn: true, username: 'aishaaa'),
+      );
+      expect(find.byTooltip('Edit Barang'), findsOneWidget);
+    });
+
+    testWidgets('belum login -> tidak ada tombol Edit', (tester) async {
+      await pumpPage(
+          tester, serviceWith((_) async => jsonResponse(sampleItems, 200)));
+      expect(find.byTooltip('Edit Barang'), findsNothing);
+    });
+
+    testWidgets('form berisi data lama; Batal tidak mengirim request',
+        (tester) async {
+      var patches = 0;
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'PATCH') patches++;
+          return jsonResponse(ownedItems, 200);
+        }, loggedIn: true),
+      );
+      await tester.tap(find.byTooltip('Edit Barang'));
+      await tester.pumpAndSettle();
+
+      final title = tester.widget<TextFormField>(
+          find.byKey(const ValueKey('barter_title')));
+      expect(title.controller?.text, 'nokia');
+      final pct = tester.widget<TextFormField>(
+          find.byKey(const ValueKey('barter_percentage')));
+      expect(pct.controller?.text, '70');
+
+      await tester.enterText(
+          find.byKey(const ValueKey('barter_title')), 'nokia baru');
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(patches, 0);
+      expect(find.text('nokia'), findsOneWidget);
+      expect(find.text('nokia baru'), findsNothing);
+    });
+
+    testWidgets('sukses: PATCH ke UUID asli, hanya field yang berubah',
+        (tester) async {
+      final db = ownedItems.map((e) => {...e}).toList();
+      http.Request? patchReq;
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'PATCH') {
+            patchReq = req;
+            final changes = jsonDecode(req.body) as Map<String, dynamic>;
+            db[0] = {...db[0], ...changes};
+            return jsonResponse(db[0], 200);
+          }
+          return jsonResponse(db, 200);
+        }, loggedIn: true),
+      );
+      await tester.tap(find.byTooltip('Edit Barang'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('barter_title')), 'nokia 3310');
+      await tester.enterText(
+          find.byKey(const ValueKey('barter_percentage')), '55');
+      await tapDialogButton(tester, 'Simpan Perubahan');
+      await tester.pumpAndSettle();
+
+      final req = patchReq!;
+      expect(req.url.toString(), '$_base/add_items/api/barter/a1/');
+      expect(jsonDecode(req.body),
+          {'title': 'nokia 3310', 'condition_percentage': 55});
+      expect(req.headers['X-CSRFToken'], 'tok');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Barang berhasil diperbarui'), findsOneWidget);
+      expect(find.text('nokia 3310'), findsOneWidget);
+      expect(find.text('Kondisi: 55%'), findsOneWidget);
+    });
+
+    testWidgets('gagal (403): dialog tetap terbuka, data di daftar tidak '
+        'berubah', (tester) async {
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'PATCH') {
+            return jsonResponse(
+                {'message': 'Kamu bukan pemilik barang ini'}, 403);
+          }
+          return jsonResponse(ownedItems, 200);
+        }, loggedIn: true),
+      );
+      await tester.tap(find.byTooltip('Edit Barang'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const ValueKey('barter_title')), 'nokia palsu');
+      await tapDialogButton(tester, 'Simpan Perubahan');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Kamu bukan pemilik barang ini'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.text('nokia'), findsOneWidget);
+      expect(find.text('nokia palsu'), findsNothing);
+    });
+
+    testWidgets('kategori kondisi lama tidak valid -> wajib dipilih ulang',
+        (tester) async {
+      final items = [
+        {...ownedItems[0], 'condition': '50'},
+      ];
+      var patches = 0;
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'PATCH') patches++;
+          return jsonResponse(items, 200);
+        }, loggedIn: true),
+      );
+      await tester.tap(find.byTooltip('Edit Barang'));
+      await tester.pumpAndSettle();
+      await tapDialogButton(tester, 'Simpan Perubahan');
+      await tester.pumpAndSettle();
+      expect(find.text('Pilih kategori kondisi'), findsOneWidget);
+      expect(patches, 0);
+    });
+  });
+
+  group('DELETE - Hapus Barang', () {
+    List<Map<String, dynamic>> owned() => [
+          barterJson(id: 'a1', title: 'nokia', percentage: 70, isOwner: true),
+          barterJson(id: 'b2', title: 'squishy', percentage: 100),
+        ];
+
+    testWidgets('tombol Hapus hanya muncul di barang milik sendiri',
+        (tester) async {
+      await pumpPage(tester,
+          serviceWith((_) async => jsonResponse(owned(), 200), loggedIn: true));
+      expect(find.byTooltip('Hapus Barang'), findsOneWidget);
+    });
+
+    testWidgets('Batal tidak mengirim DELETE', (tester) async {
+      var deletes = 0;
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'DELETE') deletes++;
+          return jsonResponse(owned(), 200);
+        }, loggedIn: true),
+      );
+      await tester.tap(find.byTooltip('Hapus Barang'));
+      await tester.pumpAndSettle();
+      expect(find.text('Apakah kamu yakin ingin menghapus nokia?'),
+          findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(deletes, 0);
+      expect(find.text('nokia'), findsOneWidget);
+    });
+
+    testWidgets('sukses: DELETE ke UUID asli, 204 tanpa body, daftar '
+        'dimuat ulang', (tester) async {
+      final db = owned();
+      http.Request? deleteReq;
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'DELETE') {
+            deleteReq = req;
+            db.removeWhere((e) => e['id'] == 'a1');
+            return http.Response('', 204);
+          }
+          return jsonResponse(db, 200);
+        }, loggedIn: true),
+      );
+      await tester.tap(find.byTooltip('Hapus Barang'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      final req = deleteReq!;
+      expect(req.url.toString(), '$_base/add_items/api/barter/a1/');
+      expect(req.headers['X-CSRFToken'], 'tok');
+      expect(find.text('Barang berhasil dihapus'), findsOneWidget);
+      expect(find.text('nokia'), findsNothing);
+      expect(find.text('squishy'), findsOneWidget);
+    });
+
+    testWidgets('gagal (403/timeout): barang tidak hilang dari daftar',
+        (tester) async {
+      await pumpPage(
+        tester,
+        serviceWith((req) async {
+          if (req.method == 'DELETE') {
+            return jsonResponse(
+                {'message': 'Kamu bukan pemilik barang ini'}, 403);
+          }
+          return jsonResponse(owned(), 200);
+        }, loggedIn: true),
+      );
+      await tester.tap(find.byTooltip('Hapus Barang'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Hapus'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Kamu bukan pemilik barang ini'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(find.text('nokia'), findsOneWidget);
+    });
+  });
+
+  group('BarterApiService', () {
+    test('timeout -> pesan yang jelas', () async {
+      final service = BarterApiService(
+        baseUrl: _base,
+        timeout: const Duration(milliseconds: 20),
+        client: MockClient((_) async {
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          return jsonResponse([], 200);
+        }),
+      );
+      expect(
+        service.fetchItems(),
+        throwsA(isA<BarterApiException>().having(
+            (e) => e.message, 'message', contains('tidak merespons'))),
+      );
+    });
+
+    test('respons HTML (redirect login) tidak membuat crash', () async {
+      final service = BarterApiService(
+        baseUrl: _base,
+        client: MockClient((_) async => http.Response('<html></html>', 200)),
+      );
+      expect(service.fetchItems(), throwsA(isA<BarterApiException>()));
+    });
+
+    test('GET tidak mengirim CSRF, tapi mengirim cookie sesi', () async {
+      late http.Request captured;
+      final service = BarterApiService(
+        baseUrl: _base,
+        authProvider: () async =>
+            const BarterAuth(cookieHeader: 'sessionid=s', csrfToken: 't'),
+        client: MockClient((req) async {
+          captured = req;
+          return jsonResponse([], 200);
+        }),
+      );
+      await service.fetchItems();
+      expect(captured.headers['Cookie'], 'sessionid=s');
+      expect(captured.headers.containsKey('X-CSRFToken'), isFalse);
+    });
+  });
+
+  group('UI - layar HP', () {
+    for (final size in const [Size(360, 640), Size(320, 568)]) {
+      testWidgets('tanpa overflow di ${size.width.toInt()}x${size.height.toInt()}, '
+          'termasuk dialog saat keyboard muncul', (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          tester.view.resetViewInsets();
+        });
+        final items = [
+          barterJson(
+              id: 'a1',
+              title: 'Nama barang yang sangat panjang sekali untuk card',
+              percentage: 70,
+              isOwner: true),
+          barterJson(id: 'b2', title: 'squishy', percentage: 100),
+        ];
+        await tester.pumpWidget(MaterialApp(
+          home: BarterPage(
+            service: serviceWith((_) async => jsonResponse(items, 200),
+                loggedIn: true),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text('Post Barang'));
+        await tester.pumpAndSettle();
+        // Simulasi keyboard HP terbuka.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+        await tester.pumpAndSettle();
+        final field = find.byKey(const ValueKey('barter_replacement'));
+        await tester.ensureVisible(field);
+        await tester.enterText(field, 'apa saja');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('Konfigurasi base URL (sama dengan modul accounts)', () {
+    test('dart-define API_BASE_URL selalu menang', () {
+      expect(
+        resolveBarterBaseUrl(
+            fromEnvironment: 'https://contoh.test',
+            isRelease: true,
+            isWeb: false,
+            platform: TargetPlatform.android),
+        'https://contoh.test',
+      );
+    });
+
+    test('APK release memakai PWS kelompok', () {
+      expect(
+        resolveBarterBaseUrl(
+            fromEnvironment: '',
+            isRelease: true,
+            isWeb: false,
+            platform: TargetPlatform.android),
+        'https://noe-andrew-repair.pws.cs.ui.ac.id',
+      );
+    });
+
+    test('debug Android emulator memakai 10.0.2.2', () {
+      expect(
+        resolveBarterBaseUrl(
+            fromEnvironment: '',
+            isRelease: false,
+            isWeb: false,
+            platform: TargetPlatform.android),
+        'http://10.0.2.2:8000',
+      );
+    });
+
+    test('debug Chrome memakai localhost', () {
+      expect(
+        resolveBarterBaseUrl(
+            fromEnvironment: '',
+            isRelease: false,
+            isWeb: true,
+            platform: TargetPlatform.macOS),
+        'http://localhost:8000',
+      );
+    });
+
+    test('garis miring di akhir base URL dibuang', () async {
+      late Uri url;
+      final service = BarterApiService(
+        baseUrl: 'https://contoh.test/',
+        client: MockClient((req) async {
+          url = req.url;
+          return jsonResponse([], 200);
+        }),
+      );
+      await service.fetchItems();
+      expect(url.toString(), 'https://contoh.test/add_items/api/barter/');
+    });
+  });
+}
