@@ -267,7 +267,7 @@ class _PostPageState extends State<PostPage> {
 
   Future<void> _openPostDetail(ProfilePost post) async {
     final changed = await Navigator.of(context).push<bool>(
-      // TODO: RASYA UBAH INI YA, sesuaiin sama route ke Detail Page
+      // Owner actions remain in PostDetailPage, which also opens BarterDetailsPage.
       MaterialPageRoute(
         builder: (_) => PostDetailPage(
           initialPost: post,
