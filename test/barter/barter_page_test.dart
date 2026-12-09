@@ -15,6 +15,7 @@ import 'package:repair_mobile/barter/barter_form_dialog.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
 import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
 import 'package:repair_mobile/barter_details/screens/cart_repository.dart';
+import 'package:repair_mobile/cart/models/cart_item.dart';
 import 'package:repair_mobile/cart/screens/cart_page.dart';
 import 'package:repair_mobile/cart/services/cart_store.dart';
 import 'package:repair_mobile/main.dart';
@@ -1166,7 +1167,18 @@ void main() {
         // CartStore juga menolak penyimpanan barang sendiri secara langsung.
         final ownGuardStore = CartStore(currentUserId: 'user2');
         expect(
-          ownGuardStore.addItem(demoCartItems.first),
+          ownGuardStore.addItem(
+            const CartItem(
+              id: 'own-item-1',
+              ownerId: 'user2',
+              name: 'Kemeja Flanel',
+              description: 'Kemeja flanel masih layak pakai.',
+              category: 'Fashion',
+              location: 'Depok',
+              condition: 'Baik',
+              status: 'Tersedia',
+            ),
+          ),
           'Tidak dapat menyimpan barang sendiri.',
         );
         expect(ownGuardStore.items, isEmpty);
