@@ -118,6 +118,43 @@ class BarterApiService {
     return _decodeObject(response);
   }
 
+  /// UPDATE: `PATCH /add_items/api/barter/<uuid>/` -> barang terbaru (HTTP 200).
+  ///
+  /// Pakai PATCH (bukan PUT) supaya hanya field yang dikirim yang berubah.
+  Future<Map<String, dynamic>> updateItem(
+    String id,
+    Map<String, dynamic> changes,
+  ) async {
+    final headers = await _headers(write: true);
+    final response = await _send(
+      () => _client.patch(
+        _detailUri(id),
+        headers: headers,
+        body: jsonEncode(changes),
+      ),
+    );
+
+    if (response.statusCode != 200) {
+      throw _writeError(response, 'mengubah barang');
+    }
+    return _decodeObject(response);
+  }
+
+  /// DELETE: `DELETE /add_items/api/barter/<uuid>/` -> HTTP 204 (body kosong).
+  Future<void> deleteItem(String id) async {
+    final headers = await _headers(write: true);
+    final response = await _send(
+      () => _client.delete(_detailUri(id), headers: headers),
+    );
+
+    // 204 No Content: sukses, dan body sengaja tidak di-decode.
+    if (response.statusCode == 204 || response.statusCode == 200) return;
+    throw _writeError(response, 'menghapus barang');
+  }
+
+  Uri _detailUri(String id) =>
+      Uri.parse('$baseUrl$barterListPath${Uri.encodeComponent(id)}/');
+
   Future<Map<String, String>> _headers({bool write = false}) async {
     final headers = <String, String>{'Accept': 'application/json'};
     final auth = await currentAuth();

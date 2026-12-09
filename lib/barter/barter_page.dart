@@ -69,214 +69,149 @@ class _BarterPageState extends State<BarterPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  // UPDATE: dialog Edit -> PATCH ke Django (hanya untuk pemilik barang).
   Future<void> showEditDialog(Map<String, dynamic> item) async {
-  final formKey = GlobalKey<FormState>();
+    final id = item['id']?.toString() ?? '';
+    final raw = item['raw'];
+    if (id.isEmpty || raw is! Map<String, dynamic>) {
+      _showSnackBar('Data barang tidak lengkap, tidak bisa diedit.');
+      return;
+    }
 
-  String name = item['name'].toString();
-  String condition = item['condition'].toString();
-  String description = (item['description'] ?? '').toString();
-  String year = (item['year'] ?? '').toString();
-  String thumbnail = (item['thumbnail'] ?? '').toString();
-  String replacement = (item['replacement'] ?? '').toString();
-  String location = (item['location'] ?? '').toString();
+    final updated = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => BarterFormDialog(
+        title: 'Edit Barang',
+        submitLabel: 'Simpan Perubahan',
+        initialData: raw,
+        onSubmit: (changes) => _service.updateItem(id, changes),
+      ),
+    );
+    // null = dibatalkan atau tidak ada perubahan -> data tidak berubah.
+    if (updated == null || !mounted) return;
 
-  await showDialog<void>(
-    context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text(
-          'Edit Barang',
-          style: TextStyle(
-            color: primaryColor,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: SizedBox(
-          width: 400,
-          child: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    initialValue: name,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Barang',
-                    ),
-                    onChanged: (value) => name = value,
-                    validator: (value) =>
-                        (value ?? '').trim().isEmpty
-                            ? 'Nama barang wajib diisi'
-                            : null,
+    _showSnackBar('Barang berhasil diperbarui');
+    await fetchBarters();
+  }
+
+  /// Tombol Edit/Delete hanya untuk pemilik. Ini hanya tampilan:
+  /// backend tetap menolak (403) kalau bukan pemilik.
+  bool _canModify(Map<String, dynamic> item) {
+    if (item['is_owner'] == true) return true;
+    final username = _currentUsername;
+    return username != null &&
+        username.isNotEmpty &&
+        item['owner_username'] == username;
+  }
+
+  // DELETE: dialog konfirmasi -> DELETE ke Django (hanya untuk pemilik).
+  Future<void> showDeleteDialog(Map<String, dynamic> item) async {
+    final id = item['id']?.toString() ?? '';
+    if (id.isEmpty) {
+      _showSnackBar('Data barang tidak lengkap, tidak bisa dihapus.');
+      return;
+    }
+
+    var deleting = false;
+    String? deleteError;
+
+    final deleted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            Future<void> confirmDelete() async {
+              if (deleting) return; // cegah request ganda
+              setDialogState(() {
+                deleting = true;
+                deleteError = null;
+              });
+              try {
+                await _service.deleteItem(id);
+                if (!dialogContext.mounted) return;
+                Navigator.pop(dialogContext, true);
+              } on BarterApiException catch (e) {
+                if (!dialogContext.mounted) return;
+                setDialogState(() {
+                  deleting = false;
+                  deleteError = e.message;
+                });
+              }
+            }
+
+            return PopScope(
+              canPop: !deleting,
+              child: AlertDialog(
+                backgroundColor: Colors.white,
+                title: const Text(
+                  'Hapus Barang',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.red,
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    initialValue: thumbnail,
-                    decoration: const InputDecoration(
-                      labelText: 'URL Foto Barang',
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Apakah kamu yakin ingin menghapus ${item['name']}?',
                     ),
-                    onChanged: (value) => thumbnail = value,
+                    if (deleteError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        deleteError ?? '',
+                        style: const TextStyle(color: Colors.red),
+                      ),
+                    ],
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: deleting
+                        ? null
+                        : () => Navigator.pop(dialogContext, false),
+                    child: const Text('Batal'),
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    initialValue: description,
-                    decoration: const InputDecoration(
-                      labelText: 'Deskripsi Barang',
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
                     ),
-                    maxLines: 3,
-                    onChanged: (value) => description = value,
-                    validator: (value) =>
-                        (value ?? '').trim().length < 15
-                            ? 'Minimal 15 karakter'
-                            : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    initialValue: year,
-                    decoration: const InputDecoration(
-                      labelText: 'Tahun Barang',
-                    ),
-                    keyboardType: TextInputType.number,
-                    onChanged: (value) => year = value,
-                    validator: (value) {
-                      final number = int.tryParse(value ?? '');
-                      if (number == null || number <= 0) {
-                        return 'Masukkan tahun yang valid';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    initialValue: condition,
-                    decoration: const InputDecoration(
-                      labelText: 'Kondisi Barang (%)',
-                    ),
-                    keyboardType: TextInputType.number,
-                    onChanged: (value) => condition = value,
-                    validator: (value) {
-                      final number = int.tryParse(value ?? '');
-                      if (number == null ||
-                          number < 0 ||
-                          number > 100) {
-                        return 'Masukkan angka 0–100';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    initialValue: location,
-                    decoration: const InputDecoration(
-                      labelText: 'Lokasi Barang',
-                    ),
-                    onChanged: (value) => location = value,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    initialValue: replacement,
-                    decoration: const InputDecoration(
-                      labelText: 'Barang yang Diinginkan',
-                    ),
-                    onChanged: (value) => replacement = value,
-                    validator: (value) =>
-                        (value ?? '').trim().isEmpty
-                            ? 'Wajib diisi'
-                            : null,
+                    onPressed: deleting ? null : confirmDelete,
+                    child: deleting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Hapus'),
                   ),
                 ],
               ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              if (!formKey.currentState!.validate()) {
-                return;
-              }
+            );
+          },
+        );
+      },
+    );
 
-              setState(() {
-                item['name'] = name.trim();
-                item['condition'] = int.parse(condition);
-                item['description'] = description.trim();
-                item['year'] = int.parse(year);
-                item['thumbnail'] = thumbnail.trim();
-                item['replacement'] = replacement.trim();
-                item['location'] = location.trim();
-              });
+    // Batal / gagal -> daftar tidak diubah sama sekali.
+    if (deleted != true || !mounted) return;
 
-              Navigator.pop(dialogContext);
-            },
-            child: const Text('Simpan Perubahan'),
-          ),
-        ],
-      );
-    },
-  );
-}
-
-  Future<void> showDeleteDialog(Map<String, dynamic> item) async {
-  await showDialog<void>(
-    context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        backgroundColor: Colors.white,
-        title: const Text(
-          'Hapus Barang',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.red,
-          ),
-        ),
-        content: Text(
-          'Apakah kamu yakin ingin menghapus ${item['name']}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              setState(() {
-                items.remove(item);
-              });
-
-              Navigator.pop(dialogContext);
-
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Barang berhasil dihapus'),
-                ),
-              );
-            },
-            child: const Text('Hapus'),
-          ),
-        ],
-      );
-    },
-  );
-}
+    _showSnackBar('Barang berhasil dihapus');
+    await fetchBarters();
+  }
 
   // Data sekarang diambil dari Django (bukan data statis lagi).
   final List<Map<String, dynamic>> items = [];
   bool isLoading = true;
   String? errorMessage;
+  String? _currentUsername;
 
   late final BarterApiService _service;
 
@@ -318,8 +253,9 @@ class _BarterPageState extends State<BarterPage> {
   // Ubah JSON dari Django ke bentuk Map yang dipakai UI halaman ini.
   Map<String, dynamic> _fromJson(Map<String, dynamic> json) {
     return {
-      'id': json['id'],
-      'owner_username': json['owner_username'] ?? '',
+      'id': (json['id'] ?? '').toString(),
+      'owner_username': (json['owner_username'] ?? '').toString(),
+      'is_owner': json['is_owner'] == true,
       'name': (json['title'] ?? '').toString(),
       'description': (json['description'] ?? '').toString(),
       'condition': _toInt(json['condition_percentage']),
@@ -330,6 +266,7 @@ class _BarterPageState extends State<BarterPage> {
       'location': (json['item_location'] ?? '').toString(),
       'shipping_method': json['shipping_method'],
       'status': json['status'],
+      'raw': json, // data asli dari Django, dipakai untuk form Edit
     };
   }
 
@@ -342,6 +279,7 @@ class _BarterPageState extends State<BarterPage> {
 
     String? error;
     List<Map<String, dynamic>> fetched = [];
+    final auth = await _service.currentAuth();
 
     try {
       final rawItems = await _service.fetchItems();
@@ -358,6 +296,7 @@ class _BarterPageState extends State<BarterPage> {
           ..clear()
           ..addAll(fetched);
       }
+      _currentUsername = auth?.username;
       errorMessage = error;
       isLoading = false;
     });
@@ -638,6 +577,7 @@ class _BarterPageState extends State<BarterPage> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
+                                  if (_canModify(item))
                                   IconButton(
                                       constraints: const BoxConstraints(),
                                     padding: const EdgeInsets.all(4),
@@ -648,6 +588,7 @@ class _BarterPageState extends State<BarterPage> {
                                     ),
                                     onPressed: () => showEditDialog(item),
                                   ),
+                                  if (_canModify(item))
                                   IconButton(
                                     constraints: const BoxConstraints(),
                                       padding: const EdgeInsets.all(4),

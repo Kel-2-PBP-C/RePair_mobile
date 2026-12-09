@@ -28,7 +28,12 @@ class BarterFormDialog extends StatefulWidget {
     required this.title,
     required this.submitLabel,
     required this.onSubmit,
+    this.initialData,
   });
+
+  /// Data barang lama (nama field sesuai JSON Django) untuk mode Edit.
+  /// Kalau diisi, hanya field yang berubah yang dikirim ke [onSubmit].
+  final Map<String, dynamic>? initialData;
 
   final String title;
   final String submitLabel;
@@ -49,8 +54,8 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
   late final TextEditingController _percentageCtrl;
   late final TextEditingController _locationCtrl;
   late final TextEditingController _replacementCtrl;
-  late String _condition;
-  late String _shipping;
+  String? _condition;
+  String? _shipping;
 
   bool _submitting = false;
   String? _serverError;
@@ -58,15 +63,31 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
   @override
   void initState() {
     super.initState();
-    _titleCtrl = TextEditingController();
-    _thumbnailCtrl = TextEditingController();
-    _descriptionCtrl = TextEditingController();
-    _yearCtrl = TextEditingController();
-    _percentageCtrl = TextEditingController();
-    _locationCtrl = TextEditingController();
-    _replacementCtrl = TextEditingController();
-    _condition = 'GOOD';
-    _shipping = 'COD';
+    final data = widget.initialData ?? const <String, dynamic>{};
+    String text(String key) => (data[key] ?? '').toString();
+
+    _titleCtrl = TextEditingController(text: text('title'));
+    _thumbnailCtrl = TextEditingController(text: text('thumbnail'));
+    _descriptionCtrl = TextEditingController(text: text('description'));
+    _yearCtrl = TextEditingController(text: text('item_year'));
+    _percentageCtrl =
+        TextEditingController(text: text('condition_percentage'));
+    _locationCtrl = TextEditingController(text: text('item_location'));
+    _replacementCtrl = TextEditingController(text: text('item_replacement'));
+
+    // Kalau data lama berisi kategori yang tidak valid, user wajib memilih
+    // ulang (tidak diganti diam-diam).
+    if (widget.initialData == null) {
+      _condition = 'GOOD';
+      _shipping = 'COD';
+    } else {
+      final condition = text('condition');
+      final shipping = text('shipping_method');
+      _condition =
+          barterConditionChoices.containsKey(condition) ? condition : null;
+      _shipping =
+          barterShippingChoices.containsKey(shipping) ? shipping : null;
+    }
   }
 
   @override
@@ -95,9 +116,29 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
     };
   }
 
+  /// Mode Edit: ambil hanya field yang nilainya berbeda dari data lama.
+  Map<String, dynamic> _changedFields(Map<String, dynamic> payload) {
+    final initial = widget.initialData;
+    if (initial == null) return payload;
+    final changes = <String, dynamic>{};
+    payload.forEach((key, value) {
+      if ((initial[key] ?? '').toString() != value.toString()) {
+        changes[key] = value;
+      }
+    });
+    return changes;
+  }
+
   Future<void> _submit() async {
     if (_submitting) return; // cegah submit ganda
     if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    final payload = _changedFields(_buildPayload());
+    if (payload.isEmpty) {
+      // Tidak ada yang diubah -> tidak perlu request ke server.
+      Navigator.of(context).pop();
+      return;
+    }
 
     setState(() {
       _submitting = true;
@@ -105,7 +146,7 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
     });
 
     try {
-      final result = await widget.onSubmit(_buildPayload());
+      final result = await widget.onSubmit(payload);
       if (!mounted) return;
       Navigator.of(context).pop(result);
     } on BarterApiException catch (e) {
@@ -247,10 +288,11 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                               child: Text(e.value),
                             ))
                         .toList(),
+                    validator: (v) =>
+                        v == null ? 'Pilih kategori kondisi' : null,
                     onChanged: _submitting
                         ? null
-                        : (value) =>
-                            setState(() => _condition = value ?? _condition),
+                        : (value) => setState(() => _condition = value),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -277,10 +319,11 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                               child: Text(e.value),
                             ))
                         .toList(),
+                    validator: (v) =>
+                        v == null ? 'Pilih metode pengiriman' : null,
                     onChanged: _submitting
                         ? null
-                        : (value) =>
-                            setState(() => _shipping = value ?? _shipping),
+                        : (value) => setState(() => _shipping = value),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
