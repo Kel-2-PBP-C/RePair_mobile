@@ -12,19 +12,21 @@ concurrency:
 jobs:
   # CI: format (dart format), analisis statis (flutter analyze), dan test
   # beserta coverage. Modul barter_details memakai json_serializable sehingga
-  # setup menjalankan `dart run build_runner build` sebelum analisis & test.
+  # setup menjalankan build_runner (file .g.dart ikut di-commit, jadi output
+  # lama ditimpa dengan --delete-conflicting-outputs) sebelum analisis & test.
   # Flutter dikunci ke versi yang dipakai tim: stable terbaru (3.50) menandai
   # `package:flutter/material.dart` deprecated sehingga analyze gagal.
   build:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
     with:
       flutter_version: "3.47.9"
-      setup: dart run build_runner build
+      setup: dart run build_runner build --delete-conflicting-outputs
       coverage_excludes: "**/*.g.dart"
       min_coverage: 0
       timeout_minutes: 15
 
-  # CD: APK release, hanya setelah `build` berhasil.
+  # CD: APK release sebagai artefak, hanya setelah `build` berhasil. APK yang
+  # ditandatangani dan diterbitkan ke Releases ada di release-apk-on-merge.yml.
   build_apk:
     needs: build
     runs-on: ubuntu-latest
@@ -38,7 +40,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Run build_runner
-        run: dart run build_runner build
+        run: dart run build_runner build --delete-conflicting-outputs
       # API_BASE_URL diisi di Settings > Secrets and variables > Actions >
       # Variables. Jika kosong, build release memakai server PWS RePair.
       - name: Build release APK
@@ -48,3 +50,4 @@ jobs:
           name: app-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+

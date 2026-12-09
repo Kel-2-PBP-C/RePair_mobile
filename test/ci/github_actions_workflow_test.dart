@@ -50,6 +50,28 @@ YamlMap _stepUsing(String job, String action) {
   fail('Job `$job` belum memakai `$action`.');
 }
 
+/// Perintah build_runner dari tutorial. File `.g.dart` ikut di-commit, jadi
+/// output lama harus boleh ditimpa agar build_runner tidak berhenti.
+const _buildRunner = 'dart run build_runner build --delete-conflicting-outputs';
+
+/// Commands contain [_buildRunner] after `flutter pub get` and before the
+/// APK build when the app uses build_runner, and no build_runner otherwise.
+void _expectBuildRunnerBeforeApk(String commands) {
+  if (!_usesBuildRunner()) {
+    expect(commands.contains('build_runner'), isFalse);
+    return;
+  }
+  expect(commands, contains(_buildRunner));
+  expect(
+    commands.indexOf('flutter pub get'),
+    lessThan(commands.indexOf(_buildRunner)),
+  );
+  expect(
+    commands.indexOf(_buildRunner),
+    lessThan(commands.indexOf('flutter build apk')),
+  );
+}
+
 void main() {
   test('CI runs on pushes to main and on every pull request', () {
     final workflow = _workflow();
@@ -84,7 +106,7 @@ void main() {
     final setup = '${(_job('build')['with'] as YamlMap)['setup'] ?? ''}';
 
     // Tanpa build_runner di pubspec, `dart run build_runner` membuat CI merah.
-    expect(setup.contains('build_runner'), _usesBuildRunner());
+    expect(setup, _usesBuildRunner() ? _buildRunner : isEmpty);
   });
 
   test('build_apk waits for build and runs on Ubuntu', () {
@@ -124,7 +146,7 @@ void main() {
         r'--dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}',
       ),
     );
-    expect(commands.contains('build_runner'), _usesBuildRunner());
+    _expectBuildRunnerBeforeApk(commands);
     // `flutter pub get` harus jalan sebelum APK dibangun.
     expect(
       commands.indexOf('flutter pub get'),
@@ -141,5 +163,146 @@ void main() {
     expect(inputs['path'], 'build/app/outputs/flutter-apk/app-release.apk');
     // Gagal jika APK tidak terbentuk, bukan diam-diam tanpa artefak.
     expect(inputs['if-no-files-found'], 'error');
+  });
+
+  test('CI only builds the APK; releasing lives in its own workflow', () {
+    // Satu merge ke main = satu rilis, dari release-apk-on-merge.yml.
+    expect((_workflow()['jobs'] as YamlMap).keys, ['build', 'build_apk']);
+  });
+
+  group('release-apk-on-merge.yml (APK di halaman Releases repo)', () {
+    const path = '.github/workflows/release-apk-on-merge.yml';
+
+    YamlMap release() {
+      final file = File(path);
+      if (!file.existsSync()) {
+        fail('$path belum ada. Buat workflow rilis APK dari tutorial asdos.');
+      }
+      return loadYaml(file.readAsStringSync()) as YamlMap;
+    }
+
+    YamlMap job() =>
+        (release()['jobs'] as YamlMap)['build-and-release'] as YamlMap;
+
+    List<YamlMap> steps() =>
+        (job()['steps'] as YamlList).cast<YamlMap>().toList();
+
+    YamlMap stepUsing(String action) => steps().firstWhere(
+      (step) => '${step['uses']}'.startsWith(action),
+      orElse: () => fail('build-and-release belum memakai `$action`.'),
+    );
+
+    String commands() =>
+        steps().map((step) => step['run']).whereType<String>().join('\n');
+
+    test('runs only when something is merged or pushed to main', () {
+      final workflow = release();
+      final on = workflow['on'] as YamlMap;
+
+      expect(workflow['name'], 'Release Android APK on Merge to Main');
+      expect(on.keys, ['push']);
+      expect((on['push'] as YamlMap)['branches'], ['main']);
+      // Izin menulis untuk membuat Release (selain itu read-only).
+      expect(workflow['permissions'], {'contents': 'write'});
+      expect(job()['runs-on'], 'ubuntu-latest');
+    });
+
+    test('sets up Java 17 and the team\'s Flutter version', () {
+      expect(stepUsing('actions/checkout@')['uses'], 'actions/checkout@v4');
+
+      final java = stepUsing('actions/setup-java@');
+      expect(java['uses'], 'actions/setup-java@v4');
+      expect(java['with'], {'distribution': 'temurin', 'java-version': '17'});
+
+      final flutter = stepUsing('subosito/flutter-action@')['with'] as YamlMap;
+      expect(flutter['channel'], 'stable');
+      expect(flutter['flutter-version'], _flutterVersion);
+    });
+
+    test('restores the signing keystore from GitHub Secrets', () {
+      final run = commands();
+
+      expect(
+        run,
+        contains(
+          r'echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode '
+          '> android/app/upload-keystore.jks',
+        ),
+      );
+      for (final line in [
+        r'storePassword=${{ secrets.STORE_PASSWORD }}',
+        r'keyPassword=${{ secrets.KEY_PASSWORD }}',
+        r'keyAlias=${{ secrets.KEY_ALIAS }}',
+        'storeFile=upload-keystore.jks',
+      ]) {
+        expect(run, contains(line));
+      }
+      expect(run, contains('> android/key.properties'));
+    });
+
+    test('builds a signed, versioned APK for the deployed Django', () {
+      final run = commands();
+      final build = run.substring(run.indexOf('flutter build apk'));
+
+      expect(run.indexOf('flutter pub get'), greaterThanOrEqualTo(0));
+      // .g.dart dibuat ulang sama seperti di CI.
+      _expectBuildRunnerBeforeApk(run);
+      expect(build, contains('--release'));
+      expect(build, contains(r'--build-name=1.0.${{ github.run_number }}'));
+      expect(build, contains(r'--build-number=${{ github.run_number }}'));
+      // App membaca API_BASE_URL; secret-nya bernama API_URL seperti tutorial.
+      expect(
+        build,
+        contains(r'--dart-define=API_BASE_URL=${{ secrets.API_URL }}'),
+      );
+      expect(
+        run.indexOf('android/key.properties'),
+        lessThan(run.indexOf('flutter build apk')),
+      );
+    });
+
+    test('publishes app-release.apk as a GitHub Release', () {
+      final publish = stepUsing('softprops/action-gh-release@');
+      final inputs = publish['with'] as YamlMap;
+
+      expect(publish['uses'], 'softprops/action-gh-release@v2');
+      expect(inputs['tag_name'], r'v1.0.${{ github.run_number }}');
+      expect(inputs['name'], r'Release v1.0.${{ github.run_number }}');
+      // Nama aset tetap: /releases/latest/download/app-release.apk.
+      expect(inputs['files'], 'build/app/outputs/flutter-apk/app-release.apk');
+      expect(inputs['generate_release_notes'], isTrue);
+    });
+
+    test('Gradle signs release with key.properties when it exists', () {
+      final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+
+      expect(gradle, contains('rootProject.file("key.properties")'));
+      expect(gradle, contains('create("release")'));
+      // Tanpa key.properties (laptop, job build_apk di PR) tetap bisa build
+      // dengan kunci debug, bukan gagal karena keystore tidak ada.
+      expect(
+        gradle,
+        contains(
+          'if (keystorePropertiesFile.exists()) signingConfigs.getByName('
+          '"release") else signingConfigs.getByName("debug")',
+        ),
+      );
+    });
+
+    test('keystore and key.properties are never committed', () {
+      final ignored = File('.gitignore').readAsStringSync();
+
+      expect(ignored, contains('**/android/key.properties'));
+      expect(ignored, contains('**/*.jks'));
+    });
+
+    test('README links to the APK on the latest release', () {
+      expect(
+        File('README.md').readAsStringSync(),
+        contains(
+          'https://github.com/Kel-2-PBP-C/RePair_mobile/releases/latest',
+        ),
+      );
+    });
   });
 }

@@ -192,15 +192,16 @@ void main() {
     expect(_labelColor(tester, 'Cart'), _active);
     expect(tester.getSemantics(_tab('cart')), isSemantics(isSelected: true));
 
-    // Keranjang memakai flutter/material: lembar pilihan dan SnackBar-nya
-    // tetap berjalan di dalam aplikasi.
-    await tester.tap(find.text('Tambah Demo'));
+    // Keranjang bebas dummy data & tombol Tambah Demo.
+    expect(find.text('Tambah Demo'), findsNothing);
+    expect(find.text('Keranjang Saya'), findsOneWidget);
+    expect(find.text('Keranjang Masih Kosong'), findsOneWidget);
+
+    await tester.tap(find.text('Favorit').last);
     await tester.pumpAndSettle();
-    expect(find.text('Pilih Barang Demo'), findsOneWidget);
-    await tester.tap(find.byType(material.ListTile).first);
+    await tester.tap(find.text('Semua'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byType(material.SnackBar), findsOneWidget);
 
     await _open(tester, 'home');
     expect(find.byType(BarterPage), findsOneWidget);
@@ -387,7 +388,7 @@ void main() {
 
       await _open(tester, 'cart');
       expect(
-        tester.getRect(find.text('Your Saved Items')).top,
+        tester.getRect(find.text('Keranjang Saya')).top,
         greaterThanOrEqualTo(headerRect.bottom),
       );
 
