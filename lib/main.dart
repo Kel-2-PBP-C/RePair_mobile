@@ -64,7 +64,7 @@ class _MyAppState extends State<MyApp> {
       title: 'Re&Pair',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        textTheme: GoogleFonts.plusJakartaSansTextTheme(),
+        textTheme: GoogleFonts.poppinsTextTheme(),
       ),
       home: AuthGate(
         service: _accountService,
