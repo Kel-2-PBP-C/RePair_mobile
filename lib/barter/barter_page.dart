@@ -185,14 +185,16 @@ class _BarterPageState extends State<BarterPage> {
     await fetchBarters();
   }
 
-  /// Tombol Edit/Delete hanya untuk pemilik. Ini hanya tampilan:
-  /// backend tetap menolak (403) kalau bukan pemilik.
-  bool _canModify(Map<String, dynamic> item) {
+  /// Tombol Edit/Delete hanya untuk pemilik. Main Page juga menyembunyikan
+  /// barang milik pembuat saat user sudah login.
+  bool _canModify(Map<String, dynamic> item) => _isOwnItem(item);
+
+  bool _isOwnItem(Map<String, dynamic> item, {String? username}) {
     if (item['is_owner'] == true) return true;
-    final username = _currentUsername;
-    return username != null &&
-        username.isNotEmpty &&
-        item['owner_username'] == username;
+    final effectiveUsername = username ?? _currentUsername;
+    return effectiveUsername != null &&
+        effectiveUsername.isNotEmpty &&
+        item['owner_username'] == effectiveUsername;
   }
 
   // DELETE: dialog konfirmasi -> DELETE ke Django (hanya untuk pemilik).
@@ -452,24 +454,37 @@ class _BarterPageState extends State<BarterPage> {
     String? ownerUsername,
   }) {
     final id = (json['id'] ?? '').toString();
-    final owner = (json['owner'] ?? '').toString();
+    final owner = (json['owner'] ?? json['owner_username'] ?? '').toString();
     final isOwner =
-        ownerUsername != null &&
-        ownerUsername.isNotEmpty &&
-        owner == ownerUsername;
+        json['is_owner'] == true ||
+        (ownerUsername != null &&
+            ownerUsername.isNotEmpty &&
+            owner == ownerUsername);
     final title = (json['title'] ?? '').toString();
-    final location = (json['location'] ?? '').toString();
+    final thumbnail = (json['thumbnail'] ?? '').toString().trim();
+    final conditionCode = (json['condition'] ?? '').toString().trim();
+    final conditionLabel = (json['condition_label'] ?? '').toString().trim();
+    final location = (json['location'] ?? json['item_location'] ?? '')
+        .toString();
     final locationCode = (json['location_code'] ?? '').toString();
-    final categoryCode = (json['category_code'] ?? '').toString();
+    final categoryCode = (json['category_code'] ?? json['category'] ?? '')
+        .toString();
     final categoryLabel = (json['category_label'] ?? '').toString();
-    final preferredBarter = (json['preferred_barter'] ?? '').toString();
+    final preferredBarter =
+        (json['preferred_barter'] ?? json['item_replacement'] ?? '').toString();
     final statusLabel = (json['status'] ?? 'Tersedia').toString();
+    final rawDescription = (json['description'] ?? '').toString().trim();
     final fallbackDescParts = [
       if (categoryLabel.isNotEmpty) 'Kategori: $categoryLabel',
       if (preferredBarter.isNotEmpty) 'Ingin tukar: $preferredBarter',
       if (location.isNotEmpty) 'Lokasi: $location',
     ];
-    final description = fallbackDescParts.join(' • ');
+    final description = rawDescription.isNotEmpty
+        ? rawDescription
+        : fallbackDescParts.join(' • ');
+    final effectiveConditionLabel = conditionCode.isNotEmpty
+        ? conditionCode
+        : conditionLabel;
     final raw = {
       'id': id,
       'source': 'forum',
@@ -477,7 +492,9 @@ class _BarterPageState extends State<BarterPage> {
       'is_owner': isOwner,
       'title': title,
       'description': description,
-      'thumbnail': '',
+      'thumbnail': thumbnail,
+      'condition': effectiveConditionLabel,
+      'condition_label': conditionLabel,
       'item_location': location,
       'location_code': locationCode,
       'category': categoryCode,
@@ -493,9 +510,9 @@ class _BarterPageState extends State<BarterPage> {
       'name': title,
       'description': description,
       'condition': null,
-      'condition_label': '',
+      'condition_label': effectiveConditionLabel,
       'year': null,
-      'thumbnail': '',
+      'thumbnail': thumbnail,
       'replacement': preferredBarter,
       'location': location,
       'status': statusLabel,
@@ -507,84 +524,31 @@ class _BarterPageState extends State<BarterPage> {
     ProfilePostRepository repo,
     BarterAuth? auth,
   ) async {
-    final ownPosts = <ProfilePost>[];
-    ProfilePostException? ownError;
-    try {
-      var pageNum = 1;
-      while (pageNum <= 5) {
-        final page = await repo.fetchPosts(PostFilterQuery(page: pageNum));
-        ownPosts.addAll(page.results);
-        if (!page.hasNext) break;
-        pageNum++;
-      }
-    } on ProfilePostException catch (e) {
-      ownError = e;
-    }
-
-    var forumRaw = const <Map<String, dynamic>>[];
-    BarterApiException? forumError;
+    final List<Map<String, dynamic>> forumRaw;
     try {
       forumRaw = await _service.fetchForumPosts();
     } on BarterApiException catch (e) {
-      forumError = e;
+      if (repo is HttpProfilePostRepository) {
+        throw ProfilePostException(
+          e.message,
+          statusCode: e.statusCode,
+          isAuthError: e.statusCode == 401 || e.statusCode == 403,
+        );
+      }
+      // Pengujian lokal dengan DemoProfilePostRepository hanya berisi post milik pembuat.
+      return const [];
     }
 
-    if (ownError != null && forumError != null) {
-      throw ownError;
-    }
-
-    final ownById = <String, Map<String, dynamic>>{
-      for (final post in ownPosts)
-        post.id: _fromProfilePost(post, ownerUsername: auth?.username),
-    };
-
-    final merged = <Map<String, dynamic>>[];
+    final marketplace = <Map<String, dynamic>>[];
     final seenIds = <String>{};
     for (final raw in forumRaw) {
       final forumItem = _fromForumJson(raw, ownerUsername: auth?.username);
       final id = forumItem['id']?.toString() ?? '';
       if (id.isEmpty || !seenIds.add(id)) continue;
-
-      final own = ownById[id];
-      if (own != null) {
-        final forumOwner = forumItem['owner_username']?.toString() ?? '';
-        if (forumOwner.isNotEmpty) {
-          own['owner_username'] = forumOwner;
-        }
-        merged.add(own);
-      } else {
-        merged.add(forumItem);
-      }
+      if (_isOwnItem(forumItem, username: auth?.username)) continue;
+      marketplace.add(forumItem);
     }
-
-    for (final entry in ownById.entries) {
-      if (seenIds.add(entry.key)) {
-        merged.add(entry.value);
-      }
-    }
-    return merged;
-  }
-
-  Map<String, dynamic> _fromProfilePost(
-    ProfilePost post, {
-    String? ownerUsername,
-  }) {
-    return {
-      'id': post.id,
-      'owner_username': ownerUsername ?? _currentUsername ?? '',
-      'is_owner': true,
-      'name': post.title,
-      'description': post.description,
-      'condition': null,
-      'condition_label': post.condition.code,
-      'year': post.createdAt.year,
-      'thumbnail': post.thumbnail,
-      'replacement': post.itemReplacement,
-      'location': post.itemLocation,
-      'status': post.status.code,
-      'raw': _profilePostToRawJson(post, ownerUsername: ownerUsername),
-      'post': post,
-    };
+    return marketplace;
   }
 
   PostDraft _draftFromBarterPayload(
@@ -827,7 +791,10 @@ class _BarterPageState extends State<BarterPage> {
     } else {
       try {
         final rawItems = await _service.fetchItems();
-        fetched = rawItems.map(_fromJson).toList();
+        fetched = rawItems
+            .map(_fromJson)
+            .where((item) => !_isOwnItem(item, username: auth?.username))
+            .toList();
       } on BarterApiException catch (e) {
         if (_shouldFallback(e) && repo != null) {
           usingFallback = true;
@@ -1142,8 +1109,8 @@ class _BarterPageState extends State<BarterPage> {
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: displayedItems.length,
                     gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 250,
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
                           mainAxisExtent: 240,
