@@ -12,11 +12,8 @@ class CartException implements Exception {
 }
 
 class CartRepository {
-  CartRepository({
-    required this.baseUrl,
-    this.getToken,
-    http.Client? client,
-  }) : _client = client ?? http.Client();
+  CartRepository({required this.baseUrl, this.getToken, http.Client? client})
+    : _client = client ?? http.Client();
 
   final String baseUrl;
   final Future<String?> Function()? getToken;

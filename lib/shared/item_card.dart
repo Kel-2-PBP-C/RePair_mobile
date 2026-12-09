@@ -3,7 +3,6 @@ import 'package:repair_mobile/shared/navi.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/screens/cart_page.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
-import 'package:repair_mobile/barter_details/screens/barter_details_screen.dart';
 import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
 
 class ItemCard extends StatelessWidget {
@@ -35,7 +34,7 @@ class ItemCard extends StatelessWidget {
               MaterialPageRoute(builder: (context) => const PostPage()),
             );
           }
-          
+
           //TODO: ONLY FOR TESTING PURPOSES
           if (item.name == "Detail Barter") {
             Navigator.push(
@@ -59,7 +58,7 @@ class ItemCard extends StatelessWidget {
             );
           }
           */
-          
+
           if (item.name == "Keranjang") {
             Navigator.push(
               context,

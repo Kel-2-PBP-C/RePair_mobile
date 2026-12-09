@@ -7,13 +7,15 @@ import 'package:repair_mobile/barter_details/screens/barter_details_screen.dart'
 import 'package:repair_mobile/barter_details/screens/bid_form_screen.dart';
 import 'package:repair_mobile/barter_details/screens/bid_repository.dart';
 import 'package:repair_mobile/barter_details/screens/cart_repository.dart';
-import 'package:repair_mobile/barter_details/dev_config.dart';
+
 const String baseUrl = 'http://localhost:8000';
+const String _envDevToken = String.fromEnvironment('BARTER_DEV_TOKEN');
 
 class BarterDetailsPage extends StatefulWidget {
-  const BarterDetailsPage({super.key, required this.barterId});
+  const BarterDetailsPage({super.key, required this.barterId, this.getToken});
 
   final String barterId;
+  final Future<String?> Function()? getToken;
 
   @override
   State<BarterDetailsPage> createState() => _BarterDetailsPageState();
@@ -21,14 +23,21 @@ class BarterDetailsPage extends StatefulWidget {
 
 class _BarterDetailsPageState extends State<BarterDetailsPage> {
   late Future<BarterDetailResponse> _future;
-  final _bidRepo = BidRepository(
+  late final BidRepository _bidRepo = BidRepository(
     baseUrl: baseUrl,
-    getToken: () async => devToken, // TODO: ganti TokenStore.read setelah login siap
+    getToken: _resolveToken,
   );
-  final _cartRepo = CartRepository(
+  late final CartRepository _cartRepo = CartRepository(
     baseUrl: baseUrl,
-    getToken: () async => devToken, // TODO: ganti TokenStore.read setelah login siap
+    getToken: _resolveToken,
   );
+
+  Future<String?> _resolveToken() async {
+    if (widget.getToken != null) return widget.getToken!();
+    if (_envDevToken.isNotEmpty) return _envDevToken;
+    // TODO: ganti TokenStore.read setelah login siap
+    return null;
+  }
 
   @override
   void initState() {
@@ -130,7 +139,10 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
         if (id == null) return;
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => BarterDetailsPage(barterId: id)),
+          MaterialPageRoute(
+            builder: (_) =>
+                BarterDetailsPage(barterId: id, getToken: widget.getToken),
+          ),
         );
       },
       onOtherItemAddToCart: (other) {
@@ -147,10 +159,8 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
     final ok = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => BidFormScreen(
-          targetId: widget.barterId,
-          repository: _bidRepo,
-        ),
+        builder: (_) =>
+            BidFormScreen(targetId: widget.barterId, repository: _bidRepo),
       ),
     );
 

@@ -43,7 +43,7 @@ class _BidFormScreenState extends State<BidFormScreen> {
     _percentCtrl.dispose();
     super.dispose();
   }
-  
+
   String _conditionFrom(int? percent) {
     if (percent == null) return BidCondition.good;
     if (percent >= 95) return BidCondition.newItem;
@@ -58,7 +58,8 @@ class _BidFormScreenState extends State<BidFormScreen> {
     final text = v?.trim() ?? '';
     if (text.isEmpty) return null;
     final uri = Uri.tryParse(text);
-    final ok = uri != null &&
+    final ok =
+        uri != null &&
         (uri.scheme == 'http' || uri.scheme == 'https') &&
         uri.host.isNotEmpty;
     return ok ? null : 'URL tidak valid (harus diawali http/https)';
@@ -114,16 +115,15 @@ class _BidFormScreenState extends State<BidFormScreen> {
   }
 
   InputDecoration get _decoration => InputDecoration(
-        filled: true,
-        fillColor: _fieldGrey,
-        isDense: true,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(6),
-          borderSide: BorderSide.none,
-        ),
-      );
+    filled: true,
+    fillColor: _fieldGrey,
+    isDense: true,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(6),
+      borderSide: BorderSide.none,
+    ),
+  );
 
   Widget _field(
     String label,
@@ -162,7 +162,9 @@ class _BidFormScreenState extends State<BidFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(4));
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(4),
+    );
 
     return Scaffold(
       backgroundColor: _pageGrey,
@@ -199,28 +201,38 @@ class _BidFormScreenState extends State<BidFormScreen> {
                         _nameCtrl,
                         validator: (v) => _required(v, 'Nama barang'),
                       ),
-                      _field('URL Foto', _photoCtrl,
-                          validator: _validateUrl,
-                          keyboardType: TextInputType.url),
+                      _field(
+                        'URL Foto',
+                        _photoCtrl,
+                        validator: _validateUrl,
+                        keyboardType: TextInputType.url,
+                      ),
                       _field(
                         'Deskripsi barang',
                         _descCtrl,
                         maxLines: 4,
                         validator: (v) => _required(v, 'Deskripsi'),
                       ),
-                      _field('Tahun barang', _yearCtrl,
-                          validator: _validateYear,
-                          keyboardType: TextInputType.number),
-                      _field('Kondisi barang (dalam persentase)', _percentCtrl,
-                          validator: _validatePercent,
-                          keyboardType: TextInputType.number),
+                      _field(
+                        'Tahun barang',
+                        _yearCtrl,
+                        validator: _validateYear,
+                        keyboardType: TextInputType.number,
+                      ),
+                      _field(
+                        'Kondisi barang (dalam persentase)',
+                        _percentCtrl,
+                        validator: _validatePercent,
+                        keyboardType: TextInputType.number,
+                      ),
                       const SizedBox(height: 8),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           ElevatedButton(
-                            onPressed:
-                                _submitting ? null : () => Navigator.pop(context),
+                            onPressed: _submitting
+                                ? null
+                                : () => Navigator.pop(context),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: _cancelRed,
                               foregroundColor: Colors.white,

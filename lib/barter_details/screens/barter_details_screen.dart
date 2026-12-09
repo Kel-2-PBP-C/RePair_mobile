@@ -135,11 +135,7 @@ class BarterDetailsScreen extends StatelessWidget {
 }
 
 class _HeroWithInfo extends StatelessWidget {
-  const _HeroWithInfo({
-    required this.data,
-    this.onDelete,
-    this.onReadMore,
-  });
+  const _HeroWithInfo({required this.data, this.onDelete, this.onReadMore});
 
   final BarterDetailData data;
   final VoidCallback? onDelete;
@@ -220,7 +216,10 @@ class _InfoCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _MetaRow(icon: Icons.calendar_month_outlined, text: data.itemYear),
+                    _MetaRow(
+                      icon: Icons.calendar_month_outlined,
+                      text: data.itemYear,
+                    ),
                     const SizedBox(height: 10),
                     _MetaRow(icon: Icons.autorenew, text: data.brand),
                     const SizedBox(height: 10),
@@ -341,11 +340,7 @@ class _OwnerRow extends StatelessWidget {
 }
 
 class _OtherItemsSection extends StatelessWidget {
-  const _OtherItemsSection({
-    required this.items,
-    this.onTap,
-    this.onAddToCart,
-  });
+  const _OtherItemsSection({required this.items, this.onTap, this.onAddToCart});
 
   final List<OtherItemData> items;
   final ValueChanged<OtherItemData>? onTap;
@@ -395,8 +390,9 @@ class _OtherItemsSection extends StatelessWidget {
         itemBuilder: (context, i) => _OtherItemCard(
           item: items[i],
           onTap: onTap == null ? null : () => onTap!(items[i]),
-          onAddToCart:
-              onAddToCart == null ? null : () => onAddToCart!(items[i]),
+          onAddToCart: onAddToCart == null
+              ? null
+              : () => onAddToCart!(items[i]),
         ),
       ),
     );
@@ -404,11 +400,7 @@ class _OtherItemsSection extends StatelessWidget {
 }
 
 class _OtherItemCard extends StatelessWidget {
-  const _OtherItemCard({
-    required this.item,
-    this.onTap,
-    this.onAddToCart,
-  });
+  const _OtherItemCard({required this.item, this.onTap, this.onAddToCart});
 
   final OtherItemData item;
   final VoidCallback? onTap;
@@ -537,7 +529,9 @@ class _BottomActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(6));
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(6),
+    );
 
     return Container(
       color: Colors.white,
