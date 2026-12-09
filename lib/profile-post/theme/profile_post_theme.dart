@@ -116,7 +116,8 @@ abstract final class ProfilePostStyles {
     BuildContext? context,
     Color? backgroundColor,
   }) {
-    final bg = backgroundColor ??
+    final bg =
+        backgroundColor ??
         (context != null
             ? ProfilePostColors.brandFillOf(context)
             : ProfilePostColors.brandGreen);
@@ -167,10 +168,7 @@ abstract final class ProfilePostStyles {
       prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
       suffixText: suffixText,
-      suffixStyle: TextStyle(
-        color: bodyText,
-        fontWeight: FontWeight.w600,
-      ),
+      suffixStyle: TextStyle(color: bodyText, fontWeight: FontWeight.w600),
       filled: true,
       fillColor: fill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

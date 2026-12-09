@@ -110,7 +110,9 @@ class BrandBackdrop extends StatelessWidget {
             .ceil();
 
     return Scaffold(
-      backgroundColor: isDark ? RepairPalette.darkScaffold : Brand.backgroundFallback,
+      backgroundColor: isDark
+          ? RepairPalette.darkScaffold
+          : Brand.backgroundFallback,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -123,8 +125,7 @@ class BrandBackdrop extends StatelessWidget {
             excludeFromSemantics: true,
             gaplessPlayback: true,
           ),
-          if (isDark)
-            const ColoredBox(color: Color(0x7A08100C)),
+          if (isDark) const ColoredBox(color: Color(0x7A08100C)),
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
@@ -409,9 +410,7 @@ class BrandMessage extends StatelessWidget {
           border: isDark ? Border.all(color: RepairPalette.darkBorder) : null,
           boxShadow: [
             BoxShadow(
-              color: isDark
-                  ? const Color(0x55000000)
-                  : const Color(0x15005A32),
+              color: isDark ? const Color(0x55000000) : const Color(0x15005A32),
               blurRadius: 12,
               offset: const Offset(0, 2),
             ),

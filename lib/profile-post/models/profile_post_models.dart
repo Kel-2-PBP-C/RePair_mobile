@@ -112,7 +112,8 @@ class SelectedOfferSummary {
       offererName: (json['offerer_name'] ?? '').toString(),
       offererContact: (json['offerer_contact'] ?? '').toString(),
       offeredItemTitle: (json['offered_item_title'] ?? '').toString(),
-      offeredItemDescription: (json['offered_item_description'] ?? '').toString(),
+      offeredItemDescription: (json['offered_item_description'] ?? '')
+          .toString(),
     );
   }
 
@@ -147,10 +148,12 @@ class BarterOffer {
       offererDomicile: (json['offerer_domicile'] ?? '').toString(),
       offererContact: (json['offerer_contact'] ?? '').toString(),
       offeredItemTitle: (json['offered_item_title'] ?? '').toString(),
-      offeredItemDescription: (json['offered_item_description'] ?? '').toString(),
+      offeredItemDescription: (json['offered_item_description'] ?? '')
+          .toString(),
       offeredItemThumbnail: (json['offered_item_thumbnail'] ?? '').toString(),
       offeredItemLocation: (json['offered_item_location'] ?? '').toString(),
-      offeredItemLocationCode: (json['offered_item_location_code'] ?? '').toString(),
+      offeredItemLocationCode: (json['offered_item_location_code'] ?? '')
+          .toString(),
       offeredItemCategory: (json['offered_item_category'] ?? '').toString(),
       offeredItemCondition: (json['offered_item_condition'] ?? '').toString(),
       isSelected: json['is_selected'] == true,
@@ -192,10 +195,7 @@ class BarterOffer {
 }
 
 class BarterReviewEntry {
-  const BarterReviewEntry({
-    required this.rating,
-    required this.comment,
-  });
+  const BarterReviewEntry({required this.rating, required this.comment});
 
   factory BarterReviewEntry.fromJson(Map<String, dynamic> json) {
     return BarterReviewEntry(
@@ -282,7 +282,8 @@ class ProfilePost {
       itemLocation: (json['item_location'] ?? '').toString(),
       locationCode: (json['location_code'] ?? '').toString(),
       categoryCode: categoryCode,
-      categoryLabel: (json['category_label'] ?? categoryEnum?.label ?? '').toString(),
+      categoryLabel: (json['category_label'] ?? categoryEnum?.label ?? '')
+          .toString(),
       condition: condition,
       conditionLabel: (json['condition_label'] ?? condition.label).toString(),
       status: status,
@@ -295,7 +296,8 @@ class ProfilePost {
           ? PostReviews.fromJson(reviewsJson)
           : const PostReviews(),
       completedAt: DateTime.tryParse((json['completed_at'] ?? '').toString()),
-      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()) ??
+      createdAt:
+          DateTime.tryParse((json['created_at'] ?? '').toString()) ??
           DateTime.now(),
       updatedAt: DateTime.tryParse((json['updated_at'] ?? '').toString()),
       offersCount: (json['offers_count'] as num?)?.toInt() ?? 0,
@@ -360,8 +362,9 @@ class ProfilePost {
       status: status ?? this.status,
       statusLabel: statusLabel ?? this.statusLabel,
       itemReplacement: itemReplacement ?? this.itemReplacement,
-      selectedOffer:
-          clearSelectedOffer ? null : (selectedOffer ?? this.selectedOffer),
+      selectedOffer: clearSelectedOffer
+          ? null
+          : (selectedOffer ?? this.selectedOffer),
       reviews: reviews ?? this.reviews,
       completedAt: completedAt ?? this.completedAt,
       createdAt: createdAt,

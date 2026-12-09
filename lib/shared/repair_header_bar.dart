@@ -30,7 +30,8 @@ class RepairHeaderBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final isDark = RepairPalette.isDark(context);
     final themeController = RepairThemeScope.maybeOf(context);
-    final effectiveTrailing = trailing ??
+    final effectiveTrailing =
+        trailing ??
         (showThemeToggle && themeController != null
             ? _ThemeToggleButton(
                 isDark: isDark,
@@ -86,10 +87,7 @@ class RepairHeaderBar extends StatelessWidget implements PreferredSizeWidget {
 }
 
 class _ThemeToggleButton extends StatelessWidget {
-  const _ThemeToggleButton({
-    required this.isDark,
-    required this.onPressed,
-  });
+  const _ThemeToggleButton({required this.isDark, required this.onPressed});
 
   final bool isDark;
   final VoidCallback onPressed;

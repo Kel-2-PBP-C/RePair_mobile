@@ -5,11 +5,7 @@ import '../theme/profile_post_theme.dart';
 
 /// Two-column item card matching Photos 1 & 2 (without `Add To Cart` on own posts).
 class ProfilePostCard extends StatelessWidget {
-  const ProfilePostCard({
-    super.key,
-    required this.post,
-    required this.onTap,
-  });
+  const ProfilePostCard({super.key, required this.post, required this.onTap});
 
   final ProfilePost post;
   final VoidCallback onTap;
@@ -208,20 +204,20 @@ class PostStatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bgColor, fgColor, dotColor) = switch (status) {
       PostStatus.available => (
-          ProfilePostColors.brandGreenSoftOf(context),
-          ProfilePostColors.brandGreenOf(context),
-          ProfilePostColors.brandGreenLight,
-        ),
+        ProfilePostColors.brandGreenSoftOf(context),
+        ProfilePostColors.brandGreenOf(context),
+        ProfilePostColors.brandGreenLight,
+      ),
       PostStatus.negotiating => (
-          ProfilePostColors.negotiatingBgOf(context),
-          ProfilePostColors.negotiatingTextOf(context),
-          const Color(0xFFF59E0B),
-        ),
+        ProfilePostColors.negotiatingBgOf(context),
+        ProfilePostColors.negotiatingTextOf(context),
+        const Color(0xFFF59E0B),
+      ),
       PostStatus.bartered => (
-          ProfilePostColors.barteredBgOf(context),
-          ProfilePostColors.barteredTextOf(context),
-          ProfilePostColors.mutedTextOf(context),
-        ),
+        ProfilePostColors.barteredBgOf(context),
+        ProfilePostColors.barteredTextOf(context),
+        ProfilePostColors.mutedTextOf(context),
+      ),
     };
 
     return Container(

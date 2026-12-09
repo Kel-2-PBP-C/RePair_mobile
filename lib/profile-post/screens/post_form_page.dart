@@ -240,7 +240,9 @@ class _PostFormPageState extends State<PostFormPage> {
                                   vertical: 10,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: ProfilePostColors.pageBackgroundOf(context),
+                                  color: ProfilePostColors.pageBackgroundOf(
+                                    context,
+                                  ),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(color: border),
                                 ),
@@ -471,7 +473,9 @@ class _PostFormPageState extends State<PostFormPage> {
                                     maxHeight: 150,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: ProfilePostColors.offWhiteOf(context),
+                                    color: ProfilePostColors.offWhiteOf(
+                                      context,
+                                    ),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(color: border),
                                   ),

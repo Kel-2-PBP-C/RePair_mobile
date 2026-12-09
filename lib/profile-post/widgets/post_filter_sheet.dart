@@ -97,9 +97,8 @@ class _PostFilterSheetBodyState extends State<_PostFilterSheetBody> {
   }
 
   void _reset() {
-    Navigator.of(context).pop(
-      PostFilterQuery(query: widget.initialFilter.query),
-    );
+    Navigator.of(context)
+        .pop(PostFilterQuery(query: widget.initialFilter.query));
   }
 
   void _apply() {

@@ -104,9 +104,7 @@ class _LegalHtmlState extends State<LegalHtml> {
                 TextAlign.start,
                 18.0,
               );
-        blocks.add(
-          _paragraph(node, style, align, linkColor, bottom: gap),
-        );
+        blocks.add(_paragraph(node, style, align, linkColor, bottom: gap));
       case 'h2':
         blocks.add(
           _paragraph(
@@ -190,7 +188,13 @@ class _LegalHtmlState extends State<LegalHtml> {
         return;
     }
     for (final child in node.nodes) {
-      _addSpans(child, childStyle, spans, linkColor: linkColor, href: childHref);
+      _addSpans(
+        child,
+        childStyle,
+        spans,
+        linkColor: linkColor,
+        href: childHref,
+      );
     }
   }
 
@@ -202,5 +206,6 @@ class _LegalHtmlState extends State<LegalHtml> {
     FontWeight weight, {
     required Color color,
     double height = 1.458,
-  }) => Brand.text(size, weight, color: color, letterSpacing: .6, height: height);
+  }) =>
+      Brand.text(size, weight, color: color, letterSpacing: .6, height: height);
 }
