@@ -11,10 +11,15 @@ concurrency:
 
 jobs:
   # CI: format (dart format), analisis statis (flutter analyze), dan test
-  # beserta coverage. App ini tidak memakai build_runner, jadi tidak ada `setup`.
+  # beserta coverage. Modul barter_details memakai json_serializable sehingga
+  # setup menjalankan `dart run build_runner build` sebelum analisis & test.
+  # Flutter dikunci ke versi yang dipakai tim: stable terbaru (3.50) menandai
+  # `package:flutter/material.dart` deprecated sehingga analyze gagal.
   build:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
     with:
+      flutter_version: "3.47.9"
+      setup: dart run build_runner build
       coverage_excludes: "**/*.g.dart"
       min_coverage: 0
       timeout_minutes: 15
@@ -28,9 +33,12 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.47.9"
           cache: true
       - name: Install dependencies
         run: flutter pub get
+      - name: Run build_runner
+        run: dart run build_runner build
       # API_BASE_URL diisi di Settings > Secrets and variables > Actions >
       # Variables. Jika kosong, build release memakai server PWS RePair.
       - name: Build release APK

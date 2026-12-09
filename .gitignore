@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+#dev_test
+lib/barter_details/dev_config.dart
+lib/barter_details/dev_main.dart

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
+
 import '../models/profile_post_models.dart';
-//import '../services/http_profile_post_repository.dart';
+import '../services/http_profile_post_repository.dart';
 import '../services/profile_post_repository.dart';
 import '../theme/profile_post_theme.dart';
 import '../widgets/confirm_action_dialog.dart';
@@ -185,6 +187,20 @@ class _PostDetailPageState extends State<PostDetailPage> {
     }
   }
 
+  Future<void> _openBarterDetails() async {
+    final repository = widget.repository;
+    final page = switch (repository) {
+      final HttpProfilePostRepository httpRepo => BarterDetailsPage(
+        barterId: _post.id,
+        baseUrl: httpRepo.baseUrl,
+        client: httpRepo.sessionClient,
+      ),
+      _ => BarterDetailsPage(barterId: _post.id),
+    };
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope<bool>(
@@ -218,6 +234,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                       _buildStatusSection(),
                       const SizedBox(height: 16),
                       _buildActionButtons(),
+                      const SizedBox(height: 10),
+                      _buildBarterDetailPreviewButton(),
                     ],
                   ),
                 ),
@@ -508,6 +526,22 @@ class _PostDetailPageState extends State<PostDetailPage> {
     }
 
     return const SizedBox.shrink();
+  }
+
+  Widget _buildBarterDetailPreviewButton() {
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
+    return OutlinedButton.icon(
+      key: const ValueKey('detail_open_barter_details_btn'),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: brandGreen,
+        side: BorderSide(color: brandGreen),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      onPressed: _isBusy ? null : _openBarterDetails,
+      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+      label: const Text('Lihat Halaman Detail Barter'),
+    );
   }
 }
 

@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:repair_mobile/shared/item_card.dart';
+import 'package:repair_mobile/barter/barter_page.dart';
 
 class ItemHomepage {
   final String name;
@@ -9,7 +10,7 @@ class ItemHomepage {
 }
 
 final List<ItemHomepage> items = [
-  ItemHomepage("Detail barter", Icons.folder),
+  ItemHomepage("Detail Barter", Icons.folder),
   ItemHomepage("Posts", Icons.folder),
   ItemHomepage("Keranjang", Icons.folder),
   ItemHomepage("Barter", Icons.folder),
@@ -23,34 +24,52 @@ class Nav extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Profile Post')),
-      body: Center(
+      body: SingleChildScrollView(
         child: Column(
           children: [
             const Padding(
-              padding: EdgeInsets.only(top: 16.0),
+              padding: EdgeInsets.only(top: 16),
               child: Text(
                 'Selamat datang di MyPortfolio Mobile!',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18.0),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
             ),
-
-            // GridView menampilkan kartu tombol dalam tata letak kisi 3 kolom.
             GridView.count(
-              primary: true,
               padding: const EdgeInsets.all(20),
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
               crossAxisCount: 3,
-              // shrinkWrap agar ukuran kisi menyesuaikan tinggi konten anak.
               shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
               children: items.map((ItemHomepage item) {
+                if (item.name == 'Barter') {
+                  return Card(
+                    color: Theme.of(context).colorScheme.secondary,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const BarterPage()),
+                        );
+                      },
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.folder, color: Colors.white),
+                          SizedBox(height: 8),
+                          Text('Barter', style: TextStyle(color: Colors.white)),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
                 return ItemCard(item);
               }).toList(),
             ),
           ],
         ),
       ),
-      // body: const Center(child: Text('Ini laman miliki Dzaki!')),
     );
   }
 }

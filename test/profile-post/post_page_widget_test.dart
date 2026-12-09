@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
@@ -324,4 +327,137 @@ void main() {
     expect(find.text('Eiger Backpack 25L'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'PostDetailPage preserves owner controls and opens BarterDetailsPage with shared session',
+    (tester) async {
+      final requestedUris = <Uri>[];
+      final mockClient = MockClient((request) async {
+        requestedUris.add(request.url);
+        final path = request.url.path;
+        if (path == '/api/accounts/profile/') {
+          return http.Response(
+            jsonEncode({
+              'username': 'dzaki',
+              'full_name': 'Dzaki',
+              'domicile': 'Kota Depok, Jawa Barat',
+              'domicile_code': '3276',
+            }),
+            200,
+          );
+        }
+        if (path == '/api/profile-post/posts/stats/') {
+          return http.Response(
+            jsonEncode({
+              'period': 'ALL',
+              'show_delta': false,
+              'rating': {'value': 5.0},
+              'posts': {'value': 1},
+            }),
+            200,
+          );
+        }
+        if (path == '/api/profile-post/posts/') {
+          return http.Response(
+            jsonEncode({
+              'count': 1,
+              'next': null,
+              'previous': null,
+              'results': [
+                {
+                  'id': 'post-1',
+                  'owner': 1,
+                  'title': 'Kamera Analog',
+                  'description': 'Berfungsi normal',
+                  'thumbnail': '',
+                  'item_location': 'Kota Depok, Jawa Barat',
+                  'location_code': '3276',
+                  'category': 'elektronik',
+                  'category_label': 'Elektronik',
+                  'condition': 'GOOD',
+                  'condition_label': 'Bekas - Layak Pakai',
+                  'status': 'AVAILABLE',
+                  'status_label': 'Tersedia',
+                  'item_replacement': 'Lensa 50mm',
+                  'selected_offer': null,
+                  'reviews': {'to_offerer': null, 'to_owner': null},
+                  'completed_at': null,
+                  'created_at': '2026-11-20T10:00:00Z',
+                  'updated_at': '2026-11-20T10:00:00Z',
+                  'offers_count': 0,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (path == '/api/v1/barters/post-1/') {
+          return http.Response(
+            jsonEncode({
+              'barter': {
+                'id': 'post-1',
+                'title': 'Kamera Analog',
+                'description': 'Berfungsi normal',
+                'thumbnail': '',
+                'condition': 'GOOD',
+                'item_replacement': 'Lensa 50mm',
+                'item_location': 'Kota Depok, Jawa Barat',
+              },
+              'owner': {
+                'id': '1',
+                'username': 'dzaki',
+                'name': 'Dzaki',
+                'initials': 'DZ',
+                'rating': 5.0,
+                'review_count': 1,
+              },
+              'is_owner': true,
+              'other_items': [],
+            }),
+            200,
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final repo = HttpProfilePostRepository(
+        baseUrl: 'https://repair.test',
+        client: mockClient,
+      );
+      await _pumpPage(tester, repository: repo);
+
+      expect(find.text('Kamera Analog'), findsOneWidget);
+      await _tapVisible(tester, find.text('Kamera Analog'));
+
+      expect(
+        find.byKey(const ValueKey('detail_lock_barter_btn')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('detail_open_barter_details_btn')),
+        findsOneWidget,
+      );
+
+      await _tapVisible(
+        tester,
+        find.byKey(const ValueKey('detail_open_barter_details_btn')),
+      );
+
+      expect(find.byType(BarterDetailsPage), findsOneWidget);
+      expect(find.text('Barang Lain dari Dzaki'), findsOneWidget);
+      expect(
+        requestedUris,
+        contains(Uri.parse('https://repair.test/api/v1/barters/post-1/')),
+      );
+
+      await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('detail_open_barter_details_btn')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
