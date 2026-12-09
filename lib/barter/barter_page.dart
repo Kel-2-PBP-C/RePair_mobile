@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:http/http.dart' as http;
 
 import 'barter_api_service.dart';
@@ -245,9 +245,9 @@ class _BarterPageState extends State<BarterPage> {
   }
 
 
-  int _toInt(dynamic value) {
+  int? _toIntOrNull(dynamic value) {
     if (value is int) return value;
-    return int.tryParse((value ?? '').toString()) ?? 0;
+    return int.tryParse((value ?? '').toString());
   }
 
   // Ubah JSON dari Django ke bentuk Map yang dipakai UI halaman ini.
@@ -258,13 +258,13 @@ class _BarterPageState extends State<BarterPage> {
       'is_owner': json['is_owner'] == true,
       'name': (json['title'] ?? '').toString(),
       'description': (json['description'] ?? '').toString(),
-      'condition': _toInt(json['condition_percentage']),
+      // null = persentase belum diisi (boleh kosong di model Django terbaru).
+      'condition': _toIntOrNull(json['condition_percentage']),
       'condition_label': json['condition'],
-      'year': _toInt(json['item_year']),
+      'year': _toIntOrNull(json['item_year']),
       'thumbnail': (json['thumbnail'] ?? '').toString(),
       'replacement': (json['item_replacement'] ?? '').toString(),
       'location': (json['item_location'] ?? '').toString(),
-      'shipping_method': json['shipping_method'],
       'status': json['status'],
       'raw': json, // data asli dari Django, dipakai untuk form Edit
     };
@@ -305,14 +305,17 @@ class _BarterPageState extends State<BarterPage> {
   List<Map<String, dynamic>> get filteredItems {
     return items.where((item) {
       final name = item['name'].toString().toLowerCase();
-      final int condition = _toInt(item['condition']);
+      final condition = item['condition'];
 
       final matchesSearch =
           name.contains(searchQuery.toLowerCase());
 
       bool matchesFilter = true;
 
-      if (selectedFilter == 'Baik') {
+      if (condition is! int) {
+        // Tanpa persentase: hanya tampil di filter "Semua".
+        matchesFilter = selectedFilter == 'Semua';
+      } else if (selectedFilter == 'Baik') {
         matchesFilter = condition >= 80;
       } else if (selectedFilter == 'Cukup') {
         matchesFilter = condition >= 50 && condition < 80;
@@ -569,7 +572,9 @@ class _BarterPageState extends State<BarterPage> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                "Kondisi: ${item['condition']}%",
+                                item['condition'] is int
+                                    ? "Kondisi: ${item['condition']}%"
+                                    : 'Kondisi: -',
                                 style: const TextStyle(
                                   color: primaryColor,
                                 ),
@@ -582,6 +587,11 @@ class _BarterPageState extends State<BarterPage> {
                                       constraints: const BoxConstraints(),
                                     padding: const EdgeInsets.all(4),
                                     tooltip: 'Edit Barang',
+                                    // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                    style: const ButtonStyle(
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
                                     icon: const Icon(
                                       Icons.edit_outlined,
                                         color: primaryColor,
@@ -593,6 +603,11 @@ class _BarterPageState extends State<BarterPage> {
                                     constraints: const BoxConstraints(),
                                       padding: const EdgeInsets.all(4),
                                   tooltip: 'Hapus Barang',
+                                    // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                    style: const ButtonStyle(
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
                                     icon: const Icon(
                                       Icons.delete_outline,
                                         color: Colors.red,
@@ -603,6 +618,11 @@ class _BarterPageState extends State<BarterPage> {
                                     constraints: const BoxConstraints(),
                                       padding: const EdgeInsets.all(4),
                                       tooltip: 'Keranjang',
+                                    // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                    style: const ButtonStyle(
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
                                       icon: const Icon(
                                           Icons.add_shopping_cart,
                                           color: primaryColor,

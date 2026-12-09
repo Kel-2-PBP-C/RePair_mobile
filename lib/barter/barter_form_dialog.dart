@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'barter_api_service.dart';
 
@@ -9,12 +9,6 @@ const Map<String, String> barterConditionChoices = {
   'NEW': 'Baru',
   'GOOD': 'Bekas - Layak Pakai',
   'REPAIR': 'Butuh Perbaikan',
-};
-
-/// Pilihan sesuai model Django `Barter.ShippingChoices`.
-const Map<String, String> barterShippingChoices = {
-  'COD': 'COD / Temu Langsung',
-  'PACKAGED': 'Dipaketkan',
 };
 
 /// Dialog form barang di Main Page.
@@ -55,7 +49,6 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
   late final TextEditingController _locationCtrl;
   late final TextEditingController _replacementCtrl;
   String? _condition;
-  String? _shipping;
 
   bool _submitting = false;
   String? _serverError;
@@ -79,14 +72,10 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
     // ulang (tidak diganti diam-diam).
     if (widget.initialData == null) {
       _condition = 'GOOD';
-      _shipping = 'COD';
     } else {
       final condition = text('condition');
-      final shipping = text('shipping_method');
       _condition =
           barterConditionChoices.containsKey(condition) ? condition : null;
-      _shipping =
-          barterShippingChoices.containsKey(shipping) ? shipping : null;
     }
   }
 
@@ -110,7 +99,6 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
       'item_year': int.parse(_yearCtrl.text.trim()),
       'condition': _condition,
       'condition_percentage': int.parse(_percentageCtrl.text.trim()),
-      'shipping_method': _shipping,
       'item_location': _locationCtrl.text.trim(),
       'item_replacement': _replacementCtrl.text.trim(),
     };
@@ -122,7 +110,7 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
     if (initial == null) return payload;
     final changes = <String, dynamic>{};
     payload.forEach((key, value) {
-      if ((initial[key] ?? '').toString() != value.toString()) {
+      if ((initial[key] ?? '').toString() != (value ?? '').toString()) {
         changes[key] = value;
       }
     });
@@ -183,7 +171,7 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
   }
 
   String? _validateDescription(String? value) {
-    if ((value ?? '').trim().length < 5) return 'Minimal 5 karakter';
+    if ((value ?? '').trim().isEmpty) return 'Deskripsi wajib diisi';
     return null;
   }
 
@@ -306,26 +294,6 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     validator: _validatePercentage,
                   ),
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    key: const ValueKey('barter_shipping'),
-                    initialValue: _shipping,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Metode Pengiriman',
-                    ),
-                    items: barterShippingChoices.entries
-                        .map((e) => DropdownMenuItem(
-                              value: e.key,
-                              child: Text(e.value),
-                            ))
-                        .toList(),
-                    validator: (v) =>
-                        v == null ? 'Pilih metode pengiriman' : null,
-                    onChanged: _submitting
-                        ? null
-                        : (value) => setState(() => _shipping = value),
-                  ),
-                  const SizedBox(height: 12),
                   TextFormField(
                     key: const ValueKey('barter_location'),
                     controller: _locationCtrl,
@@ -335,7 +303,7 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                       prefixIcon: Icon(Icons.location_on_outlined),
                     ),
                     validator: (v) =>
-                        _required(v, 'Lokasi barang', maxLength: 100),
+                        _required(v, 'Lokasi barang', maxLength: 150),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
