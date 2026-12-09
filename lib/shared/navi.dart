@@ -31,10 +31,7 @@ class Nav extends StatelessWidget {
               padding: EdgeInsets.only(top: 16),
               child: Text(
                 'Selamat datang di MyPortfolio Mobile!',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 18,
-                ),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
             ),
             GridView.count(
@@ -52,9 +49,7 @@ class Nav extends StatelessWidget {
                       onTap: () {
                         Navigator.push(
                           context,
-                          MaterialPageRoute(
-                            builder: (_) => const BarterPage(),
-                          ),
+                          MaterialPageRoute(builder: (_) => const BarterPage()),
                         );
                       },
                       child: const Column(
@@ -62,10 +57,7 @@ class Nav extends StatelessWidget {
                         children: [
                           Icon(Icons.folder, color: Colors.white),
                           SizedBox(height: 8),
-                          Text(
-                            'Barter',
-                            style: TextStyle(color: Colors.white),
-                          ),
+                          Text('Barter', style: TextStyle(color: Colors.white)),
                         ],
                       ),
                     ),

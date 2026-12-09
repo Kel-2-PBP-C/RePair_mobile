@@ -46,10 +46,10 @@ class BarterApiService {
     required String baseUrl,
     this.timeout = const Duration(seconds: 15),
     this.authProvider,
-  })  : _client = client ?? http.Client(),
-        baseUrl = baseUrl.endsWith('/')
-            ? baseUrl.substring(0, baseUrl.length - 1)
-            : baseUrl;
+  }) : _client = client ?? http.Client(),
+       baseUrl = baseUrl.endsWith('/')
+           ? baseUrl.substring(0, baseUrl.length - 1)
+           : baseUrl;
 
   final http.Client _client;
   final String baseUrl;
@@ -74,9 +74,7 @@ class BarterApiService {
   /// READ: GET /add_items/api/barter/ -> daftar barang (JSON list).
   Future<List<Map<String, dynamic>>> fetchItems() async {
     final headers = await _headers();
-    final response = await _send(
-      () => _client.get(_listUri, headers: headers),
-    );
+    final response = await _send(() => _client.get(_listUri, headers: headers));
 
     if (response.statusCode != 200) {
       throw BarterApiException(
@@ -90,8 +88,8 @@ class BarterApiService {
     final rawList = decoded is List
         ? decoded
         : (decoded is Map && decoded['results'] is List
-            ? decoded['results'] as List
-            : null);
+              ? decoded['results'] as List
+              : null);
 
     if (rawList == null) {
       throw const BarterApiException('Format data dari server tidak sesuai.');

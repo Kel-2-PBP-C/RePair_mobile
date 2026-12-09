@@ -113,8 +113,8 @@ class _TestAccounts implements AccountService {
   );
 
   @override
-  Future<AccountProfile> skipProfileCompletion() async => profile =
-      AccountProfile(
+  Future<AccountProfile> skipProfileCompletion() async =>
+      profile = AccountProfile(
         username: profile!.username,
         email: profile!.email,
         isComplete: true,
@@ -222,35 +222,39 @@ void main() {
       },
     );
 
-    testWidgets('Registering signs the user in and opens Lengkapi Profil first', (
-      tester,
-    ) async {
-      final service = _TestAccounts();
-      await pumpApp(tester, service: service);
-      await tapVisible(tester, find.text('Belum punya akun? Register'));
+    testWidgets(
+      'Registering signs the user in and opens Lengkapi Profil first',
+      (tester) async {
+        final service = _TestAccounts();
+        await pumpApp(tester, service: service);
+        await tapVisible(tester, find.text('Belum punya akun? Register'));
 
-      // Revisi: Register hanya username, password, dan konfirmasi password.
-      expect(find.byKey(const ValueKey('register_email')), findsNothing);
-      expect(find.text('Email'), findsNothing);
-      for (final label in ['Username', 'Password', 'Konfirmasi password']) {
-        expect(find.text(label), findsOneWidget, reason: label);
-      }
+        // Revisi: Register hanya username, password, dan konfirmasi password.
+        expect(find.byKey(const ValueKey('register_email')), findsNothing);
+        expect(find.text('Email'), findsNothing);
+        for (final label in ['Username', 'Password', 'Konfirmasi password']) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
 
-      await enterField(tester, 'register_username', 'baru');
-      await enterField(tester, 'register_password', 'password123');
-      await enterField(tester, 'register_confirm_password', 'password123');
-      await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
+        await enterField(tester, 'register_username', 'baru');
+        await enterField(tester, 'register_password', 'password123');
+        await enterField(tester, 'register_confirm_password', 'password123');
+        await tapVisible(tester, find.byKey(const ValueKey('register_submit')));
 
-      expect(service.registration, (username: 'baru', password: 'password123'));
-      // Akun baru melengkapi profil dulu, seperti complete_profile di web.
-      expect(find.text('Lengkapi Profil'), findsOneWidget);
-      expect(_main, findsNothing);
-      expect(_loginUsername, findsNothing);
-      expect(find.byKey(const ValueKey('register_submit')), findsNothing);
+        expect(service.registration, (
+          username: 'baru',
+          password: 'password123',
+        ));
+        // Akun baru melengkapi profil dulu, seperti complete_profile di web.
+        expect(find.text('Lengkapi Profil'), findsOneWidget);
+        expect(_main, findsNothing);
+        expect(_loginUsername, findsNothing);
+        expect(find.byKey(const ValueKey('register_submit')), findsNothing);
 
-      await tapVisible(tester, find.byKey(const ValueKey('complete_skip')));
-      expect(_main, findsOneWidget);
-    });
+        await tapVisible(tester, find.byKey(const ValueKey('complete_skip')));
+        expect(_main, findsOneWidget);
+      },
+    );
 
     testWidgets(
       'Login validates required fields and rejects unknown credentials',
@@ -329,7 +333,10 @@ void main() {
         expect(obscured('register_password'), isTrue);
         await tapVisible(tester, find.byTooltip('Tampilkan password'));
         expect(obscured('register_password'), isFalse);
-        await tapVisible(tester, find.byTooltip('Tampilkan konfirmasi password'));
+        await tapVisible(
+          tester,
+          find.byTooltip('Tampilkan konfirmasi password'),
+        );
         expect(obscured('register_confirm_password'), isFalse);
 
         await enterField(tester, 'register_username', 'dipakai');
@@ -407,18 +414,19 @@ void main() {
       expect(find.text('Lengkapi Profil'), findsNothing);
     });
 
-    testWidgets('Google from the register form goes straight to the main page', (
-      tester,
-    ) async {
-      final service = _TestAccounts()..googleAccount = googleProfile;
-      await pumpApp(tester, service: service);
-      await tapVisible(tester, find.text('Belum punya akun? Register'));
-      await tapVisible(tester, googleButton);
+    testWidgets(
+      'Google from the register form goes straight to the main page',
+      (tester) async {
+        final service = _TestAccounts()..googleAccount = googleProfile;
+        await pumpApp(tester, service: service);
+        await tapVisible(tester, find.text('Belum punya akun? Register'));
+        await tapVisible(tester, googleButton);
 
-      expect(service.googleAttempts, 1);
-      expect(_main, findsOneWidget);
-      expect(find.byKey(const ValueKey('register_submit')), findsNothing);
-    });
+        expect(service.googleAttempts, 1);
+        expect(_main, findsOneWidget);
+        expect(find.byKey(const ValueKey('register_submit')), findsNothing);
+      },
+    );
 
     testWidgets(
       'A returning Google account goes to main even with an unfinished profile',

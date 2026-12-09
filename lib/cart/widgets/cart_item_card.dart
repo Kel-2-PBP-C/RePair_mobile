@@ -22,8 +22,12 @@ class CartItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final availableColor = isDark ? const Color(0xFF6AD488) : Colors.green.shade700;
-    final pendingColor = isDark ? const Color(0xFFFBBF24) : Colors.orange.shade800;
+    final availableColor = isDark
+        ? const Color(0xFF6AD488)
+        : Colors.green.shade700;
+    final pendingColor = isDark
+        ? const Color(0xFFFBBF24)
+        : Colors.orange.shade800;
     final dangerColor = isDark ? const Color(0xFFF87171) : Colors.red;
     final mutedColor = isDark ? const Color(0xFF9EB0A4) : Colors.grey;
 

@@ -232,9 +232,7 @@ class _LocationPickerState extends State<LocationPicker> {
         ),
         boxShadow: [
           BoxShadow(
-            color: isDark
-                ? const Color(0x66000000)
-                : const Color(0x26133C22),
+            color: isDark ? const Color(0x66000000) : const Color(0x26133C22),
             offset: const Offset(0, 4),
             blurRadius: 14,
           ),

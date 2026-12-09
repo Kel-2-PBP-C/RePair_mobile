@@ -32,7 +32,7 @@ class BarterFormDialog extends StatefulWidget {
   final String title;
   final String submitLabel;
   final Future<Map<String, dynamic>> Function(Map<String, dynamic> payload)
-      onSubmit;
+  onSubmit;
 
   @override
   State<BarterFormDialog> createState() => _BarterFormDialogState();
@@ -63,8 +63,7 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
     _thumbnailCtrl = TextEditingController(text: text('thumbnail'));
     _descriptionCtrl = TextEditingController(text: text('description'));
     _yearCtrl = TextEditingController(text: text('item_year'));
-    _percentageCtrl =
-        TextEditingController(text: text('condition_percentage'));
+    _percentageCtrl = TextEditingController(text: text('condition_percentage'));
     _locationCtrl = TextEditingController(text: text('item_location'));
     _replacementCtrl = TextEditingController(text: text('item_replacement'));
 
@@ -74,8 +73,9 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
       _condition = 'GOOD';
     } else {
       final condition = text('condition');
-      _condition =
-          barterConditionChoices.containsKey(condition) ? condition : null;
+      _condition = barterConditionChoices.containsKey(condition)
+          ? condition
+          : null;
     }
   }
 
@@ -222,9 +222,7 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                     key: const ValueKey('barter_title'),
                     controller: _titleCtrl,
                     enabled: !_submitting,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Barang',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Nama Barang'),
                     validator: (v) =>
                         _required(v, 'Nama barang', maxLength: 255),
                   ),
@@ -271,10 +269,12 @@ class _BarterFormDialogState extends State<BarterFormDialog> {
                       labelText: 'Kategori Kondisi',
                     ),
                     items: barterConditionChoices.entries
-                        .map((e) => DropdownMenuItem(
-                              value: e.key,
-                              child: Text(e.value),
-                            ))
+                        .map(
+                          (e) => DropdownMenuItem(
+                            value: e.key,
+                            child: Text(e.value),
+                          ),
+                        )
                         .toList(),
                     validator: (v) =>
                         v == null ? 'Pilih kategori kondisi' : null,

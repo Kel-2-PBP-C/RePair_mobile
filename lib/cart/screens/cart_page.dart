@@ -129,135 +129,135 @@ class _CartPageState extends State<CartPage> {
         top: !widget.showAppBar,
         bottom: false,
         child: AnimatedBuilder(
-        animation: store,
-        builder: (context, child) {
-          final items = store.searchItems(
-            searchQuery,
-            favoritesOnly: favoritesOnly,
-          );
+          animation: store,
+          builder: (context, child) {
+            final items = store.searchItems(
+              searchQuery,
+              favoritesOnly: favoritesOnly,
+            );
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Your Saved Items',
-                      style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text('Temukan barang untuk kehidupan kedua.'),
-                    const SizedBox(height: 20),
-                    TextField(
-                      onChanged: (value) {
-                        setState(() {
-                          searchQuery = value;
-                        });
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Cari nama atau lokasi...',
-                        prefixIcon: const Icon(Icons.search),
-                        filled: true,
-                        fillColor: colors.surfaceContainerHighest,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide.none,
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Your Saved Items',
+                        style: TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        ChoiceChip(
-                          label: const Text('Semua Barang'),
-                          selected: !favoritesOnly,
-                          onSelected: (_) {
-                            setState(() {
-                              favoritesOnly = false;
-                            });
-                          },
-                        ),
-                        ChoiceChip(
-                          label: const Text('Favorit'),
-                          avatar: const Icon(Icons.favorite_border, size: 18),
-                          selected: favoritesOnly,
-                          onSelected: (_) {
-                            setState(() {
-                              favoritesOnly = true;
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text('${items.length} barang ditampilkan'),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: items.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              store.items.isEmpty
-                                  ? Icons.shopping_cart_outlined
-                                  : Icons.search_off,
-                              size: 70,
-                              color: Colors.grey,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              store.items.isEmpty
-                                  ? 'Your Cart is Empty'
-                                  : 'Barang Tidak Ditemukan',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) {
-                          final item = items[index];
-
-                          return CartItemCard(
-                            item: item,
-                            isFavorite: store.isFavorite(item.id),
-                            onFavorite: () {
-                              store.toggleFavorite(item.id);
-
-                              showMessage(
-                                store.isFavorite(item.id)
-                                    ? 'Ditambahkan ke favorit.'
-                                    : 'Dihapus dari favorit.',
-                              );
-                            },
-                            onDelete: () {
-                              confirmDelete(item);
-                            },
-                            onDetail: () {
-                              openDetail(item);
-                            },
-                          );
+                      const SizedBox(height: 6),
+                      const Text('Temukan barang untuk kehidupan kedua.'),
+                      const SizedBox(height: 20),
+                      TextField(
+                        onChanged: (value) {
+                          setState(() {
+                            searchQuery = value;
+                          });
                         },
+                        decoration: InputDecoration(
+                          hintText: 'Cari nama atau lokasi...',
+                          prefixIcon: const Icon(Icons.search),
+                          filled: true,
+                          fillColor: colors.surfaceContainerHighest,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
                       ),
-              ),
-            ],
-          );
-        },
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 10,
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Semua Barang'),
+                            selected: !favoritesOnly,
+                            onSelected: (_) {
+                              setState(() {
+                                favoritesOnly = false;
+                              });
+                            },
+                          ),
+                          ChoiceChip(
+                            label: const Text('Favorit'),
+                            avatar: const Icon(Icons.favorite_border, size: 18),
+                            selected: favoritesOnly,
+                            onSelected: (_) {
+                              setState(() {
+                                favoritesOnly = true;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text('${items.length} barang ditampilkan'),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: items.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                store.items.isEmpty
+                                    ? Icons.shopping_cart_outlined
+                                    : Icons.search_off,
+                                size: 70,
+                                color: Colors.grey,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                store.items.isEmpty
+                                    ? 'Your Cart is Empty'
+                                    : 'Barang Tidak Ditemukan',
+                                style: const TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+                          itemCount: items.length,
+                          itemBuilder: (context, index) {
+                            final item = items[index];
+
+                            return CartItemCard(
+                              item: item,
+                              isFavorite: store.isFavorite(item.id),
+                              onFavorite: () {
+                                store.toggleFavorite(item.id);
+
+                                showMessage(
+                                  store.isFavorite(item.id)
+                                      ? 'Ditambahkan ke favorit.'
+                                      : 'Dihapus dari favorit.',
+                                );
+                              },
+                              onDelete: () {
+                                confirmDelete(item);
+                              },
+                              onDetail: () {
+                                openDetail(item);
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
+            );
+          },
         ),
       ),
       floatingActionButton: widget.store == null

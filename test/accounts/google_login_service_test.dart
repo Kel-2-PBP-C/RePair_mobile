@@ -65,24 +65,26 @@ void main() {
     _ => _json({'detail': 'Kamu telah keluar dari akun.'}),
   };
 
-  test('Google sends the ID token to Django and keeps the new session',
-      () async {
-    final service = serviceWith(_FakeGoogle(_idToken), django);
+  test(
+    'Google sends the ID token to Django and keeps the new session',
+    () async {
+      final service = serviceWith(_FakeGoogle(_idToken), django);
 
-    final profile = await service.loginWithGoogle();
+      final profile = await service.loginWithGoogle();
 
-    expect(profile?.username, 'noe.andrew');
-    // Server lama tanpa new_account dianggap akun yang sudah pernah masuk.
-    expect(profile?.isNewAccount, isFalse);
-    final google = requests.last;
-    expect(google.method, 'POST');
-    expect(google.url.path, '/api/accounts/google/');
-    expect(google.headers['X-CSRFToken'], 'token-1');
-    expect(jsonDecode(google.body), {'id_token': 'google-id-token'});
+      expect(profile?.username, 'noe.andrew');
+      // Server lama tanpa new_account dianggap akun yang sudah pernah masuk.
+      expect(profile?.isNewAccount, isFalse);
+      final google = requests.last;
+      expect(google.method, 'POST');
+      expect(google.url.path, '/api/accounts/google/');
+      expect(google.headers['X-CSRFToken'], 'token-1');
+      expect(jsonDecode(google.body), {'id_token': 'google-id-token'});
 
-    await service.logout();
-    expect(requests.last.headers['X-CSRFToken'], 'token-2');
-  });
+      await service.logout();
+      expect(requests.last.headers['X-CSRFToken'], 'token-2');
+    },
+  );
 
   test('Django says whether Google just created the account', () async {
     for (final created in [true, false]) {
@@ -143,14 +145,16 @@ void main() {
     );
   });
 
-  test('logout also signs out of Google so the picker appears next time',
-      () async {
-    final google = _FakeGoogle(_idToken);
-    final service = serviceWith(google, django);
+  test(
+    'logout also signs out of Google so the picker appears next time',
+    () async {
+      final google = _FakeGoogle(_idToken);
+      final service = serviceWith(google, django);
 
-    await service.loginWithGoogle();
-    await service.logout();
+      await service.loginWithGoogle();
+      await service.logout();
 
-    expect(google.signOuts, 1);
-  });
+      expect(google.signOuts, 1);
+    },
+  );
 }

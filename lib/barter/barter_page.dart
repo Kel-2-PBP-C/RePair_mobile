@@ -160,9 +160,7 @@ class _BarterPageState extends State<BarterPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Apakah kamu yakin ingin menghapus ${item['name']}?',
-                    ),
+                    Text('Apakah kamu yakin ingin menghapus ${item['name']}?'),
                     if (deleteError != null) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -222,7 +220,8 @@ class _BarterPageState extends State<BarterPage> {
   @override
   void initState() {
     super.initState();
-    _service = widget.service ??
+    _service =
+        widget.service ??
         BarterApiService(
           client: _createHttpClient(),
           baseUrl: widget.baseUrl ?? barterDefaultBaseUrl,
@@ -247,7 +246,6 @@ class _BarterPageState extends State<BarterPage> {
     }
     return client;
   }
-
 
   int? _toIntOrNull(dynamic value) {
     if (value is int) return value;
@@ -311,8 +309,7 @@ class _BarterPageState extends State<BarterPage> {
       final name = item['name'].toString().toLowerCase();
       final condition = item['condition'];
 
-      final matchesSearch =
-          name.contains(searchQuery.toLowerCase());
+      final matchesSearch = name.contains(searchQuery.toLowerCase());
 
       bool matchesFilter = true;
 
@@ -338,325 +335,314 @@ class _BarterPageState extends State<BarterPage> {
     return Scaffold(
       backgroundColor: backgroundColor,
 
-      appBar: widget.showAppBar ? AppBar(
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        title: const Text(
-          'RePair',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 24,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.shopping_cart_outlined),
-            onPressed: () {},
-          ),
-        ],
-      ) : null,
+      appBar: widget.showAppBar
+          ? AppBar(
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+              title: const Text(
+                'RePair',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24),
+              ),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.shopping_cart_outlined),
+                  onPressed: () {},
+                ),
+              ],
+            )
+          : null,
 
       body: RefreshIndicator(
         onRefresh: fetchBarters,
         child: SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-
-            // Search Bar
-            TextField(
-              onChanged: (value) {
-                setState(() {
-                  searchQuery = value;
-                });
-              },
-              decoration: InputDecoration(
-                hintText: 'Cari barang...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Search Bar
+              TextField(
+                onChanged: (value) {
+                  setState(() {
+                    searchQuery = value;
+                  });
+                },
+                decoration: InputDecoration(
+                  hintText: 'Cari barang...',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
-            ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
 
-            // Filter kondisi
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: ['Semua', 'Baik', 'Cukup', 'Kurang']
-                    .map((filter) {
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(filter),
-                      selected: selectedFilter == filter,
-                      selectedColor: primaryColor,
-                      backgroundColor: Colors.white,
-                      checkmarkColor: Colors.white,
-                      labelStyle: TextStyle(
-                        color: selectedFilter == filter
-                            ? Colors.white
-                            : Colors.black87,
-                      ),
-                      onSelected: (selected) {
-                        setState(() {
-                          selectedFilter = filter;
-                        });
-                      },
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // Banner
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFFDCEBDD),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Tukar Barang,\nKurangi Limbah!',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: primaryColor,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.recycling,
-                    size: 60,
-                    color: primaryColor,
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 24),
-
-            const Text(
-              'Rekomendasi Barang',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Daftar barang
-            if (isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: CircularProgressIndicator(color: primaryColor),
-                ),
-              )
-            else if (errorMessage != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Text(
-                        errorMessage!,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.red),
-                      ),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryColor,
-                          foregroundColor: Colors.white,
+              // Filter kondisi
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: ['Semua', 'Baik', 'Cukup', 'Kurang'].map((filter) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(filter),
+                        selected: selectedFilter == filter,
+                        selectedColor: primaryColor,
+                        backgroundColor: Colors.white,
+                        checkmarkColor: Colors.white,
+                        labelStyle: TextStyle(
+                          color: selectedFilter == filter
+                              ? Colors.white
+                              : Colors.black87,
                         ),
-                        onPressed: fetchBarters,
-                        child: const Text('Coba Lagi'),
+                        onSelected: (selected) {
+                          setState(() {
+                            selectedFilter = filter;
+                          });
+                        },
                       ),
-                    ],
-                  ),
+                    );
+                  }).toList(),
                 ),
-              )
-            else if (displayedItems.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: Text(
-                    items.isEmpty
-                        ? 'Belum ada barang yang tersedia untuk dibarter'
-                        : 'Barang tidak ditemukan',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              )
-            else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: displayedItems.length,
-                gridDelegate:
-                    const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 250,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  mainAxisExtent: 240,
-                ),
-                itemBuilder: (context, index) {
-                  final item = displayedItems[index];
+              ),
 
-                  return Card(
-                    color: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              const SizedBox(height: 20),
+
+              // Banner
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCEBDD),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Tukar Barang,\nKurangi Limbah!',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: primaryColor,
+                        ),
+                      ),
                     ),
+                    Icon(Icons.recycling, size: 60, color: primaryColor),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              const Text(
+                'Rekomendasi Barang',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 16),
+
+              // Daftar barang
+              if (isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: CircularProgressIndicator(color: primaryColor),
+                  ),
+                )
+              else if (errorMessage != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
                     child: Column(
                       children: [
-                        Expanded(
-                          child: Container(
-                            width: double.infinity,
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade200,
-                              borderRadius:
-                                  const BorderRadius.vertical(
-                                top: Radius.circular(12),
-                              ),
-                            ),
-                            child: (item['thumbnail'] ?? '').toString().isNotEmpty
-                              ? ClipRRect(
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(12),
-                                  ),
-                                  child: Image.network(
-                                    item['thumbnail'].toString(),
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) {
-                                      return const Icon(
-                                        Icons.broken_image_outlined,
-                                        size: 60,
-                                        color: Colors.grey,
-                                      );
-                                    },
-                                  ),
-                                  )
-                                  : const Icon(
-                                  Icons.image_outlined,
-                                  size: 60,
-                                  color: Colors.grey,
-                                ),
-                          ),
+                        Text(
+                          errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.red),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item['name'].toString(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                item['condition'] is int
-                                    ? "Kondisi: ${item['condition']}%"
-                                    : 'Kondisi: -',
-                                style: const TextStyle(
-                                  color: primaryColor,
-                                ),
-                              ),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  if (_canModify(item))
-                                  IconButton(
-                                      constraints: const BoxConstraints(),
-                                    padding: const EdgeInsets.all(4),
-                                    tooltip: 'Edit Barang',
-                                    // Target sentuh 32px agar 3 ikon muat di card HP kecil.
-                                    style: const ButtonStyle(
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                    icon: const Icon(
-                                      Icons.edit_outlined,
-                                        color: primaryColor,
-                                    ),
-                                    onPressed: () => showEditDialog(item),
-                                  ),
-                                  if (_canModify(item))
-                                  IconButton(
-                                    constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.all(4),
-                                  tooltip: 'Hapus Barang',
-                                    // Target sentuh 32px agar 3 ikon muat di card HP kecil.
-                                    style: const ButtonStyle(
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                    icon: const Icon(
-                                      Icons.delete_outline,
-                                        color: Colors.red,
-                                      ),
-                                    onPressed: () => showDeleteDialog(item),
-                                    ),
-                                    IconButton(
-                                    constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.all(4),
-                                      tooltip: 'Keranjang',
-                                    // Target sentuh 32px agar 3 ikon muat di card HP kecil.
-                                    style: const ButtonStyle(
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                    ),
-                                      icon: const Icon(
-                                          Icons.add_shopping_cart,
-                                          color: primaryColor,
-                                          ),
-                                            onPressed: () {},
-                                          ),
-                                    ],
-                                ),
-                            ],
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: primaryColor,
+                            foregroundColor: Colors.white,
                           ),
+                          onPressed: fetchBarters,
+                          child: const Text('Coba Lagi'),
                         ),
                       ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                )
+              else if (displayedItems.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: Text(
+                      items.isEmpty
+                          ? 'Belum ada barang yang tersedia untuk dibarter'
+                          : 'Barang tidak ditemukan',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              else
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: displayedItems.length,
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 250,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 240,
+                  ),
+                  itemBuilder: (context, index) {
+                    final item = displayedItems[index];
 
-            const SizedBox(height: 80),
-          ],
+                    return Card(
+                      color: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade200,
+                                borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(12),
+                                ),
+                              ),
+                              child:
+                                  (item['thumbnail'] ?? '')
+                                      .toString()
+                                      .isNotEmpty
+                                  ? ClipRRect(
+                                      borderRadius: const BorderRadius.vertical(
+                                        top: Radius.circular(12),
+                                      ),
+                                      child: Image.network(
+                                        item['thumbnail'].toString(),
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                              return const Icon(
+                                                Icons.broken_image_outlined,
+                                                size: 60,
+                                                color: Colors.grey,
+                                              );
+                                            },
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.image_outlined,
+                                      size: 60,
+                                      color: Colors.grey,
+                                    ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item['name'].toString(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  item['condition'] is int
+                                      ? "Kondisi: ${item['condition']}%"
+                                      : 'Kondisi: -',
+                                  style: const TextStyle(color: primaryColor),
+                                ),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    if (_canModify(item))
+                                      IconButton(
+                                        constraints: const BoxConstraints(),
+                                        padding: const EdgeInsets.all(4),
+                                        tooltip: 'Edit Barang',
+                                        // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                        style: const ButtonStyle(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          color: primaryColor,
+                                        ),
+                                        onPressed: () => showEditDialog(item),
+                                      ),
+                                    if (_canModify(item))
+                                      IconButton(
+                                        constraints: const BoxConstraints(),
+                                        padding: const EdgeInsets.all(4),
+                                        tooltip: 'Hapus Barang',
+                                        // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                        style: const ButtonStyle(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: Colors.red,
+                                        ),
+                                        onPressed: () => showDeleteDialog(item),
+                                      ),
+                                    IconButton(
+                                      constraints: const BoxConstraints(),
+                                      padding: const EdgeInsets.all(4),
+                                      tooltip: 'Keranjang',
+                                      // Target sentuh 32px agar 3 ikon muat di card HP kecil.
+                                      style: const ButtonStyle(
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      icon: const Icon(
+                                        Icons.add_shopping_cart,
+                                        color: primaryColor,
+                                      ),
+                                      onPressed: () {},
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+
+              const SizedBox(height: 80),
+            ],
+          ),
         ),
-      ),
       ),
 
       floatingActionButton: FloatingActionButton.extended(
-      backgroundColor: primaryColor,
-      foregroundColor: Colors.white,
-      onPressed: showAddDialog,
-      icon: const Icon(Icons.add),
-      label: const Text('Post Barang'),
-    ),
+        backgroundColor: primaryColor,
+        foregroundColor: Colors.white,
+        onPressed: showAddDialog,
+        icon: const Icon(Icons.add),
+        label: const Text('Post Barang'),
+      ),
     );
   }
 }

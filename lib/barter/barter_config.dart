@@ -11,11 +11,11 @@ const String barterProductionBaseUrl =
 /// 3. Debug di Android emulator memakai `10.0.2.2` (laptop dari emulator).
 /// 4. Selain itu (Chrome/desktop) memakai `runserver` lokal.
 String get barterDefaultBaseUrl => resolveBarterBaseUrl(
-      fromEnvironment: const String.fromEnvironment('API_BASE_URL'),
-      isRelease: kReleaseMode,
-      isWeb: kIsWeb,
-      platform: defaultTargetPlatform,
-    );
+  fromEnvironment: const String.fromEnvironment('API_BASE_URL'),
+  isRelease: kReleaseMode,
+  isWeb: kIsWeb,
+  platform: defaultTargetPlatform,
+);
 
 @visibleForTesting
 String resolveBarterBaseUrl({
