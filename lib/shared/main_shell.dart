@@ -35,8 +35,11 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final page = switch (_tab) {
-      RepairTab.home => const _MaterialModule(
-        child: BarterPage(showAppBar: false),
+      RepairTab.home => _MaterialModule(
+        child: BarterPage(
+          showAppBar: false,
+          postRepository: widget.postRepository,
+        ),
       ),
       RepairTab.cart => const _MaterialModule(
         child: CartPage(showAppBar: false),

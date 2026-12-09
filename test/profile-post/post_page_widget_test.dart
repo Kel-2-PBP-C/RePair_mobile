@@ -329,7 +329,7 @@ void main() {
   });
 
   testWidgets(
-    'PostDetailPage preserves owner controls and opens BarterDetailsPage with shared session',
+    'PostPage opens unified BarterDetailsPage directly without 404 and shows creator actions only',
     (tester) async {
       final requestedUris = <Uri>[];
       final mockClient = MockClient((request) async {
@@ -384,35 +384,36 @@ void main() {
                   'completed_at': null,
                   'created_at': '2026-11-20T10:00:00Z',
                   'updated_at': '2026-11-20T10:00:00Z',
-                  'offers_count': 0,
+                  'offers_count': 2,
                 },
               ],
             }),
             200,
           );
         }
-        if (path == '/api/v1/barters/post-1/') {
+        if (path == '/api/profile-post/posts/post-1/') {
           return http.Response(
             jsonEncode({
-              'barter': {
-                'id': 'post-1',
-                'title': 'Kamera Analog',
-                'description': 'Berfungsi normal',
-                'thumbnail': '',
-                'condition': 'GOOD',
-                'item_replacement': 'Lensa 50mm',
-                'item_location': 'Kota Depok, Jawa Barat',
-              },
-              'owner': {
-                'id': '1',
-                'username': 'dzaki',
-                'name': 'Dzaki',
-                'initials': 'DZ',
-                'rating': 5.0,
-                'review_count': 1,
-              },
-              'is_owner': true,
-              'other_items': [],
+              'id': 'post-1',
+              'owner': 1,
+              'title': 'Kamera Analog',
+              'description': 'Berfungsi normal',
+              'thumbnail': '',
+              'item_location': 'Kota Depok, Jawa Barat',
+              'location_code': '3276',
+              'category': 'elektronik',
+              'category_label': 'Elektronik',
+              'condition': 'GOOD',
+              'condition_label': 'Bekas - Layak Pakai',
+              'status': 'AVAILABLE',
+              'status_label': 'Tersedia',
+              'item_replacement': 'Lensa 50mm',
+              'selected_offer': null,
+              'reviews': {'to_offerer': null, 'to_owner': null},
+              'completed_at': null,
+              'created_at': '2026-11-20T10:00:00Z',
+              'updated_at': '2026-11-20T10:00:00Z',
+              'offers_count': 2,
             }),
             200,
           );
@@ -426,37 +427,150 @@ void main() {
       );
       await _pumpPage(tester, repository: repo);
 
-      expect(find.text('Kamera Analog'), findsOneWidget);
       await _tapVisible(tester, find.text('Kamera Analog'));
-
-      expect(
-        find.byKey(const ValueKey('detail_lock_barter_btn')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const ValueKey('detail_open_barter_details_btn')),
-        findsOneWidget,
-      );
-
-      await _tapVisible(
-        tester,
-        find.byKey(const ValueKey('detail_open_barter_details_btn')),
-      );
 
       expect(find.byType(BarterDetailsPage), findsOneWidget);
       expect(find.text('Barang Lain dari Dzaki'), findsOneWidget);
       expect(
-        requestedUris,
-        contains(Uri.parse('https://repair.test/api/v1/barters/post-1/')),
+        find.byKey(const ValueKey('detail_lock_barter_btn')),
+        findsOneWidget,
+      );
+      expect(find.text('Lock Barter (2 tawaran)'), findsOneWidget);
+      expect(find.byKey(const ValueKey('detail_edit_btn')), findsOneWidget);
+      expect(find.byKey(const ValueKey('detail_delete_btn')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('detail_add_to_cart_btn')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('detail_make_offer_btn')), findsNothing);
+      expect(
+        requestedUris.where((uri) => uri.path == '/api/v1/barters/post-1/'),
+        isEmpty,
       );
 
       await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
       await tester.pumpAndSettle();
 
+      expect(find.byType(PostPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'BarterDetailsPage shows visitor actions for non-owner and falls back on 404 for owner',
+    (tester) async {
+      final visitorClient = MockClient((request) async {
+        if (request.url.path == '/api/v1/barters/other-1/') {
+          return http.Response(
+            jsonEncode({
+              'barter': {
+                'id': 'other-1',
+                'title': 'Keyboard Mechanical',
+                'description': 'Switch red masih mulus',
+                'thumbnail': '',
+                'condition': 'GOOD',
+                'item_replacement': 'Mouse Wireless',
+                'item_location': 'Jakarta',
+              },
+              'owner': {
+                'id': '2',
+                'username': 'rasya',
+                'name': 'Rasya',
+                'initials': 'RA',
+                'rating': 4.9,
+                'review_count': 3,
+              },
+              'is_owner': false,
+              'other_items': [],
+            }),
+            200,
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      await tester.pumpWidget(
+        _wrapPage(
+          BarterDetailsPage(
+            barterId: 'other-1',
+            baseUrl: 'https://repair.test',
+            client: visitorClient,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Keyboard Mechanical'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('detail_open_barter_details_btn')),
+        find.byKey(const ValueKey('detail_add_to_cart_btn')),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('detail_make_offer_btn')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('detail_lock_barter_btn')), findsNothing);
+      expect(find.byKey(const ValueKey('detail_edit_btn')), findsNothing);
+      expect(find.byKey(const ValueKey('detail_delete_btn')), findsNothing);
+
+      final ownerFallbackClient = MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/v1/barters/post-1/') {
+          return http.Response('Not Found', 404);
+        }
+        if (path == '/api/profile-post/posts/post-1/') {
+          return http.Response(
+            jsonEncode({
+              'id': 'post-1',
+              'owner': 1,
+              'title': 'Kamera Analog',
+              'description': 'Berfungsi normal',
+              'thumbnail': '',
+              'item_location': 'Kota Depok, Jawa Barat',
+              'location_code': '3276',
+              'category': 'elektronik',
+              'category_label': 'Elektronik',
+              'condition': 'GOOD',
+              'condition_label': 'Bekas - Layak Pakai',
+              'status': 'AVAILABLE',
+              'status_label': 'Tersedia',
+              'item_replacement': 'Lensa 50mm',
+              'selected_offer': null,
+              'reviews': {'to_offerer': null, 'to_owner': null},
+              'completed_at': null,
+              'created_at': '2026-11-20T10:00:00Z',
+              'updated_at': '2026-11-20T10:00:00Z',
+              'offers_count': 1,
+            }),
+            200,
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      await tester.pumpWidget(
+        _wrapPage(
+          BarterDetailsPage(
+            barterId: 'post-1',
+            baseUrl: 'https://repair.test',
+            client: ownerFallbackClient,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Kamera Analog'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('detail_lock_barter_btn')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('detail_edit_btn')), findsOneWidget);
+      expect(find.byKey(const ValueKey('detail_delete_btn')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('detail_add_to_cart_btn')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('detail_make_offer_btn')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
