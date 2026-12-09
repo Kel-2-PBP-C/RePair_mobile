@@ -3,6 +3,7 @@ import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
 import 'package:repair_mobile/accounts/widgets/legal_html.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 /// The web's /terms/ and /privacy/ pages, loaded from Django.
 class LegalPage extends StatefulWidget {
@@ -49,17 +50,13 @@ class _LegalPageState extends State<LegalPage> {
       child: Column(
         children: [
           SizedBox(height: compact ? 26 : 36),
-          Image.asset(
-            'assets/images/repair_logo.png',
-            width: compact ? 164 : 200,
-            semanticLabel: 'RePair',
-          ),
+          RepairBrandLogo(width: compact ? 164 : 200),
           SizedBox(height: compact ? 20 : 24),
           BrandCard(
             padding: compact
                 ? const EdgeInsets.symmetric(vertical: 24, horizontal: 18)
                 : const EdgeInsets.symmetric(vertical: 36, horizontal: 40),
-            child: _content(compact),
+            child: _content(context, compact),
           ),
           const SizedBox(height: 32),
         ],
@@ -67,7 +64,8 @@ class _LegalPageState extends State<LegalPage> {
     );
   }
 
-  Widget _content(bool compact) {
+  Widget _content(BuildContext context, bool compact) {
+    final isDark = RepairPalette.isDark(context);
     final error = _error;
     if (error != null) {
       return Column(
@@ -76,7 +74,12 @@ class _LegalPageState extends State<LegalPage> {
           Text(
             error,
             textAlign: TextAlign.center,
-            style: Brand.text(13, FontWeight.w600, height: 1.5),
+            style: Brand.text(
+              13,
+              FontWeight.w600,
+              color: isDark ? RepairPalette.darkTextPrimary : Brand.ink,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 20),
           BrandButton(onPressed: _load, child: const Text('Coba lagi')),
@@ -85,11 +88,11 @@ class _LegalPageState extends State<LegalPage> {
     }
     final document = _document;
     if (document == null) {
-      return const Padding(
-        padding: EdgeInsets.all(24),
+      return Padding(
+        padding: const EdgeInsets.all(24),
         child: Center(
           child: CircularProgressIndicator(
-            color: Brand.greenDark,
+            color: RepairPalette.brandGreen(context),
             semanticsLabel: 'Memuat dokumen',
           ),
         ),
@@ -104,7 +107,9 @@ class _LegalPageState extends State<LegalPage> {
           style: Brand.text(
             compact ? 26 : 36,
             FontWeight.w800,
-            color: const Color(0xFF4C4541),
+            color: isDark
+                ? RepairPalette.darkTextPrimary
+                : const Color(0xFF4C4541),
             letterSpacing: .6,
             height: 1.25,
           ),

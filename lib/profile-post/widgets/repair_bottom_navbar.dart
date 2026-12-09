@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-
-import '../theme/profile_post_theme.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 enum RepairNavTab {
   home('Home', 'assets/images/nav_home.png'),
@@ -27,17 +26,19 @@ class RepairBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final isDark = RepairPalette.isDark(context);
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: ProfilePostColors.white,
-        border: const Border(
-          top: BorderSide(color: ProfilePostColors.borderLight),
+        color: RepairPalette.surface(context),
+        border: Border(
+          top: BorderSide(color: RepairPalette.border(context)),
         ),
         boxShadow: [
           BoxShadow(
-            color: ProfilePostColors.black.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, -3),
+            color: isDark ? const Color(0x66000000) : const Color(0x38111827),
+            offset: const Offset(0, -8),
+            blurRadius: 24,
+            spreadRadius: -14,
           ),
         ],
       ),
@@ -45,63 +46,122 @@ class RepairBottomNavBar extends StatelessWidget {
         top: false,
         child: SizedBox(
           height: 64,
-          child: Row(
-            children: RepairNavTab.values.map((tab) {
-              final isActive = tab == activeTab;
-              final tintColor = isActive
-                  ? ProfilePostColors.brandGreen
-                  : const Color(0xFF6B7280);
-
-              return Expanded(
-                child: InkWell(
-                  key: ValueKey('nav_tab_${tab.name}'),
-                  onTap: () => onSelectTab(tab),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
-                        width: 52,
-                        height: 30,
-                        decoration: BoxDecoration(
-                          color: isActive
-                              ? ProfilePostColors.brandGreenSoft
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: Center(
-                          child: Image.asset(
-                            tab.assetPath,
-                            width: 20,
-                            height: 20,
-                            color: tintColor,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Icon(
-                                _fallbackIcon(tab),
-                                size: 20,
-                                color: tintColor,
-                              );
-                            },
-                          ),
+          child: Center(
+            // Match RepairNavbar: cap 4 tabs at 4 x 112px (+ 8px padding) on wide viewports.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 8 + RepairNavTab.values.length * 112.0,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    for (final tab in RepairNavTab.values)
+                      Expanded(
+                        child: _NavTabItem(
+                          tab: tab,
+                          isActive: tab == activeTab,
+                          onTap: () => onSelectTab(tab),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        tab.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight:
-                              isActive ? FontWeight.w700 : FontWeight.w500,
-                          color: tintColor,
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-              );
-            }).toList(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavTabItem extends StatefulWidget {
+  const _NavTabItem({
+    required this.tab,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final RepairNavTab tab;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  @override
+  State<_NavTabItem> createState() => _NavTabItemState();
+}
+
+class _NavTabItemState extends State<_NavTabItem> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    final tintColor = widget.isActive
+        ? RepairPalette.brandGreen(context)
+        : RepairPalette.textMuted(context);
+    final pillColor = widget.isActive
+        ? RepairPalette.brandGreenSoft(context)
+        : _pressed
+        ? (isDark ? const Color(0xFF25352C) : const Color(0xFFE5E7EB))
+        : Colors.transparent;
+
+    return Semantics(
+      key: ValueKey('nav_tab_${widget.tab.name}'),
+      button: true,
+      selected: widget.isActive,
+      label: widget.tab.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(2, 6, 2, 4),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                width: 56,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: pillColor,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                alignment: Alignment.center,
+                child: Image.asset(
+                  widget.tab.assetPath,
+                  width: 22,
+                  height: 22,
+                  color: tintColor,
+                  colorBlendMode: BlendMode.srcIn,
+                  excludeFromSemantics: true,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Icon(
+                      _fallbackIcon(widget.tab),
+                      size: 22,
+                      color: tintColor,
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                widget.tab.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: 'PlusJakartaSans',
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  fontVariations: const [FontVariation.weight(600)],
+                  color: tintColor,
+                  height: 1.2,
+                ),
+              ),
+            ],
           ),
         ),
       ),
