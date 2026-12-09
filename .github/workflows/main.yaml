@@ -22,7 +22,8 @@ jobs:
       min_coverage: 0
       timeout_minutes: 15
 
-  # CD: APK release, hanya setelah `build` berhasil.
+  # CD: APK release sebagai artefak, hanya setelah `build` berhasil. APK yang
+  # ditandatangani dan diterbitkan ke Releases ada di release-apk-on-merge.yml.
   build_apk:
     needs: build
     runs-on: ubuntu-latest
@@ -44,3 +45,4 @@ jobs:
           name: app-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
+

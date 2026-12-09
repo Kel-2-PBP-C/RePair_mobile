@@ -208,4 +208,4 @@ Dengan modul ini, harapannya user bisa berinteraksi dengan user lainnya untuk me
 ## Link Proyek
 **Link Figma:** https://www.figma.com/design/xoWZBK5aNBJkULwmxIkhpL/RePair-Mobile?m=auto&t=zjszmcAHWujcX56P-6
 
-**Link APK:** _menyusul_
+**Link APK:** https://github.com/Kel-2-PBP-C/RePair_mobile/releases/latest (unduh langsung: https://github.com/Kel-2-PBP-C/RePair_mobile/releases/latest/download/app-release.apk). APK dibangun dan dirilis otomatis oleh GitHub Actions setiap ada push ke `main`.

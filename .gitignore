@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Kunci rilis Android: jangan pernah di-commit (lihat release-apk-on-merge.yml).
+**/android/key.properties
+**/*.jks
