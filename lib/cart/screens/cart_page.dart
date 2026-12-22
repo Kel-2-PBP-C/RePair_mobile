@@ -1,19 +1,24 @@
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
+import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
 import 'package:repair_mobile/shared/repair_theme.dart';
 
 import '../models/cart_item.dart';
+import '../services/cart_api_service.dart';
 import '../services/cart_store.dart';
 import '../widgets/cart_item_card.dart';
 
-/// Displays saved barter items inside [CartStore] using RePair's shared
-/// Light + Emerald Pine Dark theme and navigates to [BarterDetailsPage] on tap.
+/// Displays saved barter items inside [CartStore] synced with `/api/v1/cart/`
+/// when network configuration is provided, and navigates to [BarterDetailsPage]
+/// on tap.
 class CartPage extends StatefulWidget {
   final CartStore? store;
   final void Function(BuildContext, CartItem)? onOpenDetail;
   final bool showAppBar;
+  final ProfilePostRepository? postRepository;
+  final CartApiService? apiService;
   final String? baseUrl;
   final http.Client? client;
   final Future<String?> Function()? getToken;
@@ -23,6 +28,8 @@ class CartPage extends StatefulWidget {
     this.store,
     this.onOpenDetail,
     this.showAppBar = true,
+    this.postRepository,
+    this.apiService,
     this.baseUrl,
     this.client,
     this.getToken,
@@ -34,24 +41,190 @@ class CartPage extends StatefulWidget {
 
 class _CartPageState extends State<CartPage> {
   final TextEditingController _searchController = TextEditingController();
+  final Set<String> _busyIds = <String>{};
   String _searchQuery = '';
   bool _favoritesOnly = false;
+  CartApiService? _ownedApiService;
+  bool _isInitialLoading = false;
+  bool _isSyncing = false;
+  String? _syncErrorMessage;
 
   CartStore get _store => widget.store ?? cartStore;
 
+  bool get _hasRemoteSync =>
+      widget.apiService != null ||
+      widget.baseUrl != null ||
+      widget.client != null ||
+      widget.getToken != null;
+
+  CartApiService? get _apiService {
+    if (widget.apiService != null) return widget.apiService;
+    if (!_hasRemoteSync) return null;
+    return _ownedApiService ??= CartApiService(
+      baseUrl: widget.baseUrl,
+      client: widget.client,
+      getToken: widget.getToken,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_hasRemoteSync) {
+      _isInitialLoading = _store.items.isEmpty;
+      _syncFromServer(silent: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CartPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final endpointChanged =
+        oldWidget.baseUrl != widget.baseUrl ||
+        oldWidget.client != widget.client ||
+        oldWidget.getToken != widget.getToken ||
+        oldWidget.apiService != widget.apiService;
+    if (endpointChanged) {
+      _ownedApiService?.dispose();
+      _ownedApiService = null;
+      if (_hasRemoteSync) {
+        _syncFromServer(silent: true);
+      } else {
+        setState(() {
+          _isInitialLoading = false;
+          _isSyncing = false;
+          _syncErrorMessage = null;
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _ownedApiService?.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
   void _showMessage(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Future<void> _syncFromServer({bool silent = false}) async {
+    final service = _apiService;
+    if (service == null || _isSyncing) return;
+
+    if (mounted) {
+      setState(() {
+        _isSyncing = true;
+        if (_store.items.isEmpty && !silent) {
+          _isInitialLoading = true;
+        }
+        _syncErrorMessage = null;
+      });
+    }
+
+    try {
+      final entries = await service.fetchItems();
+      if (!mounted) return;
+      final items = entries.map((entry) => entry.item).toList();
+      final favoriteIds = {
+        for (final entry in entries)
+          if (entry.isFavorite) entry.item.id,
+      };
+      _store.replaceFromServer(items, favoriteIds: favoriteIds);
+      setState(() {
+        _isInitialLoading = false;
+        _isSyncing = false;
+        _syncErrorMessage = null;
+      });
+    } on CartApiException catch (error) {
+      if (!mounted) return;
+      // Preserve local items on 404 (mock or legacy backend without GET cart).
+      if (error.statusCode == 404) {
+        setState(() {
+          _isInitialLoading = false;
+          _isSyncing = false;
+          _syncErrorMessage = null;
+        });
+        return;
+      }
+      setState(() {
+        _isInitialLoading = false;
+        _isSyncing = false;
+        _syncErrorMessage = error.message;
+      });
+      if (!silent) {
+        _showMessage(error.message);
+      }
+    } catch (_) {
+      const message = 'Gagal memuat data keranjang dari server.';
+      if (!mounted) return;
+      setState(() {
+        _isInitialLoading = false;
+        _isSyncing = false;
+        _syncErrorMessage = message;
+      });
+      if (!silent) {
+        _showMessage(message);
+      }
+    }
+  }
+
+  Future<void> _toggleFavorite(CartItem item) async {
+    if (_busyIds.contains(item.id)) return;
+    final wasFavorite = _store.isFavorite(item.id);
+    final nextFavorite = !wasFavorite;
+    final service = _apiService;
+
+    if (service == null) {
+      _store.toggleFavorite(item.id);
+      _showMessage(
+        _store.isFavorite(item.id)
+            ? 'Ditambahkan ke favorit.'
+            : 'Dihapus dari favorit.',
+      );
+      return;
+    }
+
+    setState(() => _busyIds.add(item.id));
+    _store.setFavorite(item.id, nextFavorite);
+    try {
+      final confirmed = await service.setFavorite(
+        item.id,
+        isFavorite: nextFavorite,
+      );
+      if (!mounted) return;
+      _store.setFavorite(item.id, confirmed);
+      _showMessage(
+        confirmed ? 'Ditambahkan ke favorit.' : 'Dihapus dari favorit.',
+      );
+    } on CartApiException catch (error) {
+      if (!mounted) return;
+      if (error.statusCode == 404) {
+        _showMessage(
+          nextFavorite ? 'Ditambahkan ke favorit.' : 'Dihapus dari favorit.',
+        );
+      } else {
+        _store.setFavorite(item.id, wasFavorite);
+        _showMessage(error.message);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _store.setFavorite(item.id, wasFavorite);
+      _showMessage('Gagal memperbarui status favorit.');
+    } finally {
+      if (mounted) {
+        setState(() => _busyIds.remove(item.id));
+      }
+    }
+  }
+
   Future<void> _confirmDelete(CartItem item) async {
+    if (_busyIds.contains(item.id)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -133,29 +306,62 @@ class _CartPageState extends State<CartPage> {
       },
     );
 
-    if (confirmed == true && mounted) {
+    if (confirmed != true || !mounted) return;
+
+    final service = _apiService;
+    if (service == null) {
       _store.removeItem(item.id);
       _showMessage('Barang berhasil dihapus.');
+      return;
+    }
+
+    setState(() => _busyIds.add(item.id));
+    try {
+      await service.removeItem(item.id);
+      if (!mounted) return;
+      _store.removeItem(item.id);
+      _showMessage('Barang berhasil dihapus.');
+    } on CartApiException catch (error) {
+      if (!mounted) return;
+      if (error.statusCode == 404) {
+        _store.removeItem(item.id);
+        _showMessage('Barang berhasil dihapus.');
+      } else {
+        _showMessage(error.message);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('Gagal menghapus barang dari keranjang.');
+    } finally {
+      if (mounted) {
+        setState(() => _busyIds.remove(item.id));
+      }
     }
   }
 
-  void _openDetail(CartItem item) {
+  Future<void> _openDetail(CartItem item) async {
     if (widget.onOpenDetail != null) {
       widget.onOpenDetail!(context, item);
       return;
     }
 
-    Navigator.push(
+    final changed = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => BarterDetailsPage(
           barterId: item.id,
+          postRepository: widget.postRepository,
+          fallbackBarterItem: item.toFallbackBarterJson(),
           baseUrl: widget.baseUrl,
           client: widget.client,
           getToken: widget.getToken,
         ),
       ),
     );
+    if (!mounted) return;
+    if (changed == true && _hasRemoteSync) {
+      await _syncFromServer(silent: true);
+    }
   }
 
   void _resetFilters() {
@@ -191,105 +397,139 @@ class _CartPageState extends State<CartPage> {
             );
             final hasFilter = _searchQuery.trim().isNotEmpty || _favoritesOnly;
 
-            return CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: _CartBanner(
-                    savedCount: _store.items.length,
-                    favoritesCount: _store.favoriteCount,
+            return RefreshIndicator(
+              color: RepairPalette.brandGreen(context),
+              onRefresh: _hasRemoteSync
+                  ? () => _syncFromServer(silent: false)
+                  : () async {},
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: _CartBanner(
+                      savedCount: _store.items.length,
+                      favoritesCount: _store.favoriteCount,
+                    ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _CartSearchBar(
-                          controller: _searchController,
-                          onChanged: (value) {
-                            setState(() => _searchQuery = value);
-                          },
-                          onClear: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                          },
+                  if (_isSyncing && !_isInitialLoading)
+                    SliverToBoxAdapter(
+                      child: LinearProgressIndicator(
+                        minHeight: 2,
+                        color: RepairPalette.brandGreen(context),
+                        backgroundColor: Colors.transparent,
+                      ),
+                    ),
+                  if (_syncErrorMessage != null && _store.items.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                        child: _CartErrorBanner(
+                          message: _syncErrorMessage!,
+                          onRetry: () => _syncFromServer(silent: false),
                         ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  _CartFilterChip(
-                                    label: 'Semua',
-                                    selected: !_favoritesOnly,
-                                    onTap: () =>
-                                        setState(() => _favoritesOnly = false),
-                                  ),
-                                  _CartFilterChip(
-                                    label: 'Favorit',
-                                    icon: _favoritesOnly
-                                        ? Icons.favorite_rounded
-                                        : Icons.favorite_border_rounded,
-                                    selected: _favoritesOnly,
-                                    onTap: () =>
-                                        setState(() => _favoritesOnly = true),
-                                  ),
-                                ],
+                      ),
+                    ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _CartSearchBar(
+                            controller: _searchController,
+                            onChanged: (value) {
+                              setState(() => _searchQuery = value);
+                            },
+                            onClear: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    _CartFilterChip(
+                                      label: 'Semua',
+                                      selected: !_favoritesOnly,
+                                      onTap: () => setState(
+                                        () => _favoritesOnly = false,
+                                      ),
+                                    ),
+                                    _CartFilterChip(
+                                      label: 'Favorit',
+                                      icon: _favoritesOnly
+                                          ? Icons.favorite_rounded
+                                          : Icons.favorite_border_rounded,
+                                      selected: _favoritesOnly,
+                                      onTap: () =>
+                                          setState(() => _favoritesOnly = true),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            Text(
-                              '${items.length} barang',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: RepairPalette.textMuted(context),
+                              Text(
+                                '${items.length} barang',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: RepairPalette.textMuted(context),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_isInitialLoading && _store.items.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: RepairPalette.brandGreen(context),
                         ),
-                      ],
+                      ),
+                    )
+                  else if (items.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _CartEmptyState(
+                        isFiltered: hasFilter && _store.items.isNotEmpty,
+                        favoritesOnlyEmpty:
+                            _favoritesOnly && _store.items.isNotEmpty,
+                        errorMessage: _store.items.isEmpty
+                            ? _syncErrorMessage
+                            : null,
+                        onResetFilters: _resetFilters,
+                        onRetrySync: _hasRemoteSync
+                            ? () => _syncFromServer(silent: false)
+                            : null,
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 92),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final item = items[index];
+                          return CartItemCard(
+                            item: item,
+                            isFavorite: _store.isFavorite(item.id),
+                            isBusy: _busyIds.contains(item.id),
+                            onFavorite: () => _toggleFavorite(item),
+                            onDelete: () => _confirmDelete(item),
+                            onDetail: () => _openDetail(item),
+                          );
+                        }, childCount: items.length),
+                      ),
                     ),
-                  ),
-                ),
-                if (items.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: _CartEmptyState(
-                      isFiltered: hasFilter && _store.items.isNotEmpty,
-                      favoritesOnlyEmpty:
-                          _favoritesOnly && _store.items.isNotEmpty,
-                      onResetFilters: _resetFilters,
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 92),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate((context, index) {
-                        final item = items[index];
-                        return CartItemCard(
-                          item: item,
-                          isFavorite: _store.isFavorite(item.id),
-                          onFavorite: () {
-                            _store.toggleFavorite(item.id);
-                            _showMessage(
-                              _store.isFavorite(item.id)
-                                  ? 'Ditambahkan ke favorit.'
-                                  : 'Dihapus dari favorit.',
-                            );
-                          },
-                          onDelete: () => _confirmDelete(item),
-                          onDetail: () => _openDetail(item),
-                        );
-                      }, childCount: items.length),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             );
           },
         ),
@@ -575,22 +815,31 @@ class _CartEmptyState extends StatelessWidget {
     required this.isFiltered,
     required this.favoritesOnlyEmpty,
     required this.onResetFilters,
+    this.errorMessage,
+    this.onRetrySync,
   });
 
   final bool isFiltered;
   final bool favoritesOnlyEmpty;
   final VoidCallback onResetFilters;
+  final String? errorMessage;
+  final VoidCallback? onRetrySync;
 
   @override
   Widget build(BuildContext context) {
     final brandGreen = RepairPalette.brandGreen(context);
     final iconBg = RepairPalette.brandGreenSoft(context);
-    final title = isFiltered
+    final hasError = errorMessage != null && !isFiltered;
+    final title = hasError
+        ? 'Gagal Memuat Keranjang'
+        : isFiltered
         ? (favoritesOnlyEmpty
               ? 'Belum Ada Barang Favorit'
               : 'Barang Tidak Ditemukan')
         : 'Keranjang Masih Kosong';
-    final subtitle = isFiltered
+    final subtitle = hasError
+        ? errorMessage!
+        : isFiltered
         ? 'Ubah kata kunci pencarian atau tampilkan semua barang tersimpan.'
         : 'Tambahkan barang menarik dari halaman utama atau detail barang untuk ditinjau di sini.';
 
@@ -603,13 +852,22 @@ class _CartEmptyState extends StatelessWidget {
             Container(
               width: 72,
               height: 72,
-              decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: hasError
+                    ? RepairPalette.dangerFill(context).withValues(alpha: 0.14)
+                    : iconBg,
+                shape: BoxShape.circle,
+              ),
               child: Icon(
-                isFiltered
+                hasError
+                    ? Icons.cloud_off_rounded
+                    : isFiltered
                     ? Icons.search_off_rounded
                     : Icons.shopping_cart_outlined,
                 size: 34,
-                color: brandGreen,
+                color: hasError
+                    ? RepairPalette.dangerText(context)
+                    : brandGreen,
               ),
             ),
             const SizedBox(height: 16),
@@ -645,9 +903,64 @@ class _CartEmptyState extends StatelessWidget {
                 onPressed: onResetFilters,
                 child: const Text('Tampilkan Semua'),
               ),
+            ] else if (hasError && onRetrySync != null) ...[
+              const SizedBox(height: 14),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: brandGreen,
+                  side: BorderSide(color: brandGreen),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                onPressed: onRetrySync,
+                child: const Text('Coba Lagi'),
+              ),
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CartErrorBanner extends StatelessWidget {
+  const _CartErrorBanner({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final danger = RepairPalette.dangerText(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: RepairPalette.dangerFill(context).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: danger.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.error_outline_rounded, size: 18, color: danger),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                color: RepairPalette.textBody(context),
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onRetry,
+            child: Text(
+              'Muat Ulang',
+              style: TextStyle(color: danger, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
       ),
     );
   }

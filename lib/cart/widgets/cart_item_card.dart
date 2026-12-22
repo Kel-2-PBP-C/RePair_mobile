@@ -10,6 +10,7 @@ import 'cart_item_image.dart';
 class CartItemCard extends StatelessWidget {
   final CartItem item;
   final bool isFavorite;
+  final bool isBusy;
   final VoidCallback onFavorite;
   final VoidCallback onDelete;
   final VoidCallback onDetail;
@@ -18,6 +19,7 @@ class CartItemCard extends StatelessWidget {
     super.key,
     required this.item,
     required this.isFavorite,
+    this.isBusy = false,
     required this.onFavorite,
     required this.onDelete,
     required this.onDetail,
@@ -97,14 +99,14 @@ class CartItemCard extends StatelessWidget {
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
                             color: isFavorite ? dangerColor : textMuted,
-                            onPressed: onFavorite,
+                            onPressed: isBusy ? null : onFavorite,
                           ),
                           const SizedBox(width: 2),
                           _CompactIconButton(
                             tooltip: 'Hapus Barang',
                             icon: Icons.delete_outline_rounded,
                             color: dangerColor,
-                            onPressed: onDelete,
+                            onPressed: isBusy ? null : onDelete,
                           ),
                         ],
                       ),
@@ -152,6 +154,13 @@ class CartItemCard extends StatelessWidget {
                                   color: textMuted,
                                   textColor: textBody,
                                 ),
+                                if (item.itemReplacement.trim().isNotEmpty)
+                                  _MetaItem(
+                                    icon: Icons.swap_horiz_rounded,
+                                    label: item.itemReplacement.trim(),
+                                    color: textMuted,
+                                    textColor: textBody,
+                                  ),
                               ],
                             ),
                           ),
@@ -310,7 +319,7 @@ class _CompactIconButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
   final Color color;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
