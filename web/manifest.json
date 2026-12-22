@@ -1,6 +1,6 @@
 {
-    "name": "repair_mobile",
-    "short_name": "repair_mobile",
+    "name": "RePair",
+    "short_name": "RePair",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
