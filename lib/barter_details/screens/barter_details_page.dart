@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -104,8 +105,19 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
   bool _hasChanges = false;
   bool _isBusy = false;
 
+  static const Duration _timeout = Duration(seconds: 15);
+
   static String _trimSlash(String url) =>
       url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+
+  String _resolveMediaUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    return trimmed.startsWith('/') ? '$_baseUrl$trimmed' : '$_baseUrl/$trimmed';
+  }
 
   Future<String?> _resolveToken() async {
     if (widget.getToken != null) return widget.getToken!();
@@ -208,7 +220,9 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
   }
 
   Future<BarterDetailResponse> _fetchDetail() async {
-    final uri = Uri.parse('$_baseUrl/api/v1/barters/${widget.barterId}/');
+    final uri = Uri.parse(
+      '$_baseUrl/api/v1/barters/${Uri.encodeComponent(widget.barterId)}/',
+    );
     final token = await _resolveToken();
     final headers = <String, String>{
       'Accept': 'application/json',
@@ -217,7 +231,7 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
 
     http.Response? primaryRes;
     try {
-      primaryRes = await _client.get(uri, headers: headers);
+      primaryRes = await _client.get(uri, headers: headers).timeout(_timeout);
     } catch (_) {
       primaryRes = null;
     }
@@ -286,7 +300,7 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
       final uri = Uri.parse(
         '$_baseUrl/add_items/api/barter/${Uri.encodeComponent(widget.barterId)}/',
       );
-      final res = await _client.get(uri, headers: headers);
+      final res = await _client.get(uri, headers: headers).timeout(_timeout);
       if (res.statusCode == 200) {
         final decoded = jsonDecode(utf8.decode(res.bodyBytes));
         if (decoded is Map<String, dynamic>) return decoded;
@@ -296,7 +310,53 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
       // Ignore network failure and check local fallback item below.
     }
 
-    return resolvedFallback;
+    if (resolvedFallback != null) {
+      return resolvedFallback;
+    }
+
+    // Fallback 3: search /api/profile-post/posts/forum/ when opened by ID alone.
+    try {
+      final forumUri = Uri.parse('$_baseUrl/api/profile-post/posts/forum/');
+      final forumRes = await _client
+          .get(forumUri, headers: headers)
+          .timeout(_timeout);
+      if (forumRes.statusCode == 200) {
+        final decoded = jsonDecode(utf8.decode(forumRes.bodyBytes));
+        final posts = decoded is Map ? decoded['forum_posts'] : null;
+        if (posts is List) {
+          for (final entry in posts.whereType<Map>()) {
+            if (entry['id']?.toString() == widget.barterId) {
+              return {
+                'id': widget.barterId,
+                'source': 'forum',
+                'owner_username': (entry['owner'] ?? '').toString(),
+                'owner_contact': (entry['owner_contact'] ?? '').toString(),
+                'is_owner': false,
+                'title': (entry['title'] ?? '').toString(),
+                'description': (entry['description'] ?? '').toString(),
+                'thumbnail': (entry['thumbnail'] ?? '').toString(),
+                'condition':
+                    (entry['condition'] ?? entry['condition_label'] ?? '')
+                        .toString(),
+                'condition_label': (entry['condition_label'] ?? '').toString(),
+                'item_location': (entry['location'] ?? '').toString(),
+                'location_code': (entry['location_code'] ?? '').toString(),
+                'category': (entry['category_code'] ?? '').toString(),
+                'category_label': (entry['category_label'] ?? '').toString(),
+                'item_replacement': (entry['preferred_barter'] ?? '')
+                    .toString(),
+                'status': 'AVAILABLE',
+                'status_label': (entry['status'] ?? 'Tersedia').toString(),
+              };
+            }
+          }
+        }
+      }
+    } catch (_) {
+      // Ignore forum lookup errors and fall back to null.
+    }
+
+    return null;
   }
 
   Future<void> _hydrateOwnerPost(BarterItem fallbackItem) async {
@@ -704,7 +764,7 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
     final otherItems = detail.otherItems.map((other) {
       final data = OtherItemData(
         title: other.title,
-        thumbnailUrl: other.thumbnail,
+        thumbnailUrl: _resolveMediaUrl(other.thumbnail),
         brand: other.itemReplacement.isNotEmpty ? other.itemReplacement : '-',
         condition: other.conditionText.isNotEmpty ? other.conditionText : '-',
         location: other.itemLocation.isNotEmpty ? other.itemLocation : '-',
@@ -748,7 +808,7 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
     return BarterDetailsScreen(
       data: BarterDetailData(
         title: item.title,
-        thumbnailUrl: item.thumbnail,
+        thumbnailUrl: _resolveMediaUrl(item.thumbnail),
         brand: item.itemReplacement.isNotEmpty ? item.itemReplacement : '-',
         condition: item.conditionText.isNotEmpty ? item.conditionText : '-',
         location: item.itemLocation.isNotEmpty ? item.itemLocation : '-',
@@ -826,10 +886,13 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
       ),
     );
 
-    if (ok == true) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Penawaran berhasil diajukan.')),
-      );
+    if (ok == true && mounted) {
+      _hasChanges = true;
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Penawaran berhasil diajukan.')),
+        );
     }
   }
 
@@ -837,12 +900,15 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await _cartRepo.add(barterId);
+      if (!mounted) return;
+      _hasChanges = true;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(content: Text('Ditambahkan ke keranjang.')),
         );
     } on CartException catch (e) {
+      if (!mounted) return;
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -15,22 +16,34 @@ class CartRepository {
   CartRepository({required this.baseUrl, this.getToken, http.Client? client})
     : _client = client ?? http.Client();
 
+  static const Duration _timeout = Duration(seconds: 15);
+
   final String baseUrl;
   final Future<String?> Function()? getToken;
   final http.Client _client;
+
+  String get _trimmedBaseUrl => baseUrl.endsWith('/')
+      ? baseUrl.substring(0, baseUrl.length - 1)
+      : baseUrl;
 
   Future<void> add(String barterId) async {
     final token = await getToken?.call();
     final http.Response res;
     try {
-      res = await _client.post(
-        Uri.parse('$baseUrl/api/v1/cart/'),
-        headers: {
-          'Content-Type': 'application/json',
-          if (token != null) 'Authorization': 'Token $token',
-        },
-        body: jsonEncode({'barter': barterId}),
-      );
+      res = await _client
+          .post(
+            Uri.parse('$_trimmedBaseUrl/api/v1/cart/'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+              if (!kIsWeb) 'Referer': '$_trimmedBaseUrl/',
+              if (token != null) 'Authorization': 'Token $token',
+            },
+            body: jsonEncode({'barter': barterId}),
+          )
+          .timeout(_timeout);
+    } on TimeoutException {
+      throw CartException('Koneksi ke server habis waktu. Silakan coba lagi.');
     } catch (e) {
       debugPrint('cart error: $e');
       throw CartException('Tidak bisa terhubung ke server.');

@@ -107,8 +107,19 @@ class BarterItem {
   final DateTime? updatedAt;
   final DateTime? completedAt;
 
+  static const Map<String, String> _conditionLabels = {
+    'NEW': 'Baru',
+    'GOOD': 'Bekas - Layak Pakai',
+    'REPAIR': 'Butuh Perbaikan',
+    'PARTS': 'Butuh Perbaikan',
+  };
+
   String get yearText => itemYear?.toString() ?? '-';
 
-  String get conditionText =>
-      conditionPercentage != null ? '$conditionPercentage%' : condition;
+  String get conditionText {
+    if (conditionPercentage != null) return '$conditionPercentage%';
+    final trimmed = condition.trim();
+    if (trimmed.isEmpty) return '';
+    return _conditionLabels[trimmed.toUpperCase()] ?? trimmed;
+  }
 }
