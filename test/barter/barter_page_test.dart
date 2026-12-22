@@ -61,9 +61,9 @@ Map<String, dynamic> barterJson({
 }
 
 final sampleItems = [
-  barterJson(id: 'a1', title: 'nokia', percentage: 70, owner: 'aishaaa'),
-  barterJson(id: 'b2', title: 'squishy', percentage: 100),
-  barterJson(id: 'c3', title: 'buku lama', percentage: 30),
+  barterJson(id: 'a1', title: 'nokia', condition: 'GOOD', owner: 'aishaaa'),
+  barterJson(id: 'b2', title: 'squishy', condition: 'NEW'),
+  barterJson(id: 'c3', title: 'buku lama', condition: 'REPAIR'),
 ];
 
 http.Response jsonResponse(Object body, int status) => http.Response(
@@ -163,11 +163,16 @@ void main() {
       expect(requested.toString(), '$_base/add_items/api/barter/');
       expect(find.text('nokia'), findsOneWidget);
       expect(find.text('squishy'), findsOneWidget);
-      expect(find.text('Kondisi: 70%'), findsOneWidget);
-      expect(find.text('Kondisi: 100%'), findsOneWidget);
+      expect(
+        find.text('Kondisi: Bekas - Layak Pakai', skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(find.text('Kondisi: Baru', skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('filter kondisi memakai condition_percentage', (tester) async {
+    testWidgets('filter kondisi memakai 3 status kondisi tanpa persentase', (
+      tester,
+    ) async {
       await pumpPage(
         tester,
         serviceWith((_) async => jsonResponse(sampleItems, 200)),
@@ -175,7 +180,7 @@ void main() {
 
       await tapChip(tester, 'Baik');
       expect(find.text('squishy'), findsOneWidget);
-      expect(find.text('nokia'), findsNothing);
+      expect(find.text('nokia'), findsOneWidget);
       expect(find.text('buku lama'), findsNothing);
 
       await tapChip(tester, 'Cukup');
@@ -192,16 +197,16 @@ void main() {
       expect(find.text('buku lama', skipOffstage: false), findsOneWidget);
     });
 
-    testWidgets('persentase kosong (null): tampil "-", hanya di filter Semua', (
+    testWidgets('kondisi kosong (null): tampil "-", hanya di filter Semua', (
       tester,
     ) async {
       final items = [
         {
-          ...barterJson(id: 'p1', title: 'post profil', percentage: 0),
+          ...barterJson(id: 'p1', title: 'post profil'),
           'condition': null,
           'condition_percentage': null,
         },
-        barterJson(id: 'b2', title: 'squishy', percentage: 100),
+        barterJson(id: 'b2', title: 'squishy', condition: 'NEW'),
       ];
       await pumpPage(
         tester,
@@ -270,7 +275,7 @@ void main() {
       await tapChip(tester, 'Cukup');
       expect(find.text('nokia'), findsOneWidget);
 
-      await tapChip(tester, 'Baik');
+      await tapChip(tester, 'Kurang');
       expect(find.text('nokia'), findsNothing);
       expect(find.text('Barang tidak ditemukan'), findsOneWidget);
     });
@@ -1088,6 +1093,7 @@ void main() {
         expect(jsonDecode(cartReq.body), {'barter': 'item-1'});
         expect(store.contains('item-1'), isTrue);
         expect(find.text('nokia ditambahkan ke keranjang.'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
 
         await tester.tap(find.byTooltip('Buka Keranjang'));
         await tester.pumpAndSettle();

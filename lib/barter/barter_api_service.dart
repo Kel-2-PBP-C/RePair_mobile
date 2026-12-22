@@ -291,7 +291,6 @@ class BarterApiService {
     'description': 'Deskripsi',
     'category': 'Kategori barang',
     'condition': 'Kondisi barang',
-    'condition_percentage': 'Kondisi (%)',
     'shipping_method': 'Metode pengiriman',
     'status': 'Status',
     'item_year': 'Tahun barang',
