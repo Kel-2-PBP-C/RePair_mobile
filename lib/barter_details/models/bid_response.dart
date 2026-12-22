@@ -70,6 +70,44 @@ class Bid {
   @JsonKey(defaultValue: '')
   final String status;
   final DateTime? createdAt;
+
+  Bid copyWith({
+    String? id,
+    String? target,
+    String? bidder,
+    String? replacementType,
+    String? replacementItem,
+    String? replacementDescription,
+    String? replacementThumbnail,
+    String? replacementLocation,
+    String? replacementLocationCode,
+    String? replacementCategory,
+    int? itemYear,
+    String? condition,
+    int? conditionPercentage,
+    String? status,
+    DateTime? createdAt,
+  }) {
+    return Bid(
+      id: id ?? this.id,
+      target: target ?? this.target,
+      bidder: bidder ?? this.bidder,
+      replacementType: replacementType ?? this.replacementType,
+      replacementItem: replacementItem ?? this.replacementItem,
+      replacementDescription:
+          replacementDescription ?? this.replacementDescription,
+      replacementThumbnail: replacementThumbnail ?? this.replacementThumbnail,
+      replacementLocation: replacementLocation ?? this.replacementLocation,
+      replacementLocationCode:
+          replacementLocationCode ?? this.replacementLocationCode,
+      replacementCategory: replacementCategory ?? this.replacementCategory,
+      itemYear: itemYear ?? this.itemYear,
+      condition: condition ?? this.condition,
+      conditionPercentage: conditionPercentage ?? this.conditionPercentage,
+      status: status ?? this.status,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
 }
 
 @JsonSerializable(
@@ -84,7 +122,6 @@ class BidRequest {
     required this.replacementDescription,
     this.replacementType = BidReplacementType.goods,
     this.condition = BidCondition.good,
-    this.conditionPercentage,
     this.itemYear,
     this.replacementThumbnail,
     this.replacementLocation,
@@ -97,7 +134,6 @@ class BidRequest {
   final String replacementDescription;
   final String replacementType;
   final String condition;
-  final int? conditionPercentage;
   final int? itemYear;
   final String? replacementThumbnail;
   final String? replacementLocation;

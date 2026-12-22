@@ -1,7 +1,10 @@
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
+import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/widgets/repair_toast.dart';
+import 'package:repair_mobile/profile-post/widgets/review_dialog.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
 import 'package:repair_mobile/shared/repair_theme.dart';
 
@@ -45,11 +48,20 @@ class _CartPageState extends State<CartPage> {
   String _searchQuery = '';
   bool _favoritesOnly = false;
   CartApiService? _ownedApiService;
+  HttpProfilePostRepository? _ownedPostRepository;
   bool _isInitialLoading = false;
   bool _isSyncing = false;
   String? _syncErrorMessage;
 
   CartStore get _store => widget.store ?? cartStore;
+
+  ProfilePostRepository get _postRepository {
+    if (widget.postRepository != null) return widget.postRepository!;
+    return _ownedPostRepository ??= HttpProfilePostRepository(
+      baseUrl: widget.baseUrl ?? _apiService?.baseUrl,
+      client: widget.client,
+    );
+  }
 
   bool get _hasRemoteSync =>
       widget.apiService != null ||
@@ -87,6 +99,8 @@ class _CartPageState extends State<CartPage> {
     if (endpointChanged) {
       _ownedApiService?.dispose();
       _ownedApiService = null;
+      _ownedPostRepository?.dispose();
+      _ownedPostRepository = null;
       if (_hasRemoteSync) {
         _syncFromServer(silent: true);
       } else {
@@ -102,15 +116,14 @@ class _CartPageState extends State<CartPage> {
   @override
   void dispose() {
     _ownedApiService?.dispose();
+    _ownedPostRepository?.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  void _showMessage(String message) {
+  void _showMessage(String message, {bool isError = false}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    showRepairToast(context, message: message, isError: isError);
   }
 
   Future<void> _syncFromServer({bool silent = false}) async {
@@ -158,7 +171,7 @@ class _CartPageState extends State<CartPage> {
         _syncErrorMessage = error.message;
       });
       if (!silent) {
-        _showMessage(error.message);
+        _showMessage(error.message, isError: true);
       }
     } catch (_) {
       const message = 'Gagal memuat data keranjang dari server.';
@@ -169,7 +182,7 @@ class _CartPageState extends State<CartPage> {
         _syncErrorMessage = message;
       });
       if (!silent) {
-        _showMessage(message);
+        _showMessage(message, isError: true);
       }
     }
   }
@@ -210,12 +223,12 @@ class _CartPageState extends State<CartPage> {
         );
       } else {
         _store.setFavorite(item.id, wasFavorite);
-        _showMessage(error.message);
+        _showMessage(error.message, isError: true);
       }
     } catch (_) {
       if (!mounted) return;
       _store.setFavorite(item.id, wasFavorite);
-      _showMessage('Gagal memperbarui status favorit.');
+      _showMessage('Gagal memperbarui status favorit.', isError: true);
     } finally {
       if (mounted) {
         setState(() => _busyIds.remove(item.id));
@@ -327,14 +340,37 @@ class _CartPageState extends State<CartPage> {
         _store.removeItem(item.id);
         _showMessage('Barang berhasil dihapus.');
       } else {
-        _showMessage(error.message);
+        _showMessage(error.message, isError: true);
       }
     } catch (_) {
       if (!mounted) return;
-      _showMessage('Gagal menghapus barang dari keranjang.');
+      _showMessage('Gagal menghapus barang dari keranjang.', isError: true);
     } finally {
       if (mounted) {
         setState(() => _busyIds.remove(item.id));
+      }
+    }
+  }
+
+  Future<void> _openReviewDialog(CartItem item) async {
+    if (_busyIds.contains(item.id)) return;
+    final partnerName = item.ownerName.trim().isNotEmpty
+        ? item.ownerName.trim()
+        : (item.ownerId.trim().isNotEmpty ? item.ownerId.trim() : 'Pemilik');
+    final entry = await showReviewDialog(
+      context,
+      postId: item.id,
+      partnerName: partnerName,
+      repository: _postRepository,
+    );
+    if (entry != null && mounted) {
+      _store.markOwnerReviewed(
+        item.id,
+        rating: entry.rating,
+        comment: entry.comment,
+      );
+      if (_hasRemoteSync) {
+        await _syncFromServer(silent: true);
       }
     }
   }
@@ -350,7 +386,7 @@ class _CartPageState extends State<CartPage> {
       MaterialPageRoute(
         builder: (_) => BarterDetailsPage(
           barterId: item.id,
-          postRepository: widget.postRepository,
+          postRepository: _postRepository,
           fallbackBarterItem: item.toFallbackBarterJson(),
           baseUrl: widget.baseUrl,
           client: widget.client,
@@ -524,6 +560,9 @@ class _CartPageState extends State<CartPage> {
                             onFavorite: () => _toggleFavorite(item),
                             onDelete: () => _confirmDelete(item),
                             onDetail: () => _openDetail(item),
+                            onReview: item.canOffererReview
+                                ? () => _openReviewDialog(item)
+                                : null,
                           );
                         }, childCount: items.length),
                       ),

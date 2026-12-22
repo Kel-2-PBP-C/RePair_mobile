@@ -264,6 +264,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(BidFormScreen), findsOneWidget);
+        expect(find.byKey(const ValueKey('bid_form_percent')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('bid_form_condition')),
+          findsOneWidget,
+        );
         expect(find.byType(RepairHeaderBar), findsOneWidget);
         final bidScaffold = tester.widget<Scaffold>(
           find
@@ -435,49 +440,364 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('detail_add_to_cart_btn')));
         await tester.pumpAndSettle();
         expect(find.text('Ditambahkan ke keranjang.'), findsOneWidget);
+        // Wait for auto-dismiss timer so the toast clears before tapping Back.
+        await tester.pump(const Duration(seconds: 4));
 
         await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
         await tester.pumpAndSettle();
         expect(poppedChanged, isTrue);
       },
     );
-  });
 
-  group('BarterItem & CartRepository hardening', () {
-    test(
-      'BarterItem.conditionText maps codes cleanly and preserves percentage',
-      () {
+    testWidgets(
+      'pengunjung yang sudah menawar melihat Sudah di Keranjang, Ubah Penawaran terisi awal, dan Batalkan Penawaran',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        String? patchedItem;
+        bool cancelled = false;
+        final client = MockClient((req) async {
+          if (req.url.path == '/api/v1/barters/item-offered-1/') {
+            return http.Response(
+              jsonEncode({
+                'barter': {
+                  'id': 'item-offered-1',
+                  'title': 'Gitar Akustik',
+                  'description': 'Suara jernih',
+                  'thumbnail': '',
+                  'condition': 'GOOD',
+                  'item_replacement': 'Keyboard',
+                  'item_location': 'Kota Depok',
+                  'status': 'AVAILABLE',
+                },
+                'owner': {
+                  'id': '5',
+                  'username': 'dina',
+                  'name': 'Dina',
+                  'initials': 'DI',
+                  'contact': '@dina_wa',
+                },
+                'is_owner': false,
+                'in_cart': true,
+                'user_has_offered': true,
+                'my_offer': {
+                  'id': 'bid-uuid-1',
+                  'target': 'item-offered-1',
+                  'replacement_item': 'Keyboard Mini',
+                  'replacement_description': 'Masih lengkap dus',
+                  'replacement_category': 'hobi',
+                  'replacement_location': 'Kota Depok, Jawa Barat',
+                  'replacement_location_code': '3276',
+                  'condition': 'NEW',
+                  'status': 'pending',
+                },
+                'other_items': const [],
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/bids/bid-uuid-1/' &&
+              req.method == 'PATCH') {
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            patchedItem = body['replacement_item']?.toString();
+            expect(body.containsKey('condition_percentage'), isFalse);
+            return http.Response(
+              jsonEncode({
+                'id': 'bid-uuid-1',
+                'target': 'item-offered-1',
+                'replacement_item': patchedItem,
+                'replacement_description': body['replacement_description'],
+                'condition': body['condition'],
+                'status': 'pending',
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/bids/bid-uuid-1/' &&
+              req.method == 'DELETE') {
+            cancelled = true;
+            return http.Response('', 204);
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: RepairAppTheme.light(),
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            home: BarterDetailsPage(
+              barterId: 'item-offered-1',
+              baseUrl: _base,
+              client: client,
+              postRepository: DemoProfilePostRepository(initialPosts: const []),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
         expect(
-          const BarterItem(id: '1', title: 'A', condition: 'NEW').conditionText,
-          'Baru',
+          find.byKey(const ValueKey('detail_offer_submitted_card')),
+          findsOneWidget,
         );
         expect(
-          const BarterItem(
-            id: '2',
-            title: 'B',
-            condition: 'good',
-          ).conditionText,
-          'Bekas - Layak Pakai',
+          find.byKey(const ValueKey('detail_already_in_cart_btn')),
+          findsOneWidget,
+        );
+        expect(find.text('Ubah Penawaran'), findsOneWidget);
+        expect(find.text('Batalkan Penawaran'), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('detail_make_offer_btn')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.widgetWithText(BidFormScreen, 'Ubah Penawaran'),
+          findsOneWidget,
+        );
+        expect(find.text('Keyboard Mini'), findsOneWidget);
+        expect(find.text('Baru'), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const ValueKey('bid_form_name')),
+          'Keyboard Mechanical',
+        );
+        final saveBtn = find.widgetWithText(ElevatedButton, 'Simpan');
+        await tester.ensureVisible(saveBtn);
+        await tester.tap(saveBtn);
+        await tester.pumpAndSettle();
+
+        expect(patchedItem, 'Keyboard Mechanical');
+        expect(find.text('Penawaran berhasil diperbarui.'), findsOneWidget);
+        expect(find.textContaining('Keyboard Mechanical'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
+
+        await tester.tap(find.byKey(const ValueKey('detail_cancel_offer_btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Batalkan'));
+        await tester.pumpAndSettle();
+
+        expect(cancelled, isTrue);
+        expect(find.text('Penawaran berhasil dibatalkan.'), findsOneWidget);
+        expect(find.text('Ajukan Penawaran'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'barang BARTERED menampilkan tombol Beri Ulasan untuk penawar terpilih dan menyembunyikan tombol penawaran/keranjang',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        bool postedReview = false;
+        final client = MockClient((req) async {
+          if (req.url.path == '/api/v1/barters/item-bartered-1/') {
+            return http.Response(
+              jsonEncode({
+                'barter': {
+                  'id': 'item-bartered-1',
+                  'title': 'Komik Koleksi',
+                  'description': 'Lengkap 1 set',
+                  'thumbnail': '',
+                  'condition': 'GOOD',
+                  'item_replacement': 'Novel',
+                  'item_location': 'Kota Depok',
+                  'status': 'BARTERED',
+                },
+                'owner': {
+                  'id': '8',
+                  'username': 'rina',
+                  'name': 'Rina',
+                  'initials': 'RI',
+                  'contact': '@rina_wa',
+                },
+                'is_owner': false,
+                'in_cart': true,
+                'is_selected_offerer': true,
+                'reviews': {'to_offerer': null, 'to_owner': null},
+                'other_items': const [],
+              }),
+              200,
+            );
+          }
+          if (req.url.path ==
+                  '/api/profile-post/posts/item-bartered-1/reviews/' &&
+              req.method == 'POST') {
+            postedReview = true;
+            final body = jsonDecode(req.body) as Map<String, dynamic>;
+            return http.Response(
+              jsonEncode({
+                'id': 99,
+                'rating': body['rating'],
+                'comment': body['comment'],
+                'role': 'OFFERER_TO_OWNER',
+              }),
+              201,
+            );
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: RepairAppTheme.light(),
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            home: BarterDetailsPage(
+              barterId: 'item-bartered-1',
+              baseUrl: _base,
+              client: client,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('detail_make_offer_btn')),
+          findsNothing,
         );
         expect(
-          const BarterItem(
-            id: '3',
-            title: 'C',
-            condition: 'REPAIR',
-          ).conditionText,
-          'Butuh Perbaikan',
+          find.byKey(const ValueKey('detail_add_to_cart_btn')),
+          findsNothing,
         );
         expect(
-          const BarterItem(
-            id: '4',
-            title: 'D',
-            condition: 'GOOD',
-            conditionPercentage: 85,
-          ).conditionText,
-          '85%',
+          find.byKey(const ValueKey('detail_offerer_bartered_card')),
+          findsOneWidget,
+        );
+        final reviewBtn = find.byKey(const ValueKey('detail_open_review_btn'));
+        expect(reviewBtn, findsOneWidget);
+
+        await tester.ensureVisible(reviewBtn);
+        await tester.tap(reviewBtn);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const ValueKey('review_comment_input')),
+          'Barang mulus sesuai foto!',
+        );
+        await tester.tap(find.byKey(const ValueKey('review_submit_btn')));
+        await tester.pumpAndSettle();
+
+        expect(postedReview, isTrue);
+        expect(find.text('Barang mulus sesuai foto!'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('detail_open_review_btn')),
+          findsNothing,
+        );
+        await tester.pump(const Duration(seconds: 4));
+      },
+    );
+
+    testWidgets(
+      'barang BARTERED untuk pengunjung non-pemenang menyembunyikan tombol penawaran/keranjang',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final client = MockClient((req) async {
+          if (req.url.path == '/api/v1/barters/item-bartered-other/') {
+            return http.Response(
+              jsonEncode({
+                'barter': {
+                  'id': 'item-bartered-other',
+                  'title': 'Sepeda Lipat',
+                  'description': 'Mulus',
+                  'thumbnail': '',
+                  'condition': 'GOOD',
+                  'item_replacement': 'Helm',
+                  'item_location': 'Bogor',
+                  'status': 'BARTERED',
+                },
+                'owner': {
+                  'id': '8',
+                  'username': 'rina',
+                  'name': 'Rina',
+                  'initials': 'RI',
+                },
+                'is_owner': false,
+                'is_selected_offerer': false,
+                'other_items': const [],
+              }),
+              200,
+            );
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: RepairAppTheme.light(),
+            home: BarterDetailsPage(
+              barterId: 'item-bartered-other',
+              baseUrl: _base,
+              client: client,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('detail_make_offer_btn')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('detail_add_to_cart_btn')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('detail_unavailable_bartered_card')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('detail_open_review_btn')),
+          findsNothing,
         );
       },
     );
+  });
+
+  group('BarterItem & CartRepository hardening', () {
+    test('BarterItem.conditionText maps codes cleanly without percentage', () {
+      expect(
+        const BarterItem(id: '1', title: 'A', condition: 'NEW').conditionText,
+        'Baru',
+      );
+      expect(
+        const BarterItem(id: '2', title: 'B', condition: 'good').conditionText,
+        'Bekas - Layak Pakai',
+      );
+      expect(
+        const BarterItem(
+          id: '3',
+          title: 'C',
+          condition: 'REPAIR',
+        ).conditionText,
+        'Butuh Perbaikan',
+      );
+      expect(
+        const BarterItem(
+          id: '4',
+          title: 'D',
+          condition: 'GOOD',
+          conditionPercentage: 85,
+        ).conditionText,
+        'Bekas - Layak Pakai',
+      );
+    });
 
     test(
       'BidRepository handles timeout and invalid HTML responses clearly',

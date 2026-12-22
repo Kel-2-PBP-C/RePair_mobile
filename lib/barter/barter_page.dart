@@ -10,6 +10,7 @@ import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/profile-post/screens/post_form_page.dart';
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/widgets/repair_toast.dart';
 import 'package:repair_mobile/shared/repair_theme.dart';
 
 import 'barter_api_service.dart';
@@ -80,7 +81,10 @@ class _BarterPageState extends State<BarterPage> {
     if (!mounted) return;
     final repo = widget.postRepository;
     if (auth == null && (widget.authProvider != null || repo == null)) {
-      _showSnackBar('Silakan login terlebih dahulu untuk memposting barang.');
+      _showToast(
+        'Silakan login terlebih dahulu untuk memposting barang.',
+        isError: true,
+      );
       return;
     }
 
@@ -111,15 +115,14 @@ class _BarterPageState extends State<BarterPage> {
     if (created == null || !mounted) return;
 
     setState(() => selectedFilter = 'Semua');
-    _showSnackBar('Barang berhasil diposting');
+    _showToast('Barang berhasil diposting');
     // Ambil ulang dari Django supaya daftar sama persis dengan database.
     await fetchBarters();
   }
 
-  void _showSnackBar(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+  void _showToast(String message, {bool isError = false}) {
+    if (!mounted) return;
+    showRepairToast(context, message: message, isError: isError);
   }
 
   // UPDATE: buka PostFormPage atau BarterFormDialog (hanya untuk pemilik barang).
@@ -159,7 +162,10 @@ class _BarterPageState extends State<BarterPage> {
 
     final raw = item['raw'];
     if (id.isEmpty || raw is! Map<String, dynamic>) {
-      _showSnackBar('Data barang tidak lengkap, tidak bisa diedit.');
+      _showToast(
+        'Data barang tidak lengkap, tidak bisa diedit.',
+        isError: true,
+      );
       return;
     }
 
@@ -181,7 +187,7 @@ class _BarterPageState extends State<BarterPage> {
     // null = dibatalkan atau tidak ada perubahan -> data tidak berubah.
     if (updated == null || !mounted) return;
 
-    _showSnackBar('Barang berhasil diperbarui');
+    _showToast('Barang berhasil diperbarui');
     await fetchBarters();
   }
 
@@ -201,7 +207,10 @@ class _BarterPageState extends State<BarterPage> {
   Future<void> showDeleteDialog(Map<String, dynamic> item) async {
     final id = item['id']?.toString() ?? '';
     if (id.isEmpty) {
-      _showSnackBar('Data barang tidak lengkap, tidak bisa dihapus.');
+      _showToast(
+        'Data barang tidak lengkap, tidak bisa dihapus.',
+        isError: true,
+      );
       return;
     }
 
@@ -313,7 +322,7 @@ class _BarterPageState extends State<BarterPage> {
     // Batal / gagal -> daftar tidak diubah sama sekali.
     if (deleted != true || !mounted) return;
 
-    _showSnackBar('Barang berhasil dihapus');
+    _showToast('Barang berhasil dihapus');
     await fetchBarters();
   }
 
@@ -386,11 +395,6 @@ class _BarterPageState extends State<BarterPage> {
     return client;
   }
 
-  int? _toIntOrNull(dynamic value) {
-    if (value is int) return value;
-    return int.tryParse((value ?? '').toString());
-  }
-
   String _resolveThumbnailUrl(String rawUrl) {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) return '';
@@ -412,10 +416,9 @@ class _BarterPageState extends State<BarterPage> {
       'is_owner': json['is_owner'] == true,
       'name': (json['title'] ?? '').toString(),
       'description': (json['description'] ?? '').toString(),
-      // null = persentase belum diisi (boleh kosong di model Django terbaru).
-      'condition': _toIntOrNull(json['condition_percentage']),
+      'condition': null,
       'condition_label': json['condition'],
-      'year': _toIntOrNull(json['item_year']),
+      'year': null,
       'thumbnail': thumbnail,
       'replacement': (json['item_replacement'] ?? '').toString(),
       'location': (json['item_location'] ?? '').toString(),
@@ -716,6 +719,7 @@ class _BarterPageState extends State<BarterPage> {
       MaterialPageRoute(
         builder: (_) => CartPage(
           store: _cartStore,
+          postRepository: repo,
           baseUrl: httpRepo?.baseUrl ?? _service.baseUrl,
           client: httpRepo?.sessionClient ?? widget.client,
         ),
@@ -726,17 +730,17 @@ class _BarterPageState extends State<BarterPage> {
   Future<void> _addToCart(Map<String, dynamic> item) async {
     final id = (item['id'] ?? '').toString();
     if (id.isEmpty) {
-      _showSnackBar('Data barang tidak lengkap.');
+      _showToast('Data barang tidak lengkap.', isError: true);
       return;
     }
     if (_canModify(item)) {
-      _showSnackBar('Tidak dapat menyimpan barang sendiri.');
+      _showToast('Tidak dapat menyimpan barang sendiri.', isError: true);
       return;
     }
 
     final store = _cartStore;
     if (store.contains(id)) {
-      _showSnackBar('Barang sudah ada di keranjang.');
+      _showToast('Barang sudah ada di keranjang.', isError: true);
       return;
     }
     if (_addingToCartIds.contains(id)) return;
@@ -787,18 +791,18 @@ class _BarterPageState extends State<BarterPage> {
         backendNote.contains('Tidak bisa terhubung') ||
         backendNote.contains('habis waktu');
     if (!allowLocalFallback) {
-      _showSnackBar(backendNote);
+      _showToast(backendNote, isError: true);
       return;
     }
 
     final duplicateOrSelfError = store.addItem(cartItem);
     if (duplicateOrSelfError != null) {
-      _showSnackBar(duplicateOrSelfError);
+      _showToast(duplicateOrSelfError, isError: true);
       return;
     }
 
     final itemName = cartItem.name.isNotEmpty ? cartItem.name : 'Barang';
-    _showSnackBar('$itemName ditambahkan ke keranjang.');
+    _showToast('$itemName ditambahkan ke keranjang.');
   }
 
   // READ: ambil daftar barang dari Django REST Framework (GET).
@@ -858,11 +862,10 @@ class _BarterPageState extends State<BarterPage> {
   }
 
   String _conditionLabelText(Map<String, dynamic> item) {
-    final condition = item['condition'];
-    if (condition is int) return '$condition%';
     final rawLabel = (item['condition_label'] ?? '').toString().trim();
     if (rawLabel.isEmpty) return '-';
     final upper = rawLabel.toUpperCase();
+    if (upper == 'PARTS') return PostCondition.repair.label;
     for (final value in PostCondition.values) {
       if (value.code == upper) return value.label;
     }
@@ -871,15 +874,6 @@ class _BarterPageState extends State<BarterPage> {
 
   bool _matchesConditionFilter(Map<String, dynamic> item) {
     if (selectedFilter == 'Semua') return true;
-    final condition = item['condition'];
-    if (condition is int) {
-      return switch (selectedFilter) {
-        'Baik' => condition >= 80,
-        'Cukup' => condition >= 50 && condition < 80,
-        'Kurang' => condition < 50,
-        _ => true,
-      };
-    }
     final code = (item['condition_label'] ?? '')
         .toString()
         .trim()
@@ -889,7 +883,7 @@ class _BarterPageState extends State<BarterPage> {
         code == PostCondition.newCondition.code ||
             code == PostCondition.good.code,
       'Cukup' => code == PostCondition.good.code,
-      'Kurang' => code == PostCondition.repair.code,
+      'Kurang' => code == PostCondition.repair.code || code == 'PARTS',
       _ => true,
     };
   }

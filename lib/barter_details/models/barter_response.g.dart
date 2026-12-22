@@ -17,6 +17,12 @@ BarterDetailResponse _$BarterDetailResponseFromJson(
           ?.map((e) => BarterItem.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const [],
+  inCart: json['in_cart'] as bool? ?? false,
+  userHasOffered: json['user_has_offered'] as bool? ?? false,
+  isSelectedOfferer: json['is_selected_offerer'] as bool? ?? false,
+  myOffer: _bidFromJson(json['my_offer']),
+  selectedOffer: _selectedOfferFromJson(json['selected_offer']),
+  reviews: _reviewsFromJson(json['reviews']),
 );
 
 BarterOwner _$BarterOwnerFromJson(Map<String, dynamic> json) => BarterOwner(

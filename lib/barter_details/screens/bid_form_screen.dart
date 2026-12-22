@@ -5,21 +5,25 @@ import 'package:repair_mobile/barter_details/models/bid_response.dart';
 import 'package:repair_mobile/barter_details/screens/bid_repository.dart';
 import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/widgets/repair_toast.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
 import 'package:repair_mobile/shared/repair_theme.dart';
 
-/// Halaman "Ajukan Penawaran". Pop dengan `true` kalau berhasil disimpan.
+/// Halaman "Ajukan Penawaran" / "Ubah Penawaran". Pop dengan [Bid] bila
+/// tersimpan atau `null` bila dibatalkan.
 class BidFormScreen extends StatefulWidget {
   const BidFormScreen({
     super.key,
     required this.targetId,
     required this.repository,
     this.postRepository,
+    this.initialBid,
   });
 
   final String targetId; // id barter yang ditawar
   final BidRepository repository;
   final ProfilePostRepository? postRepository;
+  final Bid? initialBid;
 
   @override
   State<BidFormScreen> createState() => _BidFormScreenState();
@@ -31,18 +35,37 @@ class _BidFormScreenState extends State<BidFormScreen> {
   final _photoCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
   final _locationCtrl = TextEditingController(text: 'Kota Depok, Jawa Barat');
-  final _percentCtrl = TextEditingController();
 
   PostCategory _category = PostCategory.hobi;
+  PostCondition _condition = PostCondition.good;
   String _locationCode = '3276';
   List<RegionOption> _regionSuggestions = const [];
   Timer? _regionDebounce;
   bool _locationEdited = false;
   bool _submitting = false;
 
+  bool get _isEditing => widget.initialBid != null;
+
   @override
   void initState() {
     super.initState();
+    final existing = widget.initialBid;
+    if (existing != null) {
+      _nameCtrl.text = existing.replacementItem;
+      _photoCtrl.text = existing.replacementThumbnail;
+      _descCtrl.text = existing.replacementDescription;
+      if (existing.replacementLocation.trim().isNotEmpty) {
+        _locationCtrl.text = existing.replacementLocation.trim();
+        _locationEdited = true;
+      }
+      if (existing.replacementLocationCode.trim().isNotEmpty) {
+        _locationCode = existing.replacementLocationCode.trim();
+      }
+      _category =
+          PostCategory.fromCode(existing.replacementCategory.trim()) ??
+          PostCategory.hobi;
+      _condition = _conditionFromCode(existing.condition);
+    }
     _loadDefaultLocation();
   }
 
@@ -72,15 +95,13 @@ class _BidFormScreenState extends State<BidFormScreen> {
     _photoCtrl.dispose();
     _descCtrl.dispose();
     _locationCtrl.dispose();
-    _percentCtrl.dispose();
     super.dispose();
   }
 
-  String _conditionFrom(int? percent) {
-    if (percent == null) return BidCondition.good;
-    if (percent >= 95) return BidCondition.newItem;
-    if (percent >= 50) return BidCondition.good;
-    return BidCondition.repair;
+  PostCondition _conditionFromCode(String? code) {
+    final normalized = (code ?? '').trim().toUpperCase();
+    if (normalized == 'PARTS') return PostCondition.repair;
+    return PostCondition.fromCode(normalized);
   }
 
   String? _required(String? v, String label) =>
@@ -95,14 +116,6 @@ class _BidFormScreenState extends State<BidFormScreen> {
         (uri.scheme == 'http' || uri.scheme == 'https') &&
         uri.host.isNotEmpty;
     return ok ? null : 'URL tidak valid (harus diawali http/https)';
-  }
-
-  String? _validatePercent(String? v) {
-    final text = v?.trim() ?? '';
-    if (text.isEmpty) return null;
-    final p = int.tryParse(text);
-    if (p == null || p < 0 || p > 100) return 'Isi angka 0 sampai 100';
-    return null;
   }
 
   void _onLocationChanged(String value) {
@@ -133,34 +146,32 @@ class _BidFormScreenState extends State<BidFormScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
 
-    final percent = int.tryParse(_percentCtrl.text.trim());
     final photo = _photoCtrl.text.trim();
     final location = _locationCtrl.text.trim();
+    final request = BidRequest(
+      target: widget.targetId,
+      replacementItem: _nameCtrl.text.trim(),
+      replacementDescription: _descCtrl.text.trim(),
+      replacementThumbnail: photo.isEmpty ? null : photo,
+      replacementCategory: _category.code,
+      replacementLocation: location.isEmpty
+          ? 'Kota Depok, Jawa Barat'
+          : location,
+      replacementLocationCode: _locationCode,
+      condition: _condition.code,
+    );
 
     try {
-      await widget.repository.submit(
-        BidRequest(
-          target: widget.targetId,
-          replacementItem: _nameCtrl.text.trim(),
-          replacementDescription: _descCtrl.text.trim(),
-          replacementThumbnail: photo.isEmpty ? null : photo,
-          replacementCategory: _category.code,
-          replacementLocation: location.isEmpty
-              ? 'Kota Depok, Jawa Barat'
-              : location,
-          replacementLocationCode: _locationCode,
-          conditionPercentage: percent,
-          condition: _conditionFrom(percent),
-        ),
-      );
+      final existing = widget.initialBid;
+      final savedBid = existing != null && existing.id.isNotEmpty
+          ? await widget.repository.updateBid(existing.id, request)
+          : await widget.repository.submit(request);
       if (!mounted) return;
-      Navigator.pop(context, true);
+      Navigator.pop<Bid>(context, savedBid);
     } on BidException catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      showRepairToast(context, message: e.message, isError: true);
     }
   }
 
@@ -268,7 +279,7 @@ class _BidFormScreenState extends State<BidFormScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Ajukan Penawaran',
+                _isEditing ? 'Ubah Penawaran' : 'Ajukan Penawaran',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
@@ -414,14 +425,44 @@ class _BidFormScreenState extends State<BidFormScreen> {
                             ),
                           ),
                         ),
-                      _field(
-                        context,
-                        'Kondisi barang (dalam persentase)',
-                        _percentCtrl,
-                        fieldKey: const ValueKey('bid_form_percent'),
-                        hintText: '0 - 100 (opsional)',
-                        validator: _validatePercent,
-                        keyboardType: TextInputType.number,
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _label(context, 'Kondisi barang'),
+                            const SizedBox(height: 6),
+                            DropdownButtonFormField<PostCondition>(
+                              key: const ValueKey('bid_form_condition'),
+                              initialValue: _condition,
+                              isExpanded: true,
+                              iconEnabledColor: RepairPalette.brandGreen(
+                                context,
+                              ),
+                              dropdownColor: surface,
+                              style: TextStyle(
+                                color: RepairPalette.textPrimary(context),
+                                fontSize: 14,
+                              ),
+                              decoration: _decoration(context),
+                              items: PostCondition.values
+                                  .map(
+                                    (condition) => DropdownMenuItem(
+                                      value: condition,
+                                      child: Text(condition.label),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: _submitting
+                                  ? null
+                                  : (value) {
+                                      if (value != null) {
+                                        setState(() => _condition = value);
+                                      }
+                                    },
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Row(

@@ -604,5 +604,129 @@ void main() {
         expect(find.text('Ajukan Penawaran'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'menampilkan Sudah Diajukan, Tawaran Dipilih, dan membuka dialog ulasan langsung dari Cart',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final store = CartStore(currentUserId: 'noe');
+        var reviewSubmitted = false;
+
+        final client = MockClient((req) async {
+          if (req.method == 'GET' && req.url.path == '/api/v1/cart/') {
+            return http.Response(
+              jsonEncode([
+                {
+                  'id': 1,
+                  'barter_id': 'c-offered',
+                  'is_favorite': false,
+                  'owner_username': 'aisha',
+                  'owner_name': 'Aisha',
+                  'has_user_offered': true,
+                  'user_offer_status': 'pending',
+                  'is_selected_offerer': false,
+                  'barter': {
+                    'id': 'c-offered',
+                    'title': 'Gitar Akustik',
+                    'description': 'Mulus',
+                    'condition': 'GOOD',
+                    'item_location': 'Kota Depok',
+                    'status': 'AVAILABLE',
+                    'status_label': 'Tersedia',
+                  },
+                },
+                {
+                  'id': 2,
+                  'barter_id': 'c-winner',
+                  'is_favorite': false,
+                  'owner_username': 'budi',
+                  'owner_name': 'Budi',
+                  'has_user_offered': true,
+                  'user_offer_status': 'selected',
+                  'is_selected_offerer': true,
+                  'to_owner_review': reviewSubmitted
+                      ? {'rating': 5, 'comment': 'Mantap!'}
+                      : null,
+                  'barter': {
+                    'id': 'c-winner',
+                    'title': 'Sepeda Lipat',
+                    'description': 'Terawat',
+                    'condition': 'NEW',
+                    'item_location': 'Kota Bogor',
+                    'status': 'BARTERED',
+                    'status_label': 'Sudah Dibarter',
+                  },
+                },
+              ]),
+              200,
+            );
+          }
+          if (req.method == 'POST' &&
+              req.url.path == '/api/profile-post/posts/c-winner/reviews/') {
+            reviewSubmitted = true;
+            return http.Response(
+              jsonEncode({
+                'id': 12,
+                'rating': 5,
+                'comment': 'Mantap!',
+                'role': 'OFFERER_TO_OWNER',
+              }),
+              201,
+            );
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: RepairAppTheme.light(),
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            home: CartPage(
+              store: store,
+              showAppBar: false,
+              baseUrl: 'http://test.local',
+              client: client,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sudah Diajukan'), findsOneWidget);
+        final reviewShortcut = find.byKey(
+          const ValueKey('cart_review_btn_c-winner'),
+        );
+        expect(reviewShortcut, findsOneWidget);
+
+        await tester.tap(reviewShortcut);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Beri Ulasan ke Budi'), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const ValueKey('review_comment_input')),
+          'Mantap!',
+        );
+        await tester.tap(find.byKey(const ValueKey('review_submit_btn')));
+        await tester.pumpAndSettle();
+
+        expect(reviewSubmitted, isTrue);
+        expect(
+          find.byKey(const ValueKey('cart_review_btn_c-winner')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('cart_reviewed_badge_c-winner')),
+          findsOneWidget,
+        );
+        expect(find.text('Sudah Diulas (5/5)'), findsOneWidget);
+      },
+    );
   });
 }
