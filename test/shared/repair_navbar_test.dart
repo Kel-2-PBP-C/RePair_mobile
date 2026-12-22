@@ -6,7 +6,9 @@ import 'package:repair_mobile/accounts/models/account_settings.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
+import 'package:repair_mobile/cart/models/cart_item.dart';
 import 'package:repair_mobile/cart/screens/cart_page.dart';
+import 'package:repair_mobile/cart/services/cart_store.dart';
 import 'package:repair_mobile/main.dart';
 import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
@@ -448,4 +450,77 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'MainShell isolates CartStore between signed-in sessions on logout/login',
+    (tester) async {
+      final service = _ReSignInSignedIn();
+      await _pumpApp(tester, service);
+
+      final barterPage = tester.widget<BarterPage>(find.byType(BarterPage));
+      final firstStore = barterPage.cartStore;
+      expect(firstStore, isNotNull);
+      expect(identical(firstStore, cartStore), isFalse);
+
+      firstStore!.addItem(
+        const CartItem(
+          id: 'session-item-1',
+          ownerId: 'seller',
+          name: 'Sepeda Lipat',
+          description: 'Mulus',
+          category: 'Hobi',
+          location: 'Depok',
+          condition: 'Bekas - Layak Pakai',
+          status: 'Tersedia',
+        ),
+      );
+
+      await _open(tester, 'cart');
+      expect(find.text('Sepeda Lipat'), findsOneWidget);
+      expect(cartStore.items, isEmpty);
+
+      await _open(tester, 'settings');
+      final logout = find.byKey(const ValueKey('account_logout'));
+      await tester.ensureVisible(logout);
+      await tester.pumpAndSettle();
+      await tester.tap(logout);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('login_username')),
+        'budi',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login_password')),
+        'Rahasia-2026',
+      );
+      final submit = find.byKey(const ValueKey('login_submit'));
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pumpAndSettle();
+
+      await _open(tester, 'cart');
+      expect(find.text('Sepeda Lipat'), findsNothing);
+      expect(find.text('Keranjang Masih Kosong'), findsOneWidget);
+    },
+  );
+}
+
+class _ReSignInSignedIn extends _SignedIn {
+  @override
+  Future<AccountProfile> login({
+    required String username,
+    required String password,
+  }) async {
+    profile = AccountProfile(
+      username: username,
+      email: '$username@example.com',
+      fullName: username,
+      domicile: 'Kota Depok, Jawa Barat',
+      socialContact: '@$username',
+      isComplete: true,
+    );
+    return profile!;
+  }
 }
