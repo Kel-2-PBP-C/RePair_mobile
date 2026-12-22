@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -44,6 +45,7 @@ class HttpProfilePostRepository implements ProfilePostRepository {
   final Map<String, String> Function()? cookieProvider;
   final ProfileUserSummary _fallbackUserSummary;
   final Map<String, String> _cookies = {};
+  final Map<String, Map<int, String>> _bidIdsByPost = {};
 
   void dispose() {
     if (_ownsClient) {
@@ -245,6 +247,163 @@ class HttpProfilePostRepository implements ProfilePostRepository {
     return ProfileStats.fromJson(decoded);
   }
 
+  Future<List<Map<String, dynamic>>> _fetchBids({String? targetId}) async {
+    final query = targetId != null && targetId.trim().isNotEmpty
+        ? {'target': targetId.trim()}
+        : null;
+    final uri = _endpoint('/api/v1/bids/', query);
+    try {
+      final response = await _send(
+        () => _client.get(
+          uri,
+          headers: _headers(includeCsrf: false, jsonBody: false),
+        ),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        return const [];
+      }
+      final decoded = _decodeBody(response);
+      final rawList = decoded is List
+          ? decoded
+          : (decoded is Map && decoded['results'] is List
+                ? decoded['results'] as List
+                : null);
+      if (rawList == null) return const [];
+      final bids = rawList
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final normalizedTarget = targetId?.trim().toLowerCase() ?? '';
+      if (normalizedTarget.isEmpty) return bids;
+      return bids.where((bid) {
+        final target = (bid['target'] ?? '').toString().trim().toLowerCase();
+        return target.isEmpty || target == normalizedTarget;
+      }).toList();
+    } on ProfilePostException {
+      return const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static bool _isBidRejected(Map<String, dynamic> bid) =>
+      (bid['status'] ?? '').toString().trim().toLowerCase() == 'rejected';
+
+  static bool _isBidAccepted(Map<String, dynamic> bid) =>
+      (bid['status'] ?? '').toString().trim().toLowerCase() == 'accepted';
+
+  static String _bidOffererName(Map<String, dynamic> bid) {
+    final bidder = bid['bidder'];
+    if (bidder is Map) {
+      final mapName =
+          (bidder['name'] ?? bidder['full_name'] ?? bidder['username'] ?? '')
+              .toString()
+              .trim();
+      if (mapName.isNotEmpty) return mapName;
+    }
+    final direct =
+        (bid['bidder_name'] ??
+                bid['bidder_username'] ??
+                bid['offerer_name'] ??
+                '')
+            .toString()
+            .trim();
+    if (direct.isNotEmpty) return direct;
+    final bidderId = bidder?.toString().trim() ?? '';
+    return bidderId.isNotEmpty ? 'Penawar #$bidderId' : 'Penawar';
+  }
+
+  static String _bidOffererContact(Map<String, dynamic> bid) {
+    final bidder = bid['bidder'];
+    if (bidder is Map) {
+      final mapContact = (bidder['contact'] ?? bidder['social_contact'] ?? '')
+          .toString()
+          .trim();
+      if (mapContact.isNotEmpty) return mapContact;
+    }
+    return (bid['bidder_contact'] ?? bid['offerer_contact'] ?? '')
+        .toString()
+        .trim();
+  }
+
+  static BarterOffer _bidToOffer(
+    Map<String, dynamic> bid, {
+    required int syntheticId,
+    required String bidUuid,
+  }) {
+    final location = (bid['replacement_location'] ?? '').toString().trim();
+    return BarterOffer(
+      id: syntheticId,
+      bidId: bidUuid,
+      offererName: _bidOffererName(bid),
+      offererDomicile: location,
+      offererContact: _bidOffererContact(bid),
+      offeredItemTitle: (bid['replacement_item'] ?? '').toString(),
+      offeredItemDescription: (bid['replacement_description'] ?? '').toString(),
+      offeredItemThumbnail: (bid['replacement_thumbnail'] ?? '').toString(),
+      offeredItemLocation: location,
+      offeredItemLocationCode: (bid['replacement_location_code'] ?? '')
+          .toString(),
+      offeredItemCategory: (bid['replacement_category'] ?? '').toString(),
+      offeredItemCondition: (bid['condition'] ?? '').toString(),
+      isSelected: _isBidAccepted(bid),
+      createdAt: DateTime.tryParse((bid['created_at'] ?? '').toString()),
+    );
+  }
+
+  static bool _matchesLegacyOffer(BarterOffer legacy, BarterOffer bidOffer) {
+    if (legacy.offeredItemTitle.trim() != bidOffer.offeredItemTitle.trim()) {
+      return false;
+    }
+    if (legacy.offeredItemDescription.trim() !=
+        bidOffer.offeredItemDescription.trim()) {
+      return false;
+    }
+    final legacyAt = legacy.createdAt;
+    final bidAt = bidOffer.createdAt;
+    if (legacyAt == null || bidAt == null) return false;
+    return legacyAt.difference(bidAt).abs() <= const Duration(seconds: 5);
+  }
+
+  Future<List<ProfilePost>> _mergeBidsIntoPosts(
+    List<ProfilePost> posts, {
+    required PostSortOrder sortBy,
+  }) async {
+    if (posts.isEmpty) return posts;
+    final bids = await _fetchBids();
+    if (bids.isEmpty) return posts;
+
+    final countsByTarget = <String, int>{};
+    for (final bid in bids) {
+      if (_isBidRejected(bid)) continue;
+      final target = (bid['target'] ?? '').toString().trim().toLowerCase();
+      if (target.isEmpty) continue;
+      countsByTarget[target] = (countsByTarget[target] ?? 0) + 1;
+    }
+    if (countsByTarget.isEmpty) return posts;
+
+    final indexed = [
+      for (var i = 0; i < posts.length; i++)
+        (
+          index: i,
+          post: switch (countsByTarget[posts[i].id.trim().toLowerCase()]) {
+            final int bidCount when bidCount > 0 => posts[i].copyWith(
+              offersCount: math.max(posts[i].offersCount, bidCount),
+            ),
+            _ => posts[i],
+          },
+        ),
+    ];
+
+    if (sortBy == PostSortOrder.offer) {
+      indexed.sort((a, b) {
+        final countCmp = b.post.offersCount.compareTo(a.post.offersCount);
+        return countCmp != 0 ? countCmp : a.index.compareTo(b.index);
+      });
+    }
+    return [for (final item in indexed) item.post];
+  }
+
   @override
   Future<PostsPageResult> fetchPosts(PostFilterQuery query) async {
     final uri = _endpoint('/api/profile-post/posts/', query.toQueryParams());
@@ -267,11 +426,12 @@ class HttpProfilePostRepository implements ProfilePostRepository {
                 .map(ProfilePost.fromJson)
                 .toList()
           : <ProfilePost>[];
+      final enriched = await _mergeBidsIntoPosts(posts, sortBy: query.sort);
       return PostsPageResult(
-        count: (decoded['count'] as num?)?.toInt() ?? posts.length,
+        count: (decoded['count'] as num?)?.toInt() ?? enriched.length,
         currentPage: query.page,
         hasNext: decoded['next'] != null,
-        results: posts,
+        results: enriched,
       );
     }
     if (decoded is List) {
@@ -279,11 +439,12 @@ class HttpProfilePostRepository implements ProfilePostRepository {
           .whereType<Map<String, dynamic>>()
           .map(ProfilePost.fromJson)
           .toList();
+      final enriched = await _mergeBidsIntoPosts(posts, sortBy: query.sort);
       return PostsPageResult(
-        count: posts.length,
+        count: enriched.length,
         currentPage: 1,
         hasNext: false,
-        results: posts,
+        results: enriched,
       );
     }
     throw const ProfilePostException('Format daftar post server tidak valid.');
@@ -305,7 +466,39 @@ class HttpProfilePostRepository implements ProfilePostRepository {
     if (decoded is! Map<String, dynamic>) {
       throw const ProfilePostException('Format detail post tidak valid.');
     }
-    return ProfilePost.fromJson(decoded);
+    var post = ProfilePost.fromJson(decoded);
+    final bids = await _fetchBids(targetId: postId);
+    if (bids.isNotEmpty) {
+      final activeBids = bids.where((bid) => !_isBidRejected(bid)).toList();
+      var selectedOffer = post.selectedOffer;
+      if (selectedOffer == null) {
+        for (var i = 0; i < activeBids.length; i++) {
+          final bid = activeBids[i];
+          if (_isBidAccepted(bid)) {
+            final bidUuid = (bid['id'] ?? '').toString().trim();
+            final syntheticId = -(i + 1);
+            if (bidUuid.isNotEmpty) {
+              _bidIdsByPost.putIfAbsent(postId, () => {})[syntheticId] =
+                  bidUuid;
+            }
+            selectedOffer = SelectedOfferSummary(
+              id: syntheticId,
+              offererName: _bidOffererName(bid),
+              offererContact: _bidOffererContact(bid),
+              offeredItemTitle: (bid['replacement_item'] ?? '').toString(),
+              offeredItemDescription: (bid['replacement_description'] ?? '')
+                  .toString(),
+            );
+            break;
+          }
+        }
+      }
+      post = post.copyWith(
+        offersCount: math.max(post.offersCount, activeBids.length),
+        selectedOffer: selectedOffer,
+      );
+    }
+    return post;
   }
 
   @override
@@ -379,16 +572,60 @@ class HttpProfilePostRepository implements ProfilePostRepository {
     if (decoded is! Map<String, dynamic>) {
       throw const ProfilePostException('Format daftar penawar tidak valid.');
     }
-    final offers = decoded['offers'];
-    if (offers is! List) return const [];
-    return offers
-        .whereType<Map<String, dynamic>>()
-        .map(BarterOffer.fromJson)
-        .toList();
+    final rawOffers = decoded['offers'];
+    final legacyOffers = rawOffers is List
+        ? rawOffers
+              .whereType<Map<String, dynamic>>()
+              .map(BarterOffer.fromJson)
+              .toList()
+        : <BarterOffer>[];
+
+    final bids = await _fetchBids(targetId: postId);
+    final postBidMap = <int, String>{};
+    final bidOffers = <BarterOffer>[];
+    var nextNegativeId = -1;
+    for (final bid in bids) {
+      if (_isBidRejected(bid)) continue;
+      final bidUuid = (bid['id'] ?? '').toString().trim();
+      if (bidUuid.isEmpty) continue;
+      final syntheticId = nextNegativeId--;
+      final offer = _bidToOffer(
+        bid,
+        syntheticId: syntheticId,
+        bidUuid: bidUuid,
+      );
+      if (legacyOffers.any((legacy) => _matchesLegacyOffer(legacy, offer))) {
+        continue;
+      }
+      postBidMap[syntheticId] = bidUuid;
+      bidOffers.add(offer);
+    }
+
+    if (postBidMap.isEmpty) {
+      _bidIdsByPost.remove(postId);
+    } else {
+      _bidIdsByPost[postId] = postBidMap;
+    }
+
+    return [...legacyOffers, ...bidOffers];
   }
 
   @override
   Future<void> selectOffer(String postId, int offerId) async {
+    final bidUuid = _bidIdsByPost[postId]?[offerId];
+    if (bidUuid != null && bidUuid.isNotEmpty) {
+      final uri = _endpoint(
+        '/api/v1/bids/${Uri.encodeComponent(bidUuid)}/accept/',
+      );
+      final response = await _send(
+        () => _client.post(uri, headers: _headers(includeCsrf: true)),
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        _throwHttpError(response, fallback: 'Gagal memilih penawar');
+      }
+      return;
+    }
+
     final uri = _endpoint('/api/profile-post/posts/$postId/select-offer/');
     final response = await _send(
       () => _client.post(

@@ -127,6 +127,7 @@ class SelectedOfferSummary {
 class BarterOffer {
   const BarterOffer({
     required this.id,
+    this.bidId,
     required this.offererName,
     required this.offererDomicile,
     required this.offererContact,
@@ -142,8 +143,10 @@ class BarterOffer {
   });
 
   factory BarterOffer.fromJson(Map<String, dynamic> json) {
+    final bidId = (json['bid_id'] ?? '').toString().trim();
     return BarterOffer(
       id: (json['id'] as num).toInt(),
+      bidId: bidId.isEmpty ? null : bidId,
       offererName: (json['offerer_name'] ?? '').toString(),
       offererDomicile: (json['offerer_domicile'] ?? '').toString(),
       offererContact: (json['offerer_contact'] ?? '').toString(),
@@ -162,6 +165,7 @@ class BarterOffer {
   }
 
   final int id;
+  final String? bidId;
   final String offererName;
   final String offererDomicile;
   final String offererContact;
@@ -175,9 +179,12 @@ class BarterOffer {
   final bool isSelected;
   final DateTime? createdAt;
 
+  bool get isBid => bidId != null && bidId!.isNotEmpty;
+
   BarterOffer copyWith({bool? isSelected}) {
     return BarterOffer(
       id: id,
+      bidId: bidId,
       offererName: offererName,
       offererDomicile: offererDomicile,
       offererContact: offererContact,

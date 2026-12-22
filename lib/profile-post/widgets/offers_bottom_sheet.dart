@@ -79,7 +79,9 @@ class _OffersSheetBodyState extends State<_OffersSheetBody> {
       if (!mounted) return;
       showRepairToast(
         context,
-        message: 'Penawar "${offer.offererName}" dipilih untuk negosiasi.',
+        message: offer.isBid
+            ? 'Penawaran "${offer.offererName}" disetujui dan barter selesai.'
+            : 'Penawar "${offer.offererName}" dipilih untuk negosiasi.',
       );
       Navigator.of(context).pop(true);
     } on ProfilePostException catch (error) {
