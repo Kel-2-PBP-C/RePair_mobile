@@ -39,13 +39,37 @@ class CartStore extends ChangeNotifier {
 
   void toggleFavorite(String id) {
     if (!contains(id)) return;
+    setFavorite(id, !_favorites.contains(id));
+  }
 
-    if (_favorites.contains(id)) {
-      _favorites.remove(id);
-    } else {
+  void setFavorite(String id, bool isFavorite) {
+    if (!contains(id)) return;
+    if (_favorites.contains(id) == isFavorite) return;
+    if (isFavorite) {
       _favorites.add(id);
+    } else {
+      _favorites.remove(id);
     }
+    notifyListeners();
+  }
 
+  /// Replaces cart contents with the authoritative server snapshot from
+  /// `/api/v1/cart/`.
+  void replaceFromServer(
+    List<CartItem> serverItems, {
+    Set<String> favoriteIds = const {},
+  }) {
+    _items.clear();
+    _favorites.clear();
+    final seenIds = <String>{};
+    for (final item in serverItems) {
+      if (item.id.isEmpty || !seenIds.add(item.id)) continue;
+      if (currentUserId.isNotEmpty && item.ownerId == currentUserId) continue;
+      _items.add(item);
+      if (favoriteIds.contains(item.id)) {
+        _favorites.add(item.id);
+      }
+    }
     notifyListeners();
   }
 
