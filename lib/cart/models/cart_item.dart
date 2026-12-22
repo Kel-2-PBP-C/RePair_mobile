@@ -37,6 +37,11 @@ class CartItem {
   final String status;
   final String itemReplacement;
   final String imageUrl;
+  final bool hasUserOffered;
+  final String userOfferStatus;
+  final bool isSelectedOfferer;
+  final int? toOwnerRating;
+  final String toOwnerComment;
   final Map<String, dynamic>? rawBarter;
 
   const CartItem({
@@ -53,8 +58,66 @@ class CartItem {
     this.ownerContact = '',
     this.itemReplacement = '',
     this.locationCode = '',
+    this.hasUserOffered = false,
+    this.userOfferStatus = '',
+    this.isSelectedOfferer = false,
+    this.toOwnerRating,
+    this.toOwnerComment = '',
     this.rawBarter,
   });
+
+  bool get isAvailableStatus {
+    final normalized = status.trim().toLowerCase();
+    return normalized == 'tersedia' || normalized == 'available';
+  }
+
+  bool get isNegotiatingStatus {
+    final normalized = status.trim().toLowerCase();
+    return normalized.contains('negosiasi') || normalized == 'negotiating';
+  }
+
+  bool get isBarteredStatus {
+    final normalized = status.trim().toLowerCase();
+    return normalized.contains('dibarter') || normalized == 'bartered';
+  }
+
+  bool get showOfferedBadge => hasUserOffered && isAvailableStatus;
+
+  bool get canOffererReview =>
+      isBarteredStatus && isSelectedOfferer && toOwnerRating == null;
+
+  bool get hasReviewedOwner => toOwnerRating != null;
+
+  CartItem copyWith({
+    String? status,
+    bool? hasUserOffered,
+    String? userOfferStatus,
+    bool? isSelectedOfferer,
+    int? toOwnerRating,
+    String? toOwnerComment,
+  }) {
+    return CartItem(
+      id: id,
+      ownerId: ownerId,
+      ownerName: ownerName,
+      ownerContact: ownerContact,
+      name: name,
+      description: description,
+      category: category,
+      location: location,
+      locationCode: locationCode,
+      condition: condition,
+      status: status ?? this.status,
+      itemReplacement: itemReplacement,
+      imageUrl: imageUrl,
+      hasUserOffered: hasUserOffered ?? this.hasUserOffered,
+      userOfferStatus: userOfferStatus ?? this.userOfferStatus,
+      isSelectedOfferer: isSelectedOfferer ?? this.isSelectedOfferer,
+      toOwnerRating: toOwnerRating ?? this.toOwnerRating,
+      toOwnerComment: toOwnerComment ?? this.toOwnerComment,
+      rawBarter: rawBarter,
+    );
+  }
 
   /// Parses an item returned by `GET /api/v1/cart/` (`CartItemSerializer`)
   /// or a standalone barter JSON object.
@@ -81,6 +144,24 @@ class CartItem {
       source['owner_contact'],
     ]);
 
+    final offerStatus = (json['user_offer_status'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    final hasUserOffered =
+        json['has_user_offered'] == true ||
+        json['user_has_offered'] == true ||
+        offerStatus == 'pending' ||
+        offerStatus == 'selected';
+    final isSelectedOfferer =
+        json['is_selected_offerer'] == true || offerStatus == 'selected';
+    final rawReview = json['to_owner_review'] ?? json['review'];
+    final reviewMap = rawReview is Map
+        ? Map<String, dynamic>.from(rawReview)
+        : null;
+    final reviewRating = (reviewMap?['rating'] as num?)?.toInt();
+    final reviewComment = (reviewMap?['comment'] ?? '').toString().trim();
+
     return CartItem(
       id: id,
       ownerId: ownerId,
@@ -101,6 +182,11 @@ class CartItem {
         (source['thumbnail'] ?? '').toString().trim(),
         baseUrl: baseUrl,
       ),
+      hasUserOffered: hasUserOffered,
+      userOfferStatus: offerStatus,
+      isSelectedOfferer: isSelectedOfferer,
+      toOwnerRating: reviewRating,
+      toOwnerComment: reviewComment,
       rawBarter: barter != null
           ? Map<String, dynamic>.unmodifiable(barter)
           : null,
@@ -121,6 +207,14 @@ class CartItem {
       if (ownerName.isNotEmpty) 'owner_name': ownerName,
       if (ownerContact.isNotEmpty) 'owner_contact': ownerContact,
       'is_owner': false,
+      'in_cart': true,
+      'user_has_offered': hasUserOffered,
+      'has_user_offered': hasUserOffered,
+      'is_selected_offerer': isSelectedOfferer,
+      if (toOwnerRating != null)
+        'reviews': {
+          'to_owner': {'rating': toOwnerRating, 'comment': toOwnerComment},
+        },
       if ((base['title'] ?? '').toString().isEmpty) 'title': name,
       if ((base['description'] ?? '').toString().isEmpty)
         'description': description,

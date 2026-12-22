@@ -76,6 +76,7 @@ class _MainShellState extends State<MainShell> {
         child: CartPage(
           store: _cartStore,
           showAppBar: false,
+          postRepository: widget.postRepository,
           baseUrl: httpRepo?.baseUrl,
           client: httpRepo?.sessionClient,
         ),

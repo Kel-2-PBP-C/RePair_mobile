@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/session_client.dart';
 import 'package:repair_mobile/barter_details/models/barter_response.dart';
+import 'package:repair_mobile/barter_details/models/bid_response.dart';
 import 'package:repair_mobile/barter_details/screens/barter_details_screen.dart';
 import 'package:repair_mobile/barter_details/screens/bid_form_screen.dart';
 import 'package:repair_mobile/barter_details/screens/bid_repository.dart';
@@ -14,6 +15,7 @@ import 'package:repair_mobile/profile-post/models/profile_post_models.dart';
 import 'package:repair_mobile/profile-post/screens/post_form_page.dart';
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
+import 'package:repair_mobile/profile-post/theme/profile_post_theme.dart';
 import 'package:repair_mobile/profile-post/widgets/confirm_action_dialog.dart';
 import 'package:repair_mobile/profile-post/widgets/offers_bottom_sheet.dart';
 import 'package:repair_mobile/profile-post/widgets/post_owner_section.dart';
@@ -237,11 +239,17 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
     }
 
     if (primaryRes != null && primaryRes.statusCode == 200) {
-      final parsed = BarterDetailResponse.fromJson(
-        jsonDecode(utf8.decode(primaryRes.bodyBytes)) as Map<String, dynamic>,
-      );
+      final rawMap =
+          jsonDecode(utf8.decode(primaryRes.bodyBytes)) as Map<String, dynamic>;
+      var parsed = BarterDetailResponse.fromJson(rawMap);
       if (parsed.isOwner) {
         await _hydrateOwnerPost(parsed.barter);
+      } else if (!rawMap.containsKey('user_has_offered') &&
+          parsed.myOffer == null) {
+        final legacyBid = await _bidRepo.fetchMyBidForTarget(widget.barterId);
+        if (legacyBid != null) {
+          parsed = parsed.copyWith(userHasOffered: true, myOffer: legacyBid);
+        }
       }
       return parsed;
     }
@@ -780,6 +788,9 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
     }).toList();
 
     final ownerPost = _ownerPost;
+    final itemStatus = ownerPost?.status ?? PostStatus.fromCode(item.status);
+    final isAvailable = itemStatus == PostStatus.available;
+
     final ownerActions = isOwner && ownerPost != null
         ? PostOwnerActionBar(
             post: ownerPost,
@@ -793,17 +804,22 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
           )
         : null;
 
-    final statusSection = isOwner && ownerPost != null
+    final Widget? statusSection = isOwner && ownerPost != null
         ? PostOwnerStatusSection(
             post: ownerPost,
             isBusy: _isBusy,
             onOpenReview: _openReview,
           )
-        : null;
+        : (!isOwner
+              ? _VisitorStatusSection(
+                  detail: detail,
+                  status: itemStatus,
+                  isBusy: _isBusy,
+                  onOpenReview: () => _openOffererReview(detail),
+                )
+              : null);
 
-    final statusBadge = ownerPost != null
-        ? PostStatusBadge(status: ownerPost.status)
-        : null;
+    final statusBadge = PostStatusBadge(status: itemStatus);
 
     return BarterDetailsScreen(
       data: BarterDetailData(
@@ -821,14 +837,22 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
       ),
       otherItems: otherItems,
       isOwner: isOwner,
+      inCart: !isOwner && isAvailable && detail.inCart,
+      userHasOffered: !isOwner && isAvailable && detail.userHasOffered,
+      isBusy: _isBusy,
       statusBadge: statusBadge,
       statusSection: statusSection,
       ownerActions: ownerActions,
       onBack: _popWithResult,
       onDelete: null,
       onReadMore: () => _showDescription(context, item.description),
-      onAddToCart: isOwner ? null : () => _addToCart(context, widget.barterId),
-      onMakeOffer: isOwner ? null : () => _makeOffer(context),
+      onAddToCart: (!isOwner && isAvailable && !detail.inCart)
+          ? () => _addToCart(widget.barterId)
+          : null,
+      onMakeOffer: (!isOwner && isAvailable) ? () => _makeOffer(detail) : null,
+      onCancelOffer: (!isOwner && isAvailable && detail.userHasOffered)
+          ? () => _cancelOffer(detail)
+          : null,
       onOtherItemTap: (other) async {
         final id = otherIdByCard[other];
         if (id == null) return;
@@ -867,51 +891,109 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
           : (other) {
               final id = otherIdByCard[other];
               if (id == null) return;
-              _addToCart(context, id);
+              _addToCart(id);
             },
     );
   }
 
-  Future<void> _makeOffer(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-
-    final ok = await Navigator.push<bool>(
+  Future<void> _makeOffer(BarterDetailResponse detail) async {
+    final wasEditing = detail.userHasOffered;
+    final savedBid = await Navigator.push<Bid>(
       context,
       MaterialPageRoute(
         builder: (_) => BidFormScreen(
           targetId: widget.barterId,
           repository: _bidRepo,
           postRepository: _postRepository,
+          initialBid: wasEditing ? detail.myOffer : null,
         ),
       ),
     );
 
-    if (ok == true && mounted) {
-      _hasChanges = true;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Penawaran berhasil diajukan.')),
+    if (savedBid != null && mounted) {
+      setState(() {
+        _hasChanges = true;
+        _detail = detail.copyWith(
+          inCart: true,
+          userHasOffered: true,
+          myOffer: savedBid,
         );
+      });
+      showRepairToast(
+        context,
+        message: wasEditing
+            ? 'Penawaran berhasil diperbarui.'
+            : 'Penawaran berhasil diajukan.',
+      );
     }
   }
 
-  Future<void> _addToCart(BuildContext context, String barterId) async {
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> _cancelOffer(BarterDetailResponse detail) async {
+    if (_isBusy) return;
+    final confirmed = await showConfirmActionDialog(
+      context,
+      title: 'Batalkan penawaran?',
+      message: 'Penawaran yang dibatalkan akan dihapus dan kamu dapat mengajukan penawaran baru nanti.',
+      cancelLabel: 'Kembali',
+      confirmLabel: 'Batalkan',
+      isDestructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isBusy = true);
+    try {
+      await _bidRepo.cancelBid(
+        detail.myOffer?.id ?? '',
+        targetId: widget.barterId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _isBusy = false;
+        _hasChanges = true;
+        _detail = detail.copyWith(userHasOffered: false, clearMyOffer: true);
+      });
+      showRepairToast(context, message: 'Penawaran berhasil dibatalkan.');
+    } on BidException catch (e) {
+      if (!mounted) return;
+      setState(() => _isBusy = false);
+      showRepairToast(context, message: e.message, isError: true);
+    }
+  }
+
+  Future<void> _openOffererReview(BarterDetailResponse detail) async {
+    if (_isBusy) return;
+    final entry = await showReviewDialog(
+      context,
+      postId: widget.barterId,
+      partnerName: detail.owner.name,
+      repository: _postRepository,
+    );
+    if (entry != null && mounted) {
+      setState(() {
+        _hasChanges = true;
+        _detail = detail.copyWith(
+          reviews: (detail.reviews ?? const PostReviews()).copyWith(
+            toOwner: entry,
+          ),
+        );
+      });
+    }
+  }
+
+  Future<void> _addToCart(String barterId) async {
     try {
       await _cartRepo.add(barterId);
       if (!mounted) return;
-      _hasChanges = true;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Ditambahkan ke keranjang.')),
-        );
+      setState(() {
+        _hasChanges = true;
+        if (barterId == widget.barterId && _detail != null) {
+          _detail = _detail!.copyWith(inCart: true);
+        }
+      });
+      showRepairToast(context, message: 'Ditambahkan ke keranjang.');
     } on CartException catch (e) {
       if (!mounted) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      showRepairToast(context, message: e.message, isError: true);
     }
   }
 
@@ -931,6 +1013,380 @@ class _BarterDetailsPageState extends State<BarterDetailsPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _VisitorStatusSection extends StatelessWidget {
+  const _VisitorStatusSection({
+    required this.detail,
+    required this.status,
+    required this.isBusy,
+    required this.onOpenReview,
+  });
+
+  final BarterDetailResponse detail;
+  final PostStatus status;
+  final bool isBusy;
+  final VoidCallback onOpenReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = ProfilePostColors.surfaceOf(context);
+    final border = ProfilePostColors.borderOf(context);
+    final textPrimary = ProfilePostColors.textPrimaryOf(context);
+    final textBody = ProfilePostColors.textBodyOf(context);
+    final muted = ProfilePostColors.mutedTextOf(context);
+    final brandGreen = ProfilePostColors.brandGreenOf(context);
+    final negotiatingBg = ProfilePostColors.negotiatingBgOf(context);
+    final negotiatingText = ProfilePostColors.negotiatingTextOf(context);
+
+    if (status == PostStatus.available) {
+      if (!detail.userHasOffered) return const SizedBox.shrink();
+      final offer = detail.myOffer;
+      final offeredTitle = offer?.replacementItem.trim() ?? '';
+      final offeredCondition = offer != null && offer.condition.isNotEmpty
+          ? PostCondition.fromCode(
+              offer.condition.trim().toUpperCase() == 'PARTS'
+                  ? 'REPAIR'
+                  : offer.condition.trim().toUpperCase(),
+            ).label
+          : '';
+      return Container(
+        key: const ValueKey('detail_offer_submitted_card'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: RepairPalette.brandGreenSoft(context).withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: brandGreen.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.check_circle_outline_rounded,
+                  size: 17,
+                  color: brandGreen,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Penawaran Sudah Diajukan',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: brandGreen,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (offeredTitle.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Barang ditawarkan: $offeredTitle'
+                '${offeredCondition.isNotEmpty ? ' ($offeredCondition)' : ''}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: textPrimary,
+                ),
+              ),
+            ],
+            const SizedBox(height: 4),
+            Text(
+              'Menunggu respon pemilik. Anda dapat mengubah atau membatalkan penawaran di bawah.',
+              style: TextStyle(fontSize: 12.5, color: textBody),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (status == PostStatus.negotiating) {
+      if (detail.isSelectedOfferer) {
+        final offeredTitle =
+            detail.selectedOffer?.offeredItemTitle ??
+            detail.myOffer?.replacementItem ??
+            '';
+        return Container(
+          key: const ValueKey('detail_selected_offerer_negotiating_card'),
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: negotiatingBg.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: negotiatingText.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Penawaran Anda Dipilih!',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: negotiatingText,
+                ),
+              ),
+              const SizedBox(height: 6),
+              if (offeredTitle.isNotEmpty) ...[
+                Text(
+                  'Barang yang ditawarkan: $offeredTitle',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+              Text(
+                'Barter sedang dinegosiasikan dengan ${detail.owner.name}. Hubungi pemilik untuk menyelesaikan pertukaran.',
+                style: TextStyle(fontSize: 12.5, color: textBody),
+              ),
+              if (detail.owner.contact.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 14,
+                        color: brandGreen,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          detail.owner.contact,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: textBody,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      }
+
+      return _UnavailableBannerCard(
+        key: const ValueKey('detail_unavailable_negotiating_card'),
+        icon: Icons.handshake_outlined,
+        title: 'Barang Sedang Dalam Negosiasi',
+        subtitle: 'Pemilik telah memilih penawar sementara. Penawaran baru dan keranjang saat ini ditutup.',
+      );
+    }
+
+    // status == PostStatus.bartered
+    if (detail.isSelectedOfferer) {
+      final toOwner = detail.reviews?.toOwner;
+      final toOfferer = detail.reviews?.toOfferer;
+      final ownerName = detail.owner.name;
+      return Container(
+        key: const ValueKey('detail_offerer_bartered_card'),
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: RepairPalette.brandGreenSoft(context),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Barter Selesai · Anda Penawar Terpilih',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: brandGreen,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Ulasan Anda untuk $ownerName',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            if (toOwner != null)
+              _VisitorReviewSummary(entry: toOwner)
+            else ...[
+              Text(
+                'Anda belum memberi ulasan kepada $ownerName.',
+                style: TextStyle(fontSize: 12.5, color: muted),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const ValueKey('detail_open_review_btn'),
+                style: ProfilePostStyles.primaryButton(context: context),
+                onPressed: isBusy ? null : onOpenReview,
+                icon: const Icon(Icons.star_outline_rounded, size: 17),
+                label: const Text('Beri Ulasan'),
+              ),
+            ],
+            Divider(height: 24, color: border),
+            Text(
+              'Ulasan pemilik untuk Anda',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            if (toOfferer != null)
+              _VisitorReviewSummary(entry: toOfferer)
+            else
+              Text(
+                'Pemilik belum mengirim ulasan.',
+                style: TextStyle(fontSize: 12.5, color: muted),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return const _UnavailableBannerCard(
+      key: ValueKey('detail_unavailable_bartered_card'),
+      icon: Icons.check_circle_outline_rounded,
+      title: 'Barang Sudah Dibarter',
+      subtitle:
+          'Barter untuk barang ini telah selesai dan tidak lagi tersedia.',
+    );
+  }
+}
+
+class _UnavailableBannerCard extends StatelessWidget {
+  const _UnavailableBannerCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = ProfilePostColors.barteredBgOf(context);
+    final fg = ProfilePostColors.barteredTextOf(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ProfilePostColors.borderOf(context)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: fg),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: ProfilePostColors.textPrimaryOf(context),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: ProfilePostColors.textBodyOf(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VisitorReviewSummary extends StatelessWidget {
+  const _VisitorReviewSummary({required this.entry});
+
+  final BarterReviewEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = ProfilePostColors.mutedTextOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            for (int i = 0; i < 5; i++)
+              Icon(
+                i < entry.rating
+                    ? Icons.star_rounded
+                    : Icons.star_outline_rounded,
+                size: 18,
+                color: i < entry.rating ? ProfilePostColors.starAmber : muted,
+              ),
+            const SizedBox(width: 6),
+            Text(
+              '${entry.rating}/5',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: muted,
+              ),
+            ),
+          ],
+        ),
+        if (entry.comment.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(
+            entry.comment,
+            style: TextStyle(
+              fontSize: 13,
+              color: ProfilePostColors.textBodyOf(context),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

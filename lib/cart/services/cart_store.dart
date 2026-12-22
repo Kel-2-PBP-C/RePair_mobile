@@ -79,6 +79,21 @@ class CartStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Updates an item's review state in-place after submitting a review dialog.
+  void markOwnerReviewed(
+    String id, {
+    required int rating,
+    required String comment,
+  }) {
+    final index = _items.indexWhere((item) => item.id == id);
+    if (index == -1) return;
+    _items[index] = _items[index].copyWith(
+      toOwnerRating: rating,
+      toOwnerComment: comment,
+    );
+    notifyListeners();
+  }
+
   void clear() {
     if (_items.isEmpty && _favorites.isEmpty) return;
     _items.clear();

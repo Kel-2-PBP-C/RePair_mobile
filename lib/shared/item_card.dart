@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/shared/navi.dart';
+import 'package:repair_mobile/shared/repair_toast.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/screens/cart_page.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
@@ -19,14 +20,10 @@ class ItemCard extends StatelessWidget {
       child: InkWell(
         // Aksi ketika kartu ditekan oleh pengguna.
         onTap: () {
-          // Menampilkan SnackBar dengan pesan interaktif.
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text("Kamu telah menekan tombol ${item.name}!"),
-              ),
-            );
+          showRepairToast(
+            context,
+            message: "Kamu telah menekan tombol ${item.name}!",
+          );
 
           if (item.name == "Posts") {
             Navigator.push(
