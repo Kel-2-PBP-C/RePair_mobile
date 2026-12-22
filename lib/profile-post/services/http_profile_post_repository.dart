@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -268,10 +269,16 @@ class HttpProfilePostRepository implements ProfilePostRepository {
                 ? decoded['results'] as List
                 : null);
       if (rawList == null) return const [];
-      return rawList
+      final bids = rawList
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      final normalizedTarget = targetId?.trim().toLowerCase() ?? '';
+      if (normalizedTarget.isEmpty) return bids;
+      return bids.where((bid) {
+        final target = (bid['target'] ?? '').toString().trim().toLowerCase();
+        return target.isEmpty || target == normalizedTarget;
+      }).toList();
     } on ProfilePostException {
       return const [];
     } catch (_) {
@@ -381,7 +388,7 @@ class HttpProfilePostRepository implements ProfilePostRepository {
           index: i,
           post: switch (countsByTarget[posts[i].id.trim().toLowerCase()]) {
             final int bidCount when bidCount > 0 => posts[i].copyWith(
-              offersCount: posts[i].offersCount + bidCount,
+              offersCount: math.max(posts[i].offersCount, bidCount),
             ),
             _ => posts[i],
           },
@@ -487,7 +494,7 @@ class HttpProfilePostRepository implements ProfilePostRepository {
         }
       }
       post = post.copyWith(
-        offersCount: post.offersCount + activeBids.length,
+        offersCount: math.max(post.offersCount, activeBids.length),
         selectedOffer: selectedOffer,
       );
     }
