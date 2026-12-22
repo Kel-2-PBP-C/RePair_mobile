@@ -10,6 +10,7 @@ import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
 import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/accounts/widgets/account_shell.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 enum _GateScreen {
   loading,
@@ -150,13 +151,23 @@ class _AuthGateState extends State<AuthGate> {
   Future<String?> _skipProfile() =>
       _signIn(widget.service.skipProfileCompletion, needsProfile: (_) => false);
 
-  void _openTerms() =>
-      Navigator.of(context).push(LegalPage.route(widget.legalService, 'terms'));
+  void _resetThemeToLight() {
+    final themeController = RepairThemeScope.maybeOf(context);
+    if (themeController != null && themeController.isDark) {
+      themeController.setDark(false);
+    }
+  }
+
+  void _openTerms() {
+    _resetThemeToLight();
+    Navigator.of(context).push(LegalPage.route(widget.legalService, 'terms'));
+  }
 
   /// Called by Profil & Pengaturan after logout, Hapus Akun, or when the
   /// session expired; [message] is shown on Login.
   void _signedOut(String? message) {
     if (!mounted) return;
+    _resetThemeToLight();
     Navigator.of(context).popUntil((route) => route.isFirst);
     _show(_GateScreen.login);
     setState(() => _notice = message);
@@ -200,6 +211,14 @@ class _AuthGateState extends State<AuthGate> {
       ),
     };
     if (_screen == _GateScreen.signedIn) return page;
+
+    if (RepairThemeScope.maybeOf(context)?.isDark == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _screen != _GateScreen.signedIn) {
+          _resetThemeToLight();
+        }
+      });
+    }
 
     return AccountShell(
       busy: _busy,

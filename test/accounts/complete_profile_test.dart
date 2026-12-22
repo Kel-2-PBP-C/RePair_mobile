@@ -1,10 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/accounts/auth_gate.dart';
 import 'package:repair_mobile/accounts/models/account_profile.dart';
+import 'package:repair_mobile/accounts/models/account_settings.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
+import 'package:repair_mobile/accounts/services/legal_service.dart';
 import 'package:repair_mobile/accounts/services/region_service.dart';
+import 'package:repair_mobile/accounts/services/settings_service.dart';
 import 'package:repair_mobile/accounts/widgets/brand.dart';
 import 'package:repair_mobile/main.dart';
+import 'package:repair_mobile/shared/repair_theme.dart';
 
 typedef _Completion = ({
   String username,
@@ -379,4 +384,153 @@ void main() {
     expect(_main, findsOneWidget);
     expect(find.text('Lengkapi Profil'), findsNothing);
   });
+
+  testWidgets(
+    'Login and Register enforce Light Mode and reset Dark Mode back to Light',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+
+      final themeController = RepairThemeController();
+      addTearDown(themeController.dispose);
+
+      await tester.pumpWidget(
+        RepairThemeScope(
+          controller: themeController,
+          child: ValueListenableBuilder<ThemeMode>(
+            valueListenable: themeController,
+            builder: (context, themeMode, _) => MaterialApp(
+              theme: RepairAppTheme.light(),
+              darkTheme: RepairAppTheme.dark(),
+              themeMode: themeMode,
+              home: AuthGate(
+                service: accounts,
+                legalService: const _StubLegal(),
+                regionService: regions,
+                settingsService: const _StubSettings(),
+                mainBuilder: (_, settings) => settings,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('login_username')),
+        'lama',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('login_password')),
+        'rahasia',
+      );
+      await _tap(tester, find.byKey(const ValueKey('login_submit')));
+      expect(find.byKey(const ValueKey('account_logout')), findsOneWidget);
+
+      themeController.setDark(true);
+      await tester.pumpAndSettle();
+      expect(themeController.isDark, isTrue);
+      expect(
+        Theme.of(tester.element(find.byKey(const ValueKey('account_logout'))))
+            .brightness,
+        Brightness.dark,
+      );
+
+      await _tap(tester, find.byKey(const ValueKey('account_logout')));
+
+      expect(find.byKey(const ValueKey('login_username')), findsOneWidget);
+      expect(themeController.isDark, isFalse);
+
+      final loginBackdrop = tester.widget<Scaffold>(
+        find
+            .descendant(
+              of: find.byType(BrandBackdrop),
+              matching: find.byType(Scaffold),
+            )
+            .first,
+      );
+      expect(loginBackdrop.backgroundColor, Brand.backgroundFallback);
+      expect(
+        Theme.of(tester.element(find.byKey(const ValueKey('login_username'))))
+            .brightness,
+        Brightness.light,
+      );
+
+      await _tap(tester, find.text('Belum punya akun? Register'));
+      expect(find.byKey(const ValueKey('register_username')), findsOneWidget);
+
+      // Even if dark mode is flipped externally, AccountShell keeps Register light.
+      themeController.setDark(true);
+      await tester.pumpAndSettle();
+      expect(themeController.isDark, isFalse);
+
+      final registerBackdrop = tester.widget<Scaffold>(
+        find
+            .descendant(
+              of: find.byType(BrandBackdrop),
+              matching: find.byType(Scaffold),
+            )
+            .first,
+      );
+      expect(registerBackdrop.backgroundColor, Brand.backgroundFallback);
+      expect(
+        Theme.of(
+          tester.element(find.byKey(const ValueKey('register_username'))),
+        ).brightness,
+        Brightness.light,
+      );
+    },
+  );
+}
+
+class _StubLegal implements LegalService {
+  const _StubLegal();
+
+  @override
+  Future<LegalDocument> document(String slug) async =>
+      LegalDocument(slug: slug, title: slug, html: '<p>ok</p>');
+}
+
+class _StubSettings implements SettingsService {
+  const _StubSettings();
+
+  @override
+  Future<AccountSettings> getSettings() async => const AccountSettings(
+    username: 'lama',
+    email: 'lama@example.com',
+    fullName: 'Lama',
+    initials: 'LA',
+    domicile: 'Kota Depok, Jawa Barat',
+  );
+
+  @override
+  Future<({String message, AccountSettings settings})> saveProfile({
+    required String username,
+    required String fullName,
+    required String email,
+    required String domicile,
+    required String domicileCode,
+    required List<String> categories,
+    required String birthDate,
+    required String socialContact,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<({String message, AccountSettings settings})> savePreferences({
+    required bool emailNotifications,
+    required bool profileVisibility,
+    required String language,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<({String message, AccountSettings settings})> changePassword({
+    required String oldPassword,
+    required String newPassword,
+    required String confirmation,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<String?> deleteAccount({String? password}) =>
+      throw UnimplementedError();
 }

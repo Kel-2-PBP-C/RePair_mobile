@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
 import 'package:repair_mobile/accounts/services/google_sign_in_client.dart';
+import 'package:repair_mobile/accounts/services/session_storage.dart';
 
 const _profile = {
   'username': 'noew',
@@ -102,4 +103,77 @@ void main() {
     ]);
     expect(requests.last.headers['X-CSRFToken'], 'csrf-baru');
   });
+
+  test(
+    'moduleClient restores persisted cookies before first request',
+    () async {
+      final memory = _MemorySessionStorage(
+        const PersistedAccountSession(
+          cookies: {'sessionid': 'persisted-sess', 'csrftoken': 'persisted-c'},
+          csrfToken: 'persisted-csrf',
+        ),
+      );
+      final captured = <http.Request>[];
+      final accounts = AccountApiService(
+        baseUrl: 'http://test.local',
+        google: _NoGoogle(),
+        sessionStorage: memory,
+        client: MockClient((request) async {
+          captured.add(request);
+          return _json({'ok': true});
+        }),
+      );
+
+      await accounts.moduleClient().post(Uri.parse(_posts), body: '{}');
+      expect(
+        captured.single.headers['Cookie'],
+        contains('sessionid=persisted-sess'),
+      );
+      expect(captured.single.headers['X-CSRFToken'], 'persisted-csrf');
+    },
+  );
+
+  test(
+    'moduleClient restores persisted cookies before first request',
+    () async {
+      final memory = _MemorySessionStorage(
+        const PersistedAccountSession(
+          cookies: {'sessionid': 'persisted-sess', 'csrftoken': 'persisted-c'},
+          csrfToken: 'persisted-csrf',
+        ),
+      );
+      final captured = <http.Request>[];
+      final accounts = AccountApiService(
+        baseUrl: 'http://test.local',
+        google: _NoGoogle(),
+        sessionStorage: memory,
+        client: MockClient((request) async {
+          captured.add(request);
+          return _json({'ok': true});
+        }),
+      );
+
+      await accounts.moduleClient().post(Uri.parse(_posts), body: '{}');
+      expect(
+        captured.single.headers['Cookie'],
+        contains('sessionid=persisted-sess'),
+      );
+      expect(captured.single.headers['X-CSRFToken'], 'persisted-csrf');
+    },
+  );
+}
+
+class _MemorySessionStorage implements AccountSessionStorage {
+  _MemorySessionStorage(this._session);
+  PersistedAccountSession? _session;
+
+  @override
+  Future<void> clear() async => _session = null;
+
+  @override
+  Future<PersistedAccountSession?> read() async => _session;
+
+  @override
+  Future<void> write(PersistedAccountSession session) async =>
+      _session = session;
 }
