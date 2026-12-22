@@ -1904,5 +1904,86 @@ void main() {
         expect(find.byType(AlertDialog), findsNothing);
       },
     );
+
+    testWidgets(
+      'forum fallback resolves relative thumbnails, preserves owner_contact, and surfaces 409 cart error without storing',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(tester.view.reset);
+
+        final store = CartStore(currentUserId: 'noe');
+        final cartRepo = CartRepository(
+          baseUrl: _base,
+          client: MockClient(
+            (_) async => jsonResponse({
+              'detail': 'Barang ini sudah tidak tersedia.',
+            }, 409),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            home: BarterPage(
+              baseUrl: _base,
+              client: MockClient(
+                (_) async => jsonResponse({'detail': 'Not Found'}, 404),
+              ),
+              postRepository: DemoProfilePostRepository(initialPosts: const []),
+              cartRepository: cartRepo,
+              cartStore: store,
+              service: serviceWith(
+                (req) async {
+                  if (req.url.path == '/api/profile-post/posts/forum/') {
+                    return jsonResponse({
+                      'forum_posts': [
+                        {
+                          'id': 'forum-rel-1',
+                          'title': 'Gitar Klasik',
+                          'owner': 'budi',
+                          'owner_contact': '@budi_music',
+                          'thumbnail': '/media/items/gitar.jpg',
+                          'location_code': '3276',
+                          'location': 'Kota Depok',
+                          'category_code': 'hobi',
+                          'category_label': 'Hobi',
+                          'condition': 'GOOD',
+                          'condition_label': 'Bekas - Layak Pakai',
+                          'preferred_barter': 'Efek Gitar',
+                          'status': 'Tersedia',
+                        },
+                      ],
+                    }, 200);
+                  }
+                  return jsonResponse({'detail': 'Not Found'}, 404);
+                },
+                loggedIn: true,
+                username: 'noe',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final img = tester.widget<Image>(find.byType(Image).first);
+        final provider = img.image as NetworkImage;
+        expect(provider.url, '$_base/media/items/gitar.jpg');
+
+        // 409 rejection shows server message and does not insert into CartStore.
+        await tester.tap(find.byTooltip('Keranjang').first);
+        await tester.pumpAndSettle();
+        expect(store.items, isEmpty);
+        expect(find.text('Barang ini sudah tidak tersedia.'), findsOneWidget);
+
+        // Tapping card passes forum item with owner_contact into BarterDetailsPage.
+        await tester.tap(find.text('Gitar Klasik'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BarterDetailsPage), findsOneWidget);
+        expect(find.text('@budi_music'), findsOneWidget);
+      },
+    );
   });
 }

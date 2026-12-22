@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:repair_mobile/barter/barter_api_service.dart';
 import 'package:repair_mobile/barter/barter_page.dart';
 import 'package:repair_mobile/cart/screens/cart_page.dart';
+import 'package:repair_mobile/cart/services/cart_store.dart';
 import 'package:repair_mobile/profile-post/post_page.dart';
 import 'package:repair_mobile/profile-post/services/http_profile_post_repository.dart';
 import 'package:repair_mobile/profile-post/services/profile_post_repository.dart';
@@ -43,7 +44,14 @@ class MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<MainShell> {
+  final CartStore _cartStore = CartStore(currentUserId: '');
   RepairTab _tab = RepairTab.home;
+
+  @override
+  void dispose() {
+    _cartStore.dispose();
+    super.dispose();
+  }
 
   void _select(RepairTab tab) => setState(() => _tab = tab);
 
@@ -61,10 +69,12 @@ class _MainShellState extends State<MainShell> {
           authProvider: widget.barterAuthProvider,
           client: widget.barterClient,
           postRepository: widget.postRepository,
+          cartStore: _cartStore,
         ),
       ),
       RepairTab.cart => _MaterialModule(
         child: CartPage(
+          store: _cartStore,
           showAppBar: false,
           baseUrl: httpRepo?.baseUrl,
           client: httpRepo?.sessionClient,
