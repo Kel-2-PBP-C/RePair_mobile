@@ -21,20 +21,15 @@ class AccountShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = RepairPalette.isDark(context);
+    final lightTheme = RepairAppTheme.light();
     return Theme(
-      data: theme.copyWith(
-        colorScheme: isDark
-            ? theme.colorScheme
-            : ColorScheme.fromSeed(
-                seedColor: Brand.greenDark,
-                primary: Brand.greenDark,
-              ),
-        scaffoldBackgroundColor: isDark
-            ? RepairPalette.darkScaffold
-            : const Color(0xFFF6F8F5),
-        textTheme: theme.textTheme.apply(fontFamily: Brand.fontFamily),
+      data: lightTheme.copyWith(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Brand.greenDark,
+          primary: Brand.greenDark,
+        ),
+        scaffoldBackgroundColor: const Color(0xFFF6F8F5),
+        textTheme: lightTheme.textTheme.apply(fontFamily: Brand.fontFamily),
         inputDecorationTheme: const InputDecorationTheme(
           border: OutlineInputBorder(),
         ),
