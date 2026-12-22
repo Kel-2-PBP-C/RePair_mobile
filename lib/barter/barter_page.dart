@@ -391,8 +391,21 @@ class _BarterPageState extends State<BarterPage> {
     return int.tryParse((value ?? '').toString());
   }
 
+  String _resolveThumbnailUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return '';
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    final base = _service.baseUrl;
+    return trimmed.startsWith('/') ? '$base$trimmed' : '$base/$trimmed';
+  }
+
   // Ubah JSON dari Django ke bentuk Map yang dipakai UI halaman ini.
   Map<String, dynamic> _fromJson(Map<String, dynamic> json) {
+    final thumbnail = _resolveThumbnailUrl(
+      (json['thumbnail'] ?? '').toString(),
+    );
     return {
       'id': (json['id'] ?? '').toString(),
       'owner_username': (json['owner_username'] ?? '').toString(),
@@ -403,11 +416,11 @@ class _BarterPageState extends State<BarterPage> {
       'condition': _toIntOrNull(json['condition_percentage']),
       'condition_label': json['condition'],
       'year': _toIntOrNull(json['item_year']),
-      'thumbnail': (json['thumbnail'] ?? '').toString(),
+      'thumbnail': thumbnail,
       'replacement': (json['item_replacement'] ?? '').toString(),
       'location': (json['item_location'] ?? '').toString(),
       'status': json['status'],
-      'raw': json, // data asli dari Django, dipakai untuk form Edit
+      'raw': {...json, if (thumbnail.isNotEmpty) 'thumbnail': thumbnail},
     };
   }
 
@@ -461,7 +474,10 @@ class _BarterPageState extends State<BarterPage> {
             ownerUsername.isNotEmpty &&
             owner == ownerUsername);
     final title = (json['title'] ?? '').toString();
-    final thumbnail = (json['thumbnail'] ?? '').toString().trim();
+    final ownerContact = (json['owner_contact'] ?? '').toString().trim();
+    final thumbnail = _resolveThumbnailUrl(
+      (json['thumbnail'] ?? '').toString(),
+    );
     final conditionCode = (json['condition'] ?? '').toString().trim();
     final conditionLabel = (json['condition_label'] ?? '').toString().trim();
     final location = (json['location'] ?? json['item_location'] ?? '')
@@ -489,6 +505,7 @@ class _BarterPageState extends State<BarterPage> {
       'id': id,
       'source': 'forum',
       'owner_username': owner,
+      if (ownerContact.isNotEmpty) 'owner_contact': ownerContact,
       'is_owner': isOwner,
       'title': title,
       'description': description,
@@ -736,7 +753,10 @@ class _BarterPageState extends State<BarterPage> {
       ownerId = 'barter_owner_$id';
     }
 
-    final category = (raw['category'] ?? '').toString().trim();
+    final categoryLabel = (raw['category_label'] ?? '').toString().trim();
+    final category = categoryLabel.isNotEmpty
+        ? categoryLabel
+        : (raw['category'] ?? '').toString().trim();
     final conditionText = _conditionLabelText(item);
 
     final cartItem = CartItem(
@@ -761,6 +781,16 @@ class _BarterPageState extends State<BarterPage> {
     }
 
     if (!mounted) return;
+    final allowLocalFallback =
+        backendNote == null ||
+        backendNote.contains('kode 404') ||
+        backendNote.contains('Tidak bisa terhubung') ||
+        backendNote.contains('habis waktu');
+    if (!allowLocalFallback) {
+      _showSnackBar(backendNote);
+      return;
+    }
+
     final duplicateOrSelfError = store.addItem(cartItem);
     if (duplicateOrSelfError != null) {
       _showSnackBar(duplicateOrSelfError);
@@ -768,13 +798,7 @@ class _BarterPageState extends State<BarterPage> {
     }
 
     final itemName = cartItem.name.isNotEmpty ? cartItem.name : 'Barang';
-    if (backendNote == null ||
-        backendNote.contains('kode 404') ||
-        backendNote.contains('Tidak bisa terhubung')) {
-      _showSnackBar('$itemName ditambahkan ke keranjang.');
-    } else {
-      _showSnackBar('$itemName disimpan ke keranjang ($backendNote).');
-    }
+    _showSnackBar('$itemName ditambahkan ke keranjang.');
   }
 
   // READ: ambil daftar barang dari Django REST Framework (GET).
