@@ -33,7 +33,6 @@ Map<String, dynamic> _$BidRequestToJson(BidRequest instance) =>
       'replacement_description': instance.replacementDescription,
       'replacement_type': instance.replacementType,
       'condition': instance.condition,
-      'condition_percentage': ?instance.conditionPercentage,
       'item_year': ?instance.itemYear,
       'replacement_thumbnail': ?instance.replacementThumbnail,
       'replacement_location': ?instance.replacementLocation,

@@ -27,7 +27,7 @@ class BidRepository {
       ? baseUrl.substring(0, baseUrl.length - 1)
       : baseUrl;
 
-  Future<http.Response> _sendPost(
+  Future<http.Response> _send(
     Future<http.Response> Function() requestFn,
   ) async {
     try {
@@ -40,16 +40,53 @@ class BidRepository {
     }
   }
 
+  Map<String, String> _apiHeaders(
+    String? token, {
+    bool includeJsonBody = true,
+  }) {
+    return <String, String>{
+      'Accept': 'application/json',
+      if (includeJsonBody) 'Content-Type': 'application/json',
+      if (!kIsWeb) 'Referer': '$_trimmedBaseUrl/',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Token $token',
+    };
+  }
+
+  /// Fetches the current user's non-rejected bid for [targetId] when the detail
+  /// endpoint does not yet return `my_offer` directly.
+  Future<Bid?> fetchMyBidForTarget(String targetId) async {
+    try {
+      final token = await getToken?.call();
+      final uri = Uri.parse('$_trimmedBaseUrl/api/v1/bids/')
+          .replace(queryParameters: {'target': targetId, 'mine': '1'});
+      final res = await _client
+          .get(uri, headers: _apiHeaders(token, includeJsonBody: false))
+          .timeout(_timeout);
+      if (res.statusCode != 200) return null;
+      final decoded = _decodeBody(res);
+      final items = decoded is List
+          ? decoded
+          : (decoded is Map && decoded['results'] is List
+                ? decoded['results'] as List
+                : null);
+      if (items == null || items.isEmpty) return null;
+      for (final raw in items.whereType<Map>()) {
+        final bid = Bid.fromJson(Map<String, dynamic>.from(raw));
+        if (bid.status != BidStatus.rejected) {
+          return bid;
+        }
+      }
+    } catch (_) {
+      // Optional legacy-backend check; failures should not block detail loading.
+    }
+    return null;
+  }
+
   Future<Bid> submit(BidRequest request) async {
     final token = await getToken?.call();
-    final apiHeaders = <String, String>{
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      if (!kIsWeb) 'Referer': '$_trimmedBaseUrl/',
-      if (token != null) 'Authorization': 'Token $token',
-    };
+    final apiHeaders = _apiHeaders(token);
 
-    final res = await _sendPost(
+    final res = await _send(
       () => _client.post(
         Uri.parse('$_trimmedBaseUrl/api/v1/bids/'),
         headers: apiHeaders,
@@ -77,6 +114,77 @@ class BidRepository {
     throw BidException(_errorMessage(res.statusCode, body));
   }
 
+  /// Updates an existing pending bid owned by the signed-in user.
+  Future<Bid> updateBid(String bidId, BidRequest request) async {
+    final token = await getToken?.call();
+    final payload = Map<String, dynamic>.from(request.toJson())
+      ..remove('target');
+    final res = await _send(
+      () => _client.patch(
+        Uri.parse(
+          '$_trimmedBaseUrl/api/v1/bids/${Uri.encodeComponent(bidId)}/',
+        ),
+        headers: _apiHeaders(token),
+        body: jsonEncode(payload),
+      ),
+    );
+
+    if (res.statusCode == 404) {
+      if (kIsWeb) {
+        throw BidException(
+          'Penawaran tidak ditemukan atau endpoint belum diperbarui.',
+        );
+      }
+      return _submitWebAjaxFallback(request, token: token);
+    }
+
+    final body = _decodeBody(res);
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      if (body is Map<String, dynamic>) {
+        return Bid.fromJson(body);
+      }
+      throw BidException('Respon server tidak valid. Silakan login kembali.');
+    }
+    throw BidException(_errorMessage(res.statusCode, body));
+  }
+
+  /// Cancels (deletes) an existing pending bid owned by the signed-in user.
+  Future<void> cancelBid(String bidId, {required String targetId}) async {
+    final token = await getToken?.call();
+    final res = await _send(
+      () => _client.delete(
+        Uri.parse(
+          '$_trimmedBaseUrl/api/v1/bids/${Uri.encodeComponent(bidId)}/',
+        ),
+        headers: _apiHeaders(token, includeJsonBody: false),
+      ),
+    );
+
+    if (res.statusCode == 200 || res.statusCode == 204) return;
+
+    if (res.statusCode == 404 && !kIsWeb) {
+      final fallbackRes = await _send(
+        () => _client.post(
+          Uri.parse(
+            '$_trimmedBaseUrl/barter/${Uri.encodeComponent(targetId)}/bid/cancel/',
+          ),
+          headers: {
+            ..._apiHeaders(token, includeJsonBody: false),
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        ),
+      );
+      if (fallbackRes.statusCode == 200 || fallbackRes.statusCode == 204) {
+        return;
+      }
+      throw BidException(
+        _errorMessage(fallbackRes.statusCode, _decodeBody(fallbackRes)),
+      );
+    }
+
+    throw BidException(_errorMessage(res.statusCode, _decodeBody(res)));
+  }
+
   /// Live PWS deployments expose `POST /barter/<uuid>/bid/` (form-encoded
   /// Django AJAX view creating `BarterOffer`) when `/api/v1/bids/` returns 404.
   Future<Bid> _submitWebAjaxFallback(
@@ -102,7 +210,7 @@ class BidRepository {
         ? request.condition.trim()
         : BidCondition.good;
 
-    final res = await _sendPost(
+    final res = await _send(
       () => _client.post(
         Uri.parse(
           '$_trimmedBaseUrl/barter/${Uri.encodeComponent(request.target)}/bid/',
@@ -143,7 +251,6 @@ class BidRepository {
         replacementCategory: category,
         itemYear: request.itemYear,
         condition: condition,
-        conditionPercentage: request.conditionPercentage,
         status: BidStatus.pending,
         createdAt: DateTime.now(),
       );
