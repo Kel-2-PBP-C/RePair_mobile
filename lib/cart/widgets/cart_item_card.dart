@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/profile-post/theme/profile_post_theme.dart';
 import 'package:repair_mobile/shared/repair_theme.dart';
 
 import '../models/cart_item.dart';
@@ -14,6 +15,7 @@ class CartItemCard extends StatelessWidget {
   final VoidCallback onFavorite;
   final VoidCallback onDelete;
   final VoidCallback onDetail;
+  final VoidCallback? onReview;
 
   const CartItemCard({
     super.key,
@@ -23,6 +25,7 @@ class CartItemCard extends StatelessWidget {
     required this.onFavorite,
     required this.onDelete,
     required this.onDetail,
+    this.onReview,
   });
 
   @override
@@ -86,6 +89,11 @@ class CartItemCard extends StatelessWidget {
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 _CartStatusPill(status: item.status),
+                                if (item.showOfferedBadge)
+                                  const _OfferedStatusPill(),
+                                if (item.isNegotiatingStatus &&
+                                    item.isSelectedOfferer)
+                                  const _SelectedWinnerPill(),
                                 if (categoryLabel.isNotEmpty)
                                   _CategoryPill(label: categoryLabel),
                               ],
@@ -171,6 +179,73 @@ class CartItemCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (item.canOffererReview && onReview != null) ...[
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            key: ValueKey('cart_review_btn_${item.id}'),
+                            style:
+                                ProfilePostStyles.primaryButton(
+                                  context: context,
+                                ).copyWith(
+                                  padding: const WidgetStatePropertyAll(
+                                    EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                  ),
+                                  minimumSize: const WidgetStatePropertyAll(
+                                    Size(0, 36),
+                                  ),
+                                ),
+                            onPressed: isBusy ? null : onReview,
+                            icon: const Icon(
+                              Icons.star_outline_rounded,
+                              size: 17,
+                            ),
+                            label: const Text('Beri Ulasan'),
+                          ),
+                        ),
+                      ] else if (item.isBarteredStatus &&
+                          item.isSelectedOfferer &&
+                          item.hasReviewedOwner) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          key: ValueKey('cart_reviewed_badge_${item.id}'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: RepairPalette.brandGreenSoft(context),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                size: 15,
+                                color: ProfilePostColors.starAmber,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'Sudah Diulas (${item.toOwnerRating}/5)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: RepairPalette.brandGreen(context),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -243,6 +318,75 @@ class _CartStatusPill extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _OfferedStatusPill extends StatelessWidget {
+  const _OfferedStatusPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = RepairPalette.brandGreen(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: RepairPalette.brandGreenSoft(context),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: fg.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check_circle_outline_rounded, size: 11, color: fg),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              'Sudah Diajukan',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: fg,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SelectedWinnerPill extends StatelessWidget {
+  const _SelectedWinnerPill();
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = RepairPalette.isDark(context);
+    final bg = isDark
+        ? RepairPalette.darkNegotiatingBg
+        : const Color(0xFFFEF3C7);
+    final fg = isDark
+        ? RepairPalette.darkNegotiatingText
+        : const Color(0xFFB45309);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: fg.withValues(alpha: 0.3)),
+      ),
+      child: Text(
+        'Tawaran Dipilih',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: fg,
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
