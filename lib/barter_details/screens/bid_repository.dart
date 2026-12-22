@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -16,6 +17,8 @@ class BidRepository {
   BidRepository({required this.baseUrl, this.getToken, http.Client? client})
     : _client = client ?? http.Client();
 
+  static const Duration _timeout = Duration(seconds: 15);
+
   final String baseUrl;
   final Future<String?> Function()? getToken;
   final http.Client _client;
@@ -23,6 +26,19 @@ class BidRepository {
   String get _trimmedBaseUrl => baseUrl.endsWith('/')
       ? baseUrl.substring(0, baseUrl.length - 1)
       : baseUrl;
+
+  Future<http.Response> _sendPost(
+    Future<http.Response> Function() requestFn,
+  ) async {
+    try {
+      return await requestFn().timeout(_timeout);
+    } on TimeoutException {
+      throw BidException('Koneksi ke server habis waktu. Silakan coba lagi.');
+    } catch (e) {
+      debugPrint('bid error: $e');
+      throw BidException('Tidak bisa terhubung ke server.');
+    }
+  }
 
   Future<Bid> submit(BidRequest request) async {
     final token = await getToken?.call();
@@ -33,26 +49,30 @@ class BidRepository {
       if (token != null) 'Authorization': 'Token $token',
     };
 
-    final http.Response res;
-    try {
-      res = await _client.post(
+    final res = await _sendPost(
+      () => _client.post(
         Uri.parse('$_trimmedBaseUrl/api/v1/bids/'),
         headers: apiHeaders,
         body: jsonEncode(request.toJson()),
-      );
-    } catch (e) {
-      debugPrint('bid error: $e');
-      throw BidException('Tidak bisa terhubung ke server.');
-    }
+      ),
+    );
 
     if (res.statusCode == 404) {
+      if (kIsWeb) {
+        throw BidException(
+          'Endpoint penawaran (/api/v1/bids/) mengembalikan 404 di server. '
+          'Pastikan backend Django RePair sudah diperbarui (git pull & migrate).',
+        );
+      }
       return _submitWebAjaxFallback(request, token: token);
     }
 
     final body = _decodeBody(res);
-    if ((res.statusCode == 200 || res.statusCode == 201) &&
-        body is Map<String, dynamic>) {
-      return Bid.fromJson(body);
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      if (body is Map<String, dynamic>) {
+        return Bid.fromJson(body);
+      }
+      throw BidException('Respon server tidak valid. Silakan login kembali.');
     }
     throw BidException(_errorMessage(res.statusCode, body));
   }
@@ -82,9 +102,8 @@ class BidRepository {
         ? request.condition.trim()
         : BidCondition.good;
 
-    final http.Response res;
-    try {
-      res = await _client.post(
+    final res = await _sendPost(
+      () => _client.post(
         Uri.parse(
           '$_trimmedBaseUrl/barter/${Uri.encodeComponent(request.target)}/bid/',
         ),
@@ -104,11 +123,8 @@ class BidRepository {
           'replacement_category': category,
           'condition': condition,
         },
-      );
-    } catch (e) {
-      debugPrint('bid fallback error: $e');
-      throw BidException('Tidak bisa terhubung ke server.');
-    }
+      ),
+    );
 
     final body = _decodeBody(res);
     if (res.statusCode == 200 || res.statusCode == 201) {

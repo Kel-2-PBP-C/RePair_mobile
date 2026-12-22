@@ -147,7 +147,7 @@ class _MyAppState extends State<MyApp> {
         valueListenable: _themeController,
         builder: (context, themeMode, _) {
           return MaterialApp(
-            title: 'Re&Pair',
+            title: 'RePair',
             theme: RepairAppTheme.light(),
             darkTheme: RepairAppTheme.dark(),
             themeMode: themeMode,

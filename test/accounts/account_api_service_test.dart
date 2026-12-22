@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:repair_mobile/accounts/services/account_api_service.dart';
+import 'package:repair_mobile/accounts/services/session_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _profile = {
   'username': 'noe',
@@ -25,6 +27,7 @@ http.Response _json(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late List<http.Request> requests;
 
   AccountApiService serviceWith(
@@ -230,4 +233,210 @@ void main() {
       );
     },
   );
+
+  test(
+    'DRF generic field errors include human-readable field labels',
+    () async {
+      final service = serviceWith((request) {
+        if (request.url.path.endsWith('/csrf/')) {
+          return _json({'csrfToken': 't'});
+        }
+        return _json({
+          'email': ['This field is required.'],
+          'birth_date': ['This field may not be blank.'],
+          'non_field_errors': ['Kombinasi tidak valid.'],
+        }, status: 400);
+      });
+
+      expect(
+        () => service.register(username: 'a', password: 'Password-2026'),
+        throwsA(
+          isA<AccountApiException>().having(
+            (error) => error.message,
+            'message',
+            'Email: This field is required.\n'
+                'Tanggal lahir: This field may not be blank.\n'
+                'Kombinasi tidak valid.',
+          ),
+        ),
+      );
+    },
+  );
+
+  test('persists session cookies and CSRF across instances and clears on 401 or logout', () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage1 = SharedPreferencesSessionStorage(
+      baseUrl: 'http://test.local',
+    );
+    final otherServerStorage = SharedPreferencesSessionStorage(
+      baseUrl: 'http://other.local',
+    );
+
+    final first = AccountApiService(
+      baseUrl: 'http://test.local',
+      sessionStorage: storage1,
+      client: MockClient((request) async {
+        if (request.url.path == '/api/accounts/csrf/') {
+          return _json(
+            {'csrfToken': 'csrf-1'},
+            headers: {'set-cookie': 'csrftoken=c-1; Path=/'},
+          );
+        }
+        if (request.url.path == '/api/accounts/login/') {
+          return _json(
+            {'csrfToken': 'csrf-2', 'profile': _profile},
+            headers: {'set-cookie': 'sessionid=sess-1; HttpOnly; Path=/'},
+          );
+        }
+        return _json(_profile);
+      }),
+    );
+
+    await first.login(username: 'noe', password: 'rahasia');
+    expect(await otherServerStorage.read(), isNull);
+
+    final secondRequests = <http.Request>[];
+    var expireSession = false;
+    final second = AccountApiService(
+      baseUrl: 'http://test.local',
+      sessionStorage: SharedPreferencesSessionStorage(
+        baseUrl: 'http://test.local',
+      ),
+      client: MockClient((request) async {
+        secondRequests.add(request);
+        if (request.url.path == '/api/accounts/logout/') {
+          return _json({'detail': 'Keluar.'});
+        }
+        if (expireSession) {
+          return _json({'detail': 'Expired'}, status: 401);
+        }
+        return _json(_profile);
+      }),
+    );
+
+    final restored = await second.getProfile();
+    expect(restored?.username, 'noe');
+    expect(
+      secondRequests.single.headers['Cookie'],
+      contains('sessionid=sess-1'),
+    );
+
+    await second.updateProfile(
+      fullName: 'Noe',
+      domicile: 'Depok',
+      socialContact: '@noe',
+    );
+    expect(secondRequests.last.headers['X-CSRFToken'], 'csrf-2');
+
+    expireSession = true;
+    expect(await second.getProfile(), isNull);
+    final after401 = await storage1.read();
+    expect(after401?.cookies.containsKey('sessionid'), isFalse);
+
+    await second.logout();
+    expect(await storage1.read(), isNull);
+  });
+
+  test(
+    'DRF generic field errors include human-readable field labels',
+    () async {
+      final service = serviceWith((request) {
+        if (request.url.path.endsWith('/csrf/')) {
+          return _json({'csrfToken': 't'});
+        }
+        return _json({
+          'email': ['This field is required.'],
+          'birth_date': ['This field may not be blank.'],
+          'non_field_errors': ['Kombinasi tidak valid.'],
+        }, status: 400);
+      });
+
+      expect(
+        () => service.register(username: 'a', password: 'Password-2026'),
+        throwsA(
+          isA<AccountApiException>().having(
+            (error) => error.message,
+            'message',
+            'Email: This field is required.\n'
+                'Tanggal lahir: This field may not be blank.\n'
+                'Kombinasi tidak valid.',
+          ),
+        ),
+      );
+    },
+  );
+
+  test('persists session cookies and CSRF across instances and clears on 401 or logout', () async {
+    SharedPreferences.setMockInitialValues({});
+    final storage1 = SharedPreferencesSessionStorage(
+      baseUrl: 'http://test.local',
+    );
+    final otherServerStorage = SharedPreferencesSessionStorage(
+      baseUrl: 'http://other.local',
+    );
+
+    final first = AccountApiService(
+      baseUrl: 'http://test.local',
+      sessionStorage: storage1,
+      client: MockClient((request) async {
+        if (request.url.path == '/api/accounts/csrf/') {
+          return _json(
+            {'csrfToken': 'csrf-1'},
+            headers: {'set-cookie': 'csrftoken=c-1; Path=/'},
+          );
+        }
+        if (request.url.path == '/api/accounts/login/') {
+          return _json(
+            {'csrfToken': 'csrf-2', 'profile': _profile},
+            headers: {'set-cookie': 'sessionid=sess-1; HttpOnly; Path=/'},
+          );
+        }
+        return _json(_profile);
+      }),
+    );
+
+    await first.login(username: 'noe', password: 'rahasia');
+    expect(await otherServerStorage.read(), isNull);
+
+    final secondRequests = <http.Request>[];
+    var expireSession = false;
+    final second = AccountApiService(
+      baseUrl: 'http://test.local',
+      sessionStorage: SharedPreferencesSessionStorage(
+        baseUrl: 'http://test.local',
+      ),
+      client: MockClient((request) async {
+        secondRequests.add(request);
+        if (request.url.path == '/api/accounts/logout/') {
+          return _json({'detail': 'Keluar.'});
+        }
+        if (expireSession) {
+          return _json({'detail': 'Expired'}, status: 401);
+        }
+        return _json(_profile);
+      }),
+    );
+
+    final restored = await second.getProfile();
+    expect(restored?.username, 'noe');
+    expect(
+      secondRequests.single.headers['Cookie'],
+      contains('sessionid=sess-1'),
+    );
+
+    await second.updateProfile(
+      fullName: 'Noe',
+      domicile: 'Depok',
+      socialContact: '@noe',
+    );
+    expect(secondRequests.last.headers['X-CSRFToken'], 'csrf-2');
+
+    expireSession = true;
+    expect(await second.getProfile(), isNull);
+    final after401 = await storage1.read();
+    expect(after401?.cookies.containsKey('sessionid'), isFalse);
+
+    await second.logout();
+    expect(await storage1.read(), isNull);
+  });
 }

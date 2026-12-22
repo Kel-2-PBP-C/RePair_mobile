@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 // ignore: deprecated_member_use
@@ -8,11 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:repair_mobile/barter_details/models/barter_response.dart';
 import 'package:repair_mobile/barter_details/models/bid_response.dart';
 import 'package:repair_mobile/barter_details/screens/barter_details_page.dart';
 import 'package:repair_mobile/barter_details/screens/barter_details_screen.dart';
 import 'package:repair_mobile/barter_details/screens/bid_form_screen.dart';
 import 'package:repair_mobile/barter_details/screens/bid_repository.dart';
+import 'package:repair_mobile/barter_details/screens/cart_repository.dart';
 import 'package:repair_mobile/profile-post/services/demo_profile_post_repository.dart';
 import 'package:repair_mobile/shared/repair_header_bar.dart';
 import 'package:repair_mobile/shared/repair_theme.dart';
@@ -289,6 +292,292 @@ void main() {
         expect(find.byType(BidFormScreen), findsNothing);
         expect(find.text('Penawaran berhasil diajukan.'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'BarterDetailsPage fallback ke /api/profile-post/posts/forum/ saat detail endpoint 404 dan memetakan kondisi GOOD',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final client = MockClient((req) async {
+          if (req.url.path == '/api/profile-post/posts/forum/') {
+            return http.Response(
+              jsonEncode({
+                'forum_posts': [
+                  {
+                    'id': 'forum-post-404',
+                    'owner': 'budi',
+                    'owner_contact': '@budi_wa',
+                    'title': 'Headset Wireless',
+                    'description': 'Baterai awet, jarang dipakai.',
+                    'thumbnail': '/media/items/headset.jpg',
+                    'condition': 'GOOD',
+                    'location': 'Bandung',
+                    'location_code': '3273',
+                    'category_code': 'elektronik',
+                    'category_label': 'Elektronik',
+                    'preferred_barter': 'Mousepad Besar',
+                    'status': 'Tersedia',
+                  },
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: RepairAppTheme.light(),
+            localizationsDelegates: const [
+              material.DefaultMaterialLocalizations.delegate,
+            ],
+            home: BarterDetailsPage(
+              barterId: 'forum-post-404',
+              baseUrl: _base,
+              client: client,
+              postRepository: DemoProfilePostRepository(initialPosts: const []),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Headset Wireless'), findsOneWidget);
+        expect(find.text('Bekas - Layak Pakai'), findsOneWidget);
+        expect(find.text('@budi_wa'), findsOneWidget);
+        expect(find.text('Bandung'), findsOneWidget);
+        expect(find.text('Ajukan Penawaran'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'BarterDetailsPage mengembalikan changed=true saat Tambah ke Keranjang berhasil',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(412, 915);
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        bool? poppedChanged;
+        final client = MockClient((req) async {
+          if (req.url.path == '/api/v1/barters/item-cart-1/') {
+            return http.Response(
+              jsonEncode({
+                'barter': {
+                  'id': 'item-cart-1',
+                  'title': 'Lampu Meja LED',
+                  'description': 'Terang dan hemat',
+                  'thumbnail': '',
+                  'condition': 'NEW',
+                  'item_replacement': 'Kabel USB-C',
+                  'item_location': 'Kota Depok',
+                  'status': 'AVAILABLE',
+                },
+                'owner': {
+                  'id': '9',
+                  'username': 'rina',
+                  'name': 'Rina',
+                  'initials': 'RI',
+                },
+                'is_owner': false,
+                'other_items': const [],
+              }),
+              200,
+            );
+          }
+          if (req.url.path == '/api/v1/cart/' && req.method == 'POST') {
+            return http.Response(jsonEncode({'detail': 'ok'}), 201);
+          }
+          return http.Response('Not Found', 404);
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: RepairAppTheme.light(),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      poppedChanged = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => BarterDetailsPage(
+                            barterId: 'item-cart-1',
+                            baseUrl: _base,
+                            client: client,
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Buka'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Buka'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Baru'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('detail_add_to_cart_btn')));
+        await tester.pumpAndSettle();
+        expect(find.text('Ditambahkan ke keranjang.'), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
+        await tester.pumpAndSettle();
+        expect(poppedChanged, isTrue);
+      },
+    );
+  });
+
+  group('BarterItem & CartRepository hardening', () {
+    test(
+      'BarterItem.conditionText maps codes cleanly and preserves percentage',
+      () {
+        expect(
+          const BarterItem(id: '1', title: 'A', condition: 'NEW').conditionText,
+          'Baru',
+        );
+        expect(
+          const BarterItem(
+            id: '2',
+            title: 'B',
+            condition: 'good',
+          ).conditionText,
+          'Bekas - Layak Pakai',
+        );
+        expect(
+          const BarterItem(
+            id: '3',
+            title: 'C',
+            condition: 'REPAIR',
+          ).conditionText,
+          'Butuh Perbaikan',
+        );
+        expect(
+          const BarterItem(
+            id: '4',
+            title: 'D',
+            condition: 'GOOD',
+            conditionPercentage: 85,
+          ).conditionText,
+          '85%',
+        );
+      },
+    );
+
+    test(
+      'BidRepository handles timeout and invalid HTML responses clearly',
+      () async {
+        final timeoutRepo = BidRepository(
+          baseUrl: _base,
+          client: MockClient((_) => throw TimeoutException('slow')),
+        );
+        await expectLater(
+          timeoutRepo.submit(
+            const BidRequest(
+              target: 't-1',
+              replacementItem: 'Item',
+              replacementDescription: 'Desc',
+            ),
+          ),
+          throwsA(
+            isA<BidException>().having(
+              (e) => e.message,
+              'message',
+              'Koneksi ke server habis waktu. Silakan coba lagi.',
+            ),
+          ),
+        );
+
+        final htmlRepo = BidRepository(
+          baseUrl: _base,
+          client: MockClient(
+            (_) async => http.Response('<html>Login</html>', 200),
+          ),
+        );
+        await expectLater(
+          htmlRepo.submit(
+            const BidRequest(
+              target: 't-1',
+              replacementItem: 'Item',
+              replacementDescription: 'Desc',
+            ),
+          ),
+          throwsA(
+            isA<BidException>().having(
+              (e) => e.message,
+              'message',
+              'Respon server tidak valid. Silakan login kembali.',
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'CartRepository normalizes trailing slash and handles 409/timeout',
+      () async {
+        late http.Request captured;
+        final okRepo = CartRepository(
+          baseUrl: '$_base/',
+          getToken: () async => 'tok-cart',
+          client: MockClient((req) async {
+            captured = req;
+            return http.Response(jsonEncode({'detail': 'ok'}), 201);
+          }),
+        );
+        await okRepo.add('uuid-55');
+        expect(captured.url.toString(), '$_base/api/v1/cart/');
+        expect(captured.headers['Authorization'], 'Token tok-cart');
+
+        final conflictRepo = CartRepository(
+          baseUrl: _base,
+          client: MockClient(
+            (_) async => http.Response(
+              jsonEncode({'detail': 'Barang ini sudah tidak tersedia.'}),
+              409,
+            ),
+          ),
+        );
+        await expectLater(
+          conflictRepo.add('uuid-55'),
+          throwsA(
+            isA<CartException>().having(
+              (e) => e.message,
+              'message',
+              'Barang ini sudah tidak tersedia.',
+            ),
+          ),
+        );
+
+        final timeoutRepo = CartRepository(
+          baseUrl: _base,
+          client: MockClient((_) => throw TimeoutException('slow')),
+        );
+        await expectLater(
+          timeoutRepo.add('uuid-55'),
+          throwsA(
+            isA<CartException>().having(
+              (e) => e.message,
+              'message',
+              'Koneksi ke server habis waktu. Silakan coba lagi.',
+            ),
+          ),
+        );
       },
     );
   });

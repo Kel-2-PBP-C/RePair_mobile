@@ -577,4 +577,149 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'PostPage and BarterDetailsPage display and accept bids from /api/v1/bids/ when offers_count is 0',
+    (tester) async {
+      var bidAccepted = false;
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/api/accounts/profile/') {
+          return http.Response(
+            jsonEncode({
+              'username': 'dzaki',
+              'full_name': 'Dzaki',
+              'domicile': 'Kota Depok, Jawa Barat',
+              'domicile_code': '3276',
+            }),
+            200,
+          );
+        }
+        if (path == '/api/profile-post/posts/stats/') {
+          return http.Response(
+            jsonEncode({
+              'period': 'A',
+              'show_delta': false,
+              'rating': {'value': 5.0},
+              'posts': {'value': 1},
+            }),
+            200,
+          );
+        }
+        if (path == '/api/profile-post/posts/') {
+          return http.Response(
+            jsonEncode({
+              'count': 1,
+              'next': null,
+              'results': [
+                {
+                  'id': 'post-bid-1',
+                  'owner': 1,
+                  'title': 'Mouse Wireless',
+                  'description': 'Normal jaya',
+                  'thumbnail': '',
+                  'item_location': 'Kota Depok, Jawa Barat',
+                  'location_code': '3276',
+                  'category': 'elektronik',
+                  'category_label': 'Elektronik',
+                  'condition': 'GOOD',
+                  'condition_label': 'Bekas - Layak Pakai',
+                  'status': bidAccepted ? 'BARTERED' : 'AVAILABLE',
+                  'status_label': bidAccepted ? 'Sudah Dibarter' : 'Tersedia',
+                  'item_replacement': 'Keyboard',
+                  'selected_offer': null,
+                  'reviews': {'to_offerer': null, 'to_owner': null},
+                  'completed_at': null,
+                  'created_at': '2026-12-09T10:00:00Z',
+                  'updated_at': '2026-12-09T10:00:00Z',
+                  'offers_count': 0,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (path == '/api/profile-post/posts/post-bid-1/') {
+          return http.Response(
+            jsonEncode({
+              'id': 'post-bid-1',
+              'owner': 1,
+              'title': 'Mouse Wireless',
+              'description': 'Normal jaya',
+              'thumbnail': '',
+              'item_location': 'Kota Depok, Jawa Barat',
+              'location_code': '3276',
+              'category': 'elektronik',
+              'category_label': 'Elektronik',
+              'condition': 'GOOD',
+              'condition_label': 'Bekas - Layak Pakai',
+              'status': bidAccepted ? 'BARTERED' : 'AVAILABLE',
+              'status_label': bidAccepted ? 'Sudah Dibarter' : 'Tersedia',
+              'item_replacement': 'Keyboard',
+              'selected_offer': null,
+              'reviews': {'to_offerer': null, 'to_owner': null},
+              'completed_at': null,
+              'created_at': '2026-12-09T10:00:00Z',
+              'updated_at': '2026-12-09T10:00:00Z',
+              'offers_count': 0,
+            }),
+            200,
+          );
+        }
+        if (path == '/api/profile-post/posts/post-bid-1/offers/') {
+          return http.Response(
+            jsonEncode({'post_title': 'Mouse Wireless', 'offers': const []}),
+            200,
+          );
+        }
+        if (path == '/api/v1/bids/') {
+          return http.Response(
+            jsonEncode([
+              {
+                'id': 'bid-uuid-1',
+                'target': 'post-bid-1',
+                'bidder': 42,
+                'replacement_item': 'Keyboard Mechanical',
+                'replacement_description': 'Switch brown lengkap box',
+                'replacement_location': 'Kota Bogor',
+                'condition': 'GOOD',
+                'status': bidAccepted ? 'accepted' : 'pending',
+                'created_at': '2026-12-09T12:00:00Z',
+              },
+            ]),
+            200,
+          );
+        }
+        if (path == '/api/v1/bids/bid-uuid-1/accept/') {
+          bidAccepted = true;
+          return http.Response(jsonEncode({'status': 'accepted'}), 200);
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final repo = HttpProfilePostRepository(
+        baseUrl: 'https://repair.test',
+        client: client,
+      );
+      await _pumpPage(tester, repository: repo);
+
+      expect(find.text('1 tawaran'), findsOneWidget);
+
+      await _tapVisible(tester, find.text('Mouse Wireless'));
+      expect(find.text('Lock Barter (1 tawaran)'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('detail_lock_barter_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pilih Penawar'), findsOneWidget);
+      expect(find.text('Keyboard Mechanical'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Pilih'));
+      await tester.pumpAndSettle();
+
+      expect(bidAccepted, isTrue);
+      expect(find.text('Sudah Dibarter'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
