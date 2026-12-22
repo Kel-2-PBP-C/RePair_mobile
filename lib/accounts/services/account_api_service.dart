@@ -9,6 +9,7 @@ import '../models/account_settings.dart';
 import 'google_sign_in_client.dart';
 import 'region_service.dart';
 import 'session_client.dart';
+import 'session_storage.dart';
 import 'settings_service.dart';
 
 class AccountApiException implements Exception {
@@ -77,10 +78,18 @@ class AccountApiService
     String? baseUrl,
     http.Client? client,
     GoogleSignInClient? google,
+    AccountSessionStorage? sessionStorage,
   }) : baseUrl = _trimSlash(baseUrl ?? defaultBaseUrl),
        _client = client ?? createSessionClient(),
        _ownsClient = client == null,
-       _google = google ?? deviceGoogleSignIn;
+       _google = google ?? deviceGoogleSignIn,
+       _sessionStorage =
+           sessionStorage ??
+           ((kIsWeb || client != null)
+               ? null
+               : SharedPreferencesSessionStorage(
+                   baseUrl: _trimSlash(baseUrl ?? defaultBaseUrl),
+                 ));
 
   static const String productionBaseUrl =
       'https://noe-andrew-repair.pws.cs.ui.ac.id';
@@ -103,6 +112,8 @@ class AccountApiService
   final bool _ownsClient;
   final Map<String, String> _cookies = {};
   final GoogleSignInClient _google;
+  final AccountSessionStorage? _sessionStorage;
+  Future<void>? _loadSessionFuture;
   String? _csrfToken;
   AccountProfile? _currentProfile;
   bool _googleSession = false;
@@ -115,8 +126,36 @@ class AccountApiService
 
   /// Ensures a CSRF token is loaded for the active session.
   Future<String?> ensureCsrfToken() async {
+    await _restoreSessionIfNeeded();
     await _ensureCsrfToken();
     return _csrfToken;
+  }
+
+  Future<void> _restoreSessionIfNeeded() {
+    if (kIsWeb || _sessionStorage == null) return Future.value();
+    return _loadSessionFuture ??= _loadPersistedSession();
+  }
+
+  Future<void> _loadPersistedSession() async {
+    final storage = _sessionStorage;
+    if (storage == null) return;
+    final stored = await storage.read();
+    if (stored == null) return;
+    for (final entry in stored.cookies.entries) {
+      _cookies.putIfAbsent(entry.key, () => entry.value);
+    }
+    _csrfToken ??= stored.csrfToken;
+  }
+
+  Future<void> _persistSession() async {
+    final storage = _sessionStorage;
+    if (storage == null) return;
+    await storage.write(
+      PersistedAccountSession(
+        cookies: Map<String, String>.from(_cookies),
+        csrfToken: _csrfToken,
+      ),
+    );
   }
 
   /// Session cookies for other modules' HTTP clients (empty on Flutter Web,
@@ -132,7 +171,6 @@ class AccountApiService
   Future<AccountProfile?> getProfile() async {
     final response = await _send('GET', 'profile/');
     if (response.statusCode == 401) {
-      _currentProfile = null;
       return null;
     }
     final profile = _profileFrom(
@@ -171,7 +209,9 @@ class AccountApiService
     final credential = await _google.signIn();
     if (credential == null) return null;
     final response = await _send('POST', 'google/', credential.toJson());
-    final profile = _signedIn(_expectSuccess(response, 'Login Google gagal.'));
+    final profile = await _signedIn(
+      _expectSuccess(response, 'Login Google gagal.'),
+    );
     _googleSession = true;
     return profile;
   }
@@ -340,6 +380,7 @@ class AccountApiService
     _cookies.clear();
     _csrfToken = null;
     _currentProfile = null;
+    await _sessionStorage?.clear();
     if (_googleSession) {
       _googleSession = false;
       await _google.signOut();
@@ -356,6 +397,7 @@ class AccountApiService
     String path, [
     Map<String, Object?>? body,
   ]) async {
+    await _restoreSessionIfNeeded();
     final unsafe = method != 'GET';
     if (unsafe) await _ensureCsrfToken();
     var response = await _request(method, path, body);
@@ -368,7 +410,7 @@ class AccountApiService
     return response;
   }
 
-  AccountProfile _signedIn(Map<String, dynamic> body) {
+  Future<AccountProfile> _signedIn(Map<String, dynamic> body) async {
     // Django mengganti token CSRF setiap kali sesi login dibuat.
     _csrfToken = body['csrfToken'] as String?;
     final profile = _profileFrom(body['profile']);
@@ -376,16 +418,21 @@ class AccountApiService
         ? profile.asNewAccount()
         : profile;
     _currentProfile = resolved;
+    await _persistSession();
     // Hanya login Google yang mengirim new_account.
     return resolved;
   }
 
   Future<void> _ensureCsrfToken() async {
+    await _restoreSessionIfNeeded();
     if (_csrfToken != null) return;
     final response = await _request('GET', 'csrf/');
     _csrfToken =
         _expectSuccess(response, 'Token keamanan belum tersedia.')['csrfToken']
             as String?;
+    if (_csrfToken != null) {
+      await _persistSession();
+    }
   }
 
   Future<http.Response> _request(
@@ -393,6 +440,7 @@ class AccountApiService
     String path, [
     Map<String, Object?>? body,
   ]) async {
+    await _restoreSessionIfNeeded();
     final request = http.Request(
       method,
       Uri.parse('$baseUrl/api/accounts/$path'),
@@ -418,7 +466,14 @@ class AccountApiService
       final response = await http.Response.fromStream(
         await _client.send(request).timeout(_timeout),
       ).timeout(_timeout);
-      _storeCookies(response);
+      final cookiesChanged = _storeCookies(response);
+      if (response.statusCode == 401) {
+        _cookies.remove('sessionid');
+        _currentProfile = null;
+        await _persistSession();
+      } else if (cookiesChanged) {
+        await _persistSession();
+      }
       return response;
     } on TimeoutException {
       throw const AccountApiException(
@@ -429,7 +484,8 @@ class AccountApiService
     }
   }
 
-  void _storeCookies(http.BaseResponse response) {
+  bool _storeCookies(http.BaseResponse response) {
+    var changed = false;
     for (final header
         in response.headersSplitValues['set-cookie'] ?? const []) {
       final pair = header.split(';').first;
@@ -438,11 +494,13 @@ class AccountApiService
       final name = pair.substring(0, separator).trim();
       final value = pair.substring(separator + 1).trim();
       if (value.isEmpty || value == '""') {
-        _cookies.remove(name);
-      } else {
+        if (_cookies.remove(name) != null) changed = true;
+      } else if (_cookies[name] != value) {
         _cookies[name] = value;
+        changed = true;
       }
     }
+    return changed;
   }
 
   Map<String, dynamic> _expectSuccess(http.Response response, String fallback) {
@@ -473,16 +531,76 @@ class AccountApiService
     }
   }
 
-  /// Flattens DRF errors (`detail`, `non_field_errors`, or per-field lists).
+  static const Map<String, String> _fieldLabels = {
+    'username': 'Username',
+    'email': 'Email',
+    'password': 'Password',
+    'old_password': 'Password saat ini',
+    'new_password1': 'Password baru',
+    'new_password2': 'Konfirmasi password',
+    'full_name': 'Nama lengkap',
+    'domicile': 'Lokasi',
+    'domicile_code': 'Kode lokasi',
+    'birth_date': 'Tanggal lahir',
+    'social_contact': 'Kontak pilihan',
+    'preferred_categories': 'Kategori barang',
+    'email_notifications': 'Notifikasi email',
+    'profile_visibility': 'Visibilitas profil',
+    'language': 'Bahasa',
+  };
+
+  static const Set<String> _unprefixedErrorKeys = {
+    'detail',
+    'non_field_errors',
+    'id_token',
+    'code',
+  };
+
+  static String _labelForField(String key) {
+    final mapped = _fieldLabels[key];
+    if (mapped != null) return mapped;
+    final words = key.split('_').where((w) => w.isNotEmpty).toList();
+    if (words.isEmpty) return key;
+    final joined = words.join(' ');
+    return '${joined[0].toUpperCase()}${joined.substring(1)}';
+  }
+
+  static bool _needsFieldLabel(String message, String label) {
+    final lower = message.toLowerCase();
+    final labelLower = label.toLowerCase();
+    if (lower.contains(labelLower)) return false;
+    if (labelLower.contains('password') && lower.contains('password')) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Flattens DRF errors (`detail`, `non_field_errors`, or per-field lists),
+  /// adding field labels when a validation message does not already name it.
   static String _errorMessage(Map<String, dynamic> body) {
     final messages = <String>[];
-    void collect(Object? value) {
+    void collect(Object? value, {String? fieldKey}) {
       if (value is List) {
-        value.forEach(collect);
+        for (final item in value) {
+          collect(item, fieldKey: fieldKey);
+        }
       } else if (value is Map) {
-        value.values.forEach(collect);
+        for (final entry in value.entries) {
+          final key = entry.key?.toString();
+          collect(entry.value, fieldKey: key ?? fieldKey);
+        }
       } else if (value != null) {
-        messages.add(value.toString());
+        final raw = value.toString();
+        if (fieldKey != null &&
+            fieldKey.isNotEmpty &&
+            !_unprefixedErrorKeys.contains(fieldKey)) {
+          final label = _labelForField(fieldKey);
+          if (_needsFieldLabel(raw, label)) {
+            messages.add('$label: $raw');
+            return;
+          }
+        }
+        messages.add(raw);
       }
     }
 
@@ -547,6 +665,7 @@ class _ModuleClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final accounts = _accounts;
+    await accounts._restoreSessionIfNeeded();
     if (!_safeMethods.contains(request.method.toUpperCase())) {
       await accounts._ensureCsrfToken();
       final token = accounts._csrfToken;
@@ -567,7 +686,9 @@ class _ModuleClient extends http.BaseClient {
           .join('; ');
     }
     final response = await accounts._client.send(request);
-    accounts._storeCookies(response);
+    if (accounts._storeCookies(response)) {
+      await accounts._persistSession();
+    }
     return response;
   }
 
